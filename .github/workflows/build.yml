@@ -1,15 +1,12 @@
-# Lägg filen som .github/workflows/build.yml i ditt GitHub-repo.
-# Bygger Nornix-Setup.exe när du skapar en release/tagg (vilket namn som helst, t.ex. 1.0 eller v1.1)
-# eller när du startar bygget för hand under fliken Actions.
+# Lägg filen som .github/workflows/build.yml i ditt GitHub-repo (ersätt den gamla).
+# Starta bygget under fliken Actions: välj "Bygg Nornix" och tryck "Run workflow" – inget behöver fyllas i.
+# Resultatet hamnar på releasen "Nornix (senaste version)" och blir den som nedladdningsknappen använder.
+# Skapar du i stället en egen release med en tagg (t.ex. 1.1) byggs filen på just den releasen.
 name: Bygg Nornix
 on:
   push:
     tags: ["*"]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: "Tagg att lägga installationsprogrammet på (t.ex. 1.0). Lämna tomt för att bara bygga."
-        required: false
 permissions:
   contents: write
 jobs:
@@ -28,11 +25,14 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: Skapa installationsprogram
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" nornix.iss'
-      - name: Lägg installationsprogrammet på releasen
-        if: github.event_name == 'push' || inputs.tag != ''
+      - name: Kontrollera att filen finns
+        run: if (!(Test-Path installer\Nornix-Setup.exe)) { throw "Installationsprogrammet skapades inte" }
+      - name: Lägg installationsprogrammet på en release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ inputs.tag || github.ref_name }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'senaste' }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || 'Nornix (senaste version)' }}
+          make_latest: true
           files: installer/Nornix-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
