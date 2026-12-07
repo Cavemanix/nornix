@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nornix – hitta nya jobbannonser från hela Sverige</title>
+<meta name="description" content="Nornix är ett gratis Windows-program som samlar nya jobbannonser från flera sajter på ett ställe. Din data stannar på din dator.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 48V16h8l12 20V16h8v32h-8L26 28v20z' fill='white'/%3E%3C/svg%3E">
+<style>
+:root{--bg:#0b0e14;--card:#141925;--text:#e8ecf4;--muted:#9aa4b8;--line:#232a3a;--a:#2563eb;--b:#7c3aed;--ok:#4ade80}
+@media (prefers-color-scheme:light){:root{--bg:#f6f8fc;--card:#fff;--text:#121826;--muted:#5a6479;--line:#e1e6f0}}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font:16px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
+nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0}
+.logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:20px;color:var(--text);text-decoration:none}
+.logo i{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--a),var(--b));display:grid;place-items:center;color:#fff;font-style:normal;font-size:18px}
+nav a.l{color:var(--muted);text-decoration:none;margin-left:22px;font-size:15px}nav a.l:hover{color:var(--text)}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:12px;box-shadow:0 8px 24px rgba(37,99,235,.35);transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}.btn.s{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none;margin-left:10px}
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:56px 0 70px}
+h1{font-size:clamp(34px,5vw,54px);line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
+h1 span{background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{color:var(--muted);font-size:19px;margin:0 0 28px;max-width:34em}.note{color:var(--muted);font-size:14px;margin-top:14px}
+.mock{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;box-shadow:0 24px 60px rgba(0,0,0,.25)}
+.ad{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}.ad:last-child{margin:0}
+.ad b{display:block}.ad small{color:var(--muted)}.chips{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:12px;font-weight:700;padding:2px 9px;border-radius:6px;color:#fff;background:#2563eb}.chip.g{background:#166534}.chip.o{background:#b45309}.chip.p{background:#7c3aed}
+section{padding:56px 0;border-top:1px solid var(--line)}h2{font-size:30px;margin:0 0 8px;letter-spacing:-.01em}.sub{color:var(--muted);margin:0 0 30px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px}.card h3{margin:8px 0 6px;font-size:18px}.card p{margin:0;color:var(--muted);font-size:15px}.ic{font-size:26px}
+.steps{counter-reset:s;display:grid;gap:14px}.step{display:flex;gap:16px;align-items:flex-start}
+.step:before{counter-increment:s;content:counter(s);flex:none;width:36px;height:36px;border-radius:50%;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;font-weight:800;display:grid;place-items:center}
+details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--muted);margin:10px 0 0}
+.cta{text-align:center;padding:64px 0}footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px;text-align:center}
+a{color:#60a5fa}@media(max-width:800px){.hero{grid-template-columns:1fr;padding-top:30px}nav a.l{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<nav><a class="logo" href="#"><i>N</i>Nornix</a><div><a class="l" href="#funktioner">Funktioner</a><a class="l" href="#sa-funkar-det">Så funkar det</a><a class="l" href="#kallor">Källor</a><a class="l" href="#fragor">Frågor</a></div></nav>
+
+<header class="hero">
+<div>
+<h1>Alla nya jobbannonser, <span>på ett ställe.</span></h1>
+<p class="lead">Nornix söker igenom flera jobbsajter åt dig, sorterar bort det som inte passar och visar bara det nya. Gratis, och din data stannar på din egen dator.</p>
+<a class="btn" href="https://github.com/ANVANDARNAMN/nornix/releases/latest/download/Nornix-Setup.exe">⬇ Ladda ner för Windows</a><a class="btn s" href="#sa-funkar-det">Så funkar det</a>
+<p class="note">Windows 10 och 11 · Gratis · Ingen Python eller inloggning behövs</p>
+</div>
+<div class="mock" aria-hidden="true">
+<div class="ad"><b>HR-generalist</b><small>Exempelkommun · Västerås</small><div class="chips"><span class="chip">Arbetsförmedlingen</span><span class="chip g">NY</span><span class="chip g">🎯 82 %</span><span class="chip o">⏰ 5 d kvar</span></div></div>
+<div class="ad"><b>Rekryterare</b><small>Exempelföretag AB · Stockholm</small><div class="chips"><span class="chip">Ledigajobb</span><span class="chip p">🔀 Hybrid</span><span class="chip">📍 92 km</span></div></div>
+<div class="ad"><b>Handläggare</b><small>Exempelmyndigheten · Örebro</small><div class="chips"><span class="chip">Offentliga jobb</span><span class="chip p">Tillsvidare</span><span class="chip g">⭐ följer</span></div></div>
+</div>
+</header>
+
+<section id="funktioner"><h2>Byggt för jobbsökare</h2><p class="sub">Spara tid och missa inga annonser.</p>
+<div class="grid">
+<div class="card"><div class="ic">🔎</div><h3>Flera källor samtidigt</h3><p>Arbetsförmedlingen, offentliga arbetsgivare och fler – i en enda lista, utan dubbletter.</p></div>
+<div class="card"><div class="ic">🎯</div><h3>Matchning mot dig</h3><p>Lägg in dina nyckelord eller importera ditt CV och få en poäng på varje annons.</p></div>
+<div class="card"><div class="ic">🆕</div><h3>Se bara det nya</h3><p>Annonser som är nya sedan sist markeras. Dölj sådant du inte vill se.</p></div>
+<div class="card"><div class="ic">🏠</div><h3>Distans, hybrid och avstånd</h3><p>Filtrera på distansjobb, hybrid och avstånd från din hemort.</p></div>
+<div class="card"><div class="ic">📋</div><h3>Håll koll på ansökningar</h3><p>Spara annonser, flytta dem mellan steg, få påminnelser och exportera till kalendern.</p></div>
+<div class="card"><div class="ic">🔒</div><h3>Privat</h3><p>Allt sparas på din dator. Din CV-text lämnar den aldrig. Svenska och engelska.</p></div>
+</div></section>
+
+<section id="sa-funkar-det"><h2>Så funkar det</h2><p class="sub">Igång på två minuter.</p>
+<div class="steps">
+<div class="step"><div><b>Installera</b><br><span style="color:var(--muted)">Ladda ner och kör installationsprogrammet. Följ guiden och tryck Next.</span></div></div>
+<div class="step"><div><b>Välj titlar och plats</b><br><span style="color:var(--muted)">Berätta vad du söker och var. Nornix visar en kort guide första gången.</span></div></div>
+<div class="step"><div><b>Tryck på Sök</b><br><span style="color:var(--muted)">Nya annonser hämtas på ungefär en halv minut. Klicka på en annons för hela texten.</span></div></div>
+</div></section>
+
+<section id="kallor"><h2>Källor och rättvis användning</h2>
+<p class="sub">Nornix är ärligt med var annonserna kommer ifrån.</p>
+<div class="grid">
+<div class="card"><h3>✅ Öppet API</h3><p>Arbetsförmedlingens annonser hämtas via deras öppna API, som är gjort för detta.</p></div>
+<div class="card"><h3>⚠ Publika sidor</h3><p>Vissa sajter saknar öppet API. Nornix går försiktigt fram, sparar svaren och pausar om en sajt säger ifrån. Du ansvarar själv för att följa varje sajts villkor.</p></div>
+<div class="card"><h3>🚫 Experimentella källor</h3><p>LinkedIn, Indeed och Jooble är avstängda från början, med varning, eftersom de ofta blockerar automatisk hämtning.</p></div>
+</div></section>
+
+<section id="fragor"><h2>Vanliga frågor</h2><p class="sub"></p>
+<details><summary>Kostar det något?</summary><p>Nej, Nornix är gratis. Inga konton och inga annonser.</p></details>
+<details><summary>Varför varnar Windows när jag installerar?</summary><p>Programmet är inte kodsignerat, och det kostar pengar. Klicka på “More info” och sedan “Run anyway”. Du kan alltid jämföra med källkoden på GitHub.</p></details>
+<details><summary>Vad sparas på min dator?</summary><p>Dina inställningar, sparade ansökningar och en historik över annonser du sökt fram. Allt ligger i mappen %LOCALAPPDATA%\Nornix, och avinstallation raderar inte dina data automatiskt.</p></details>
+<details><summary>Fungerar det på Mac?</summary><p>Installationsprogrammet är till Windows. Mac- och Linux-användare kan köra programmet från källkoden med Python.</p></details>
+<details><summary>Programmet visar inga annonser – vad gör jag?</summary><p>Prova “Sök i 7 dagar” eller “Sök alla jobb på vald plats”. Hjälper det inte, öppna Inställningar och tryck på “Diagnosfil”.</p></details>
+</section>
+
+<div class="cta"><h2>Redo att hitta ditt nästa jobb?</h2><p class="sub">Ladda ner Nornix och kom igång på några minuter.</p><a class="btn" href="https://github.com/ANVANDARNAMN/nornix/releases/latest/download/Nornix-Setup.exe">⬇ Ladda ner för Windows</a></div>
+<footer>© Nornix · <a href="https://github.com/ANVANDARNAMN/nornix">Källkod på GitHub</a> · Nornix är inte kopplat till Arbetsförmedlingen eller någon annan jobbsajt.</footer>
+</div>
+</body>
+</html>
