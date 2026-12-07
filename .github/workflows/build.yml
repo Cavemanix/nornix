@@ -1,10 +1,15 @@
 # Lägg filen som .github/workflows/build.yml i ditt GitHub-repo.
-# När du skapar en release med taggen v1.0 (eller v1.1 …) bygger GitHub Nornix-Setup.exe och lägger den som nedladdning.
+# Bygger Nornix-Setup.exe när du skapar en release/tagg (vilket namn som helst, t.ex. 1.0 eller v1.1)
+# eller när du startar bygget för hand under fliken Actions.
 name: Bygg Nornix
 on:
   push:
-    tags: ["v*"]
+    tags: ["*"]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tagg att lägga installationsprogrammet på (t.ex. 1.0). Lämna tomt för att bara bygga."
+        required: false
 permissions:
   contents: write
 jobs:
@@ -23,10 +28,11 @@ jobs:
         run: choco install innosetup -y --no-progress
       - name: Skapa installationsprogram
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" nornix.iss'
-      - name: Publicera
+      - name: Lägg installationsprogrammet på releasen
+        if: github.event_name == 'push' || inputs.tag != ''
         uses: softprops/action-gh-release@v2
-        if: startsWith(github.ref, 'refs/tags/')
         with:
+          tag_name: ${{ inputs.tag || github.ref_name }}
           files: installer/Nornix-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
