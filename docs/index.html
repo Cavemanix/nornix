@@ -5,6 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nornix – hitta nya jobbannonser från hela Sverige</title>
 <meta name="description" content="Nornix är ett gratis Windows-program som samlar nya jobbannonser från flera sajter på ett ställe. Din data stannar på din dator.">
+<meta property="og:image" content="https://cavemanix.github.io/nornix/screenshots/1-sok.webp">
+<meta name="theme-color" content="#2563eb">
+<meta property="og:type" content="website"><meta property="og:title" content="Nornix – alla nya jobbannonser på ett ställe"><meta property="og:description" content="Gratis Windows-program som söker flera jobbsajter åt dig. Din data stannar på din dator.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 48V16h8l12 20V16h8v32h-8L26 28v20z' fill='white'/%3E%3C/svg%3E">
 <style>
 :root{--bg:#0b0e14;--card:#141925;--text:#e8ecf4;--muted:#9aa4b8;--line:#232a3a;--a:#2563eb;--b:#7c3aed;--ok:#4ade80}
@@ -18,7 +21,7 @@ nav{display:flex;align-items:center;justify-content:space-between;padding:18px 0
 nav a.l{color:var(--muted);text-decoration:none;margin-left:22px;font-size:15px}nav a.l:hover{color:var(--text)}
 .btn{display:inline-block;background:linear-gradient(135deg,var(--a),var(--b));color:#fff;text-decoration:none;font-weight:700;padding:14px 26px;border-radius:12px;box-shadow:0 8px 24px rgba(37,99,235,.35);transition:transform .15s}
 .btn:hover{transform:translateY(-2px)}.btn.s{background:transparent;color:var(--text);border:1px solid var(--line);box-shadow:none;margin-left:10px}
-.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:40px;align-items:center;padding:56px 0 70px}
+.hero{text-align:center;padding:48px 0 30px}.hero .lead{margin:0 auto 28px}.hero-img{display:block;margin:0 0 50px}.hero-img img,.shots img{width:100%;height:auto;border-radius:14px;border:1px solid #2a3142;box-shadow:0 24px 60px rgba(0,0,0,.3);display:block}figcaption{color:var(--muted);font-size:14px;margin-top:10px}
 h1{font-size:clamp(34px,5vw,54px);line-height:1.1;margin:0 0 18px;letter-spacing:-.02em}
 h1 span{background:linear-gradient(135deg,#60a5fa,#a78bfa);-webkit-background-clip:text;background-clip:text;color:transparent}
 .lead{color:var(--muted);font-size:19px;margin:0 0 28px;max-width:34em}.note{color:var(--muted);font-size:14px;margin-top:14px}
@@ -34,11 +37,24 @@ section{padding:56px 0;border-top:1px solid var(--line)}h2{font-size:30px;margin
 details{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;margin-bottom:10px}summary{cursor:pointer;font-weight:700}details p{color:var(--muted);margin:10px 0 0}
 .cta{text-align:center;padding:64px 0}footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px;text-align:center}
 a{color:#60a5fa}@media(max-width:800px){.hero{grid-template-columns:1fr;padding-top:30px}nav a.l{display:none}}
+nav{position:sticky;top:0;z-index:5;backdrop-filter:blur(10px);background:color-mix(in srgb,var(--bg) 82%,transparent)}
+.btn.n{padding:8px 18px;margin-left:22px;font-size:14px;box-shadow:none}
+a:focus-visible,summary:focus-visible{outline:3px solid #60a5fa;outline-offset:3px;border-radius:6px}
+.win{background:#0f1116;border:1px solid #2a3142;border-radius:14px;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.35);color:#e8ecf4;font-size:13px}
+.bar{display:flex;gap:6px;padding:10px 12px;background:#1a1d26}.bar i{width:10px;height:10px;border-radius:50%;background:#3a4256}
+.app{display:grid;grid-template-columns:150px 1fr}.side{background:#14161c;padding:14px 12px;display:grid;gap:8px;align-content:start}
+.side b{color:#8ab4ff;font-size:18px}.side span{color:#9aa4b8}.side .tab{display:flex;gap:4px;font-size:11px}.side .tab u{text-decoration:none;padding:3px 7px;border-radius:6px;background:#1f2430}.side .tab u:first-child{background:#2563eb;color:#fff}
+.side .go{background:#2563eb;text-align:center;border-radius:8px;padding:8px;font-weight:700;margin-top:6px}
+.list{padding:12px;display:grid;gap:10px}.list .ad{background:#1a1d26;border-color:#232a3a;margin:0}.list small{color:#9aa4b8}
+.trust{display:flex;flex-wrap:wrap;gap:10px 22px;justify-content:center;padding:18px 0 40px;color:var(--muted);font-size:14px}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px}.shots img{width:100%;border-radius:12px;border:1px solid var(--line);display:block}
+@media(max-width:800px){.app{grid-template-columns:1fr}.side{display:none}.btn.n{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
 </style>
 </head>
 <body>
 <div class="wrap">
-<nav><a class="logo" href="#"><i>N</i>Nornix</a><div><a class="l" href="#funktioner">Funktioner</a><a class="l" href="#sa-funkar-det">Så funkar det</a><a class="l" href="#kallor">Källor</a><a class="l" href="#fragor">Frågor</a></div></nav>
+<nav><a class="logo" href="#"><i>N</i>Nornix</a><div><a class="l" href="#funktioner">Funktioner</a><a class="l" href="#skarmdumpar">Skärmdumpar</a><a class="l" href="#sa-funkar-det">Så funkar det</a><a class="l" href="#kallor">Källor</a><a class="l" href="#fragor">Frågor</a><a class="btn n" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner</a></div></nav>
 
 <header class="hero">
 <div>
@@ -47,13 +63,11 @@ a{color:#60a5fa}@media(max-width:800px){.hero{grid-template-columns:1fr;padding-
 <a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">⬇ Ladda ner för Windows</a><a class="btn s" href="#sa-funkar-det">Så funkar det</a>
 <p class="note">Windows 10 och 11 · Gratis · Ingen Python eller inloggning behövs</p>
 </div>
-<div class="mock" aria-hidden="true">
-<div class="ad"><b>HR-generalist</b><small>Exempelkommun · Västerås</small><div class="chips"><span class="chip">Arbetsförmedlingen</span><span class="chip g">NY</span><span class="chip g">🎯 82 %</span><span class="chip o">⏰ 5 d kvar</span></div></div>
-<div class="ad"><b>Rekryterare</b><small>Exempelföretag AB · Stockholm</small><div class="chips"><span class="chip">Ledigajobb</span><span class="chip p">🔀 Hybrid</span><span class="chip">📍 92 km</span></div></div>
-<div class="ad"><b>Handläggare</b><small>Exempelmyndigheten · Örebro</small><div class="chips"><span class="chip">Offentliga jobb</span><span class="chip p">Tillsvidare</span><span class="chip g">⭐ följer</span></div></div>
-</div>
 </header>
+<a class="hero-img" href="screenshots/1-sok.webp"><img src="screenshots/1-sok.webp" width="1600" height="840" alt="Nornix huvudfönster med en lista över nya annonser, filter och sökmeny"></a>
 
+<div class="trust"><span>🔓 Öppen källkod</span><span>🚫 Inga konton</span><span>🧾 Ingen reklam</span><span>💻 Data stannar på din dator</span></div>
+<section id="skarmdumpar"><h2>Så ser det ut</h2><p class="sub">Riktiga skärmdumpar från programmet. Klicka för att förstora.</p><div class="shots" style="grid-template-columns:repeat(auto-fit,minmax(420px,1fr))"><figure style="margin:0"><a href="screenshots/2-annons.webp"><img src="screenshots/2-annons.webp" width="1600" height="840" alt="Förhandsvisning av en annons med sista ansökningsdag, anställningsform och hela texten" loading="lazy"></a><figcaption><b>Hela annonsen</b> – sista ansökningsdag, anställning och text samlat.</figcaption></figure><figure style="margin:0"><a href="screenshots/3-ansokningar.webp"><img src="screenshots/3-ansokningar.webp" width="1600" height="840" alt="Mina ansökningar i kolumner från Intressant till Erbjudande" loading="lazy"></a><figcaption><b>Mina ansökningar</b> – följ varje ansökan från intresse till erbjudande.</figcaption></figure><figure style="margin:0"><a href="screenshots/4-marknadsradar.webp"><img src="screenshots/4-marknadsradar.webp" width="1600" height="840" alt="Marknadsradar med annonser per dag, per källa och mest annonserande arbetsgivare" loading="lazy"></a><figcaption><b>Marknadsradar</b> – se vad som annonseras och av vem.</figcaption></figure></div></section>
 <section id="funktioner"><h2>Byggt för jobbsökare</h2><p class="sub">Spara tid och missa inga annonser.</p>
 <div class="grid">
 <div class="card"><div class="ic">🔎</div><h3>Flera källor samtidigt</h3><p>Arbetsförmedlingen, offentliga arbetsgivare och fler – i en enda lista, utan dubbletter.</p></div>
@@ -83,12 +97,13 @@ a{color:#60a5fa}@media(max-width:800px){.hero{grid-template-columns:1fr;padding-
 <details><summary>Kostar det något?</summary><p>Nej, Nornix är gratis. Inga konton och inga annonser.</p></details>
 <details><summary>Varför varnar Windows när jag installerar?</summary><p>Programmet är inte kodsignerat, och det kostar pengar. Klicka på “More info” och sedan “Run anyway”. Du kan alltid jämföra med källkoden på GitHub.</p></details>
 <details><summary>Vad sparas på min dator?</summary><p>Dina inställningar, sparade ansökningar och en historik över annonser du sökt fram. Allt ligger i mappen %LOCALAPPDATA%\Nornix, och avinstallation raderar inte dina data automatiskt.</p></details>
+<details><summary>Är det säkert att installera?</summary><p>Nornix är öppen källkod, så vem som helst kan granska koden på GitHub. Programmet loggar aldrig in någonstans och skickar bara dina sökord till jobbsajterna. Eftersom det inte är kodsignerat kan vissa antivirusprogram vara extra försiktiga första gången.</p></details>
 <details><summary>Fungerar det på Mac?</summary><p>Installationsprogrammet är till Windows. Mac- och Linux-användare kan köra programmet från källkoden med Python.</p></details>
 <details><summary>Programmet visar inga annonser – vad gör jag?</summary><p>Prova “Sök i 7 dagar” eller “Sök alla jobb på vald plats”. Hjälper det inte, öppna Inställningar och tryck på “Diagnosfil”.</p></details>
 </section>
 
 <div class="cta"><h2>Redo att hitta ditt nästa jobb?</h2><p class="sub">Ladda ner Nornix och kom igång på några minuter.</p><a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">⬇ Ladda ner för Windows</a></div>
-<footer>© Nornix · <a href="https://github.com/Cavemanix/nornix">Källkod på GitHub</a> · Nornix är inte kopplat till Arbetsförmedlingen eller någon annan jobbsajt.</footer>
+<footer>© Nornix · <a href="https://github.com/Cavemanix/nornix">Källkod på GitHub</a> · <a href="https://github.com/Cavemanix/nornix/releases">Alla versioner</a> · <a href="https://github.com/Cavemanix/nornix/issues">Rapportera ett problem</a> · Nornix är inte kopplat till Arbetsförmedlingen eller någon annan jobbsajt.</footer>
 </div>
 </body>
 </html>
