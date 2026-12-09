@@ -44,7 +44,10 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.0"
+APP_VERSION = "1.1"  # höj vid varje ny version (bygget läser det härifrån)
+AUTHOR = "Cavemanix"
+GITHUB_REPO = "Cavemanix/nornix"
+SITE_URL = "https://cavemanix.github.io/nornix/"
 FIRST_RUN = not os.path.exists(SETTINGS_FILE)
 
 
@@ -339,6 +342,28 @@ EN = {
     '1. Lägg in titlar och plats (vänstermenyn, fliken Sök).': '1. Enter titles and a location (left menu, Search tab).',
     '2. Tryck på den blå Sök-knappen.': '2. Press the blue Search button.',
     '3. Klicka på en annons för att läsa mer – spara, följ eller dölj den.': '3. Click an ad to read more – save, follow or hide it.',
+    'Ny version av Nornix': 'New version of Nornix',
+    'Nornix {} finns!': 'Nornix {} is available!',
+    'Du har version {}.': 'You have version {}.',
+    '⬇ Ladda ner och installera': '⬇ Download and install',
+    '⬇ Öppna nedladdningssidan': '⬇ Open the download page',
+    'Vad är nytt': "What's new",
+    'Senare': 'Later',
+    'Hoppa över den här versionen': 'Skip this version',
+    '⬆ Ny version finns': '⬆ New version available',
+    'Laddar ner… {} %': 'Downloading… {} %',
+    'Nedladdningen misslyckades: {}': 'The download failed: {}',
+    'Installationen startar – Nornix stängs och startas om automatiskt.': 'The installer is starting – Nornix will close and restart automatically.',
+    'Uppdateringar': 'Updates',
+    'Sök efter uppdateringar automatiskt': 'Check for updates automatically',
+    'Sök efter uppdatering nu': 'Check for updates now',
+    'Söker efter uppdatering…': 'Checking for updates…',
+    'Du har den senaste versionen ({}).': 'You have the latest version ({}).',
+    'Kunde inte kolla efter uppdatering (ingen internetanslutning?)': 'Could not check for updates (no internet connection?)',
+    'Skapad av {}': 'Created by {}',
+    '🌐 Webbplats och källkod': '🌐 Website and source code',
+    'Det finns inga nyhetsanteckningar för den här versionen.': 'There are no release notes for this version.',
+    'Nornix {} finns – tryck på ⬆ uppe till höger.': 'Nornix {} is available – press ⬆ at the top right.',
 }
 
 _EN_STATIC = {k.strip(): v.strip() for k, v in EN.items() if "{}" not in k}
@@ -2138,6 +2163,7 @@ def selftest():
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
+    t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     return res
 
 
@@ -2355,6 +2381,65 @@ class SourcesInfoDialog(ctk.CTkToplevel):
         bring_front(self)
 
 
+def parse_version(v):
+    m = re.match(r"^\s*v?(\d+(?:\.\d+)*)", str(v or ""))
+    return tuple(int(x) for x in m.group(1).split(".")) if m else None
+
+
+def is_newer(latest, current=APP_VERSION):
+    a, b = parse_version(latest), parse_version(current)
+    return bool(a and b and a > b)
+
+
+def fetch_latest_release():
+    """Frågar GitHub efter senaste releasen (ingen nyckel behövs, ett enda litet anrop)."""
+    r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
+                     headers={"Accept": "application/vnd.github+json", "User-Agent": f"Nornix/{APP_VERSION}"}, timeout=12)
+    r.raise_for_status()
+    d = r.json()
+    ver = parse_version(d.get("tag_name")) or parse_version(d.get("name"))
+    return {"version": ".".join(map(str, ver)) if ver else None, "notes": (d.get("body") or "").strip()[:1500],
+            "page": d.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases",
+            "asset": f"https://github.com/{GITHUB_REPO}/releases/latest/download/Nornix-Setup.exe"}
+
+
+class UpdateDialog(ctk.CTkToplevel):
+    def __init__(self, app, info):
+        super().__init__(app)
+        self.app, self.info = app, info
+        self.title("Ny version av Nornix")
+        self.geometry("560x520")
+        ctk.CTkLabel(self, text=f"Nornix {info['version']} finns!", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", padx=24, pady=(22, 2))
+        ctk.CTkLabel(self, text=f"Du har version {APP_VERSION}.", text_color="#8b93a7").pack(anchor="w", padx=24)
+        box = tk.Text(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
+        box.pack(fill="both", expand=True, padx=24, pady=14)
+        box.insert("1.0", info["notes"] or T("Det finns inga nyhetsanteckningar för den här versionen."))
+        box.configure(state="disabled")
+        self.msg = ctk.CTkLabel(self, text="", text_color="#c3c9d9", wraplength=500, justify="left")
+        self.msg.pack(anchor="w", padx=24)
+        self.bar = ctk.CTkProgressBar(self)
+        self.bar.set(0)
+        bar = ctk.CTkFrame(self, fg_color="transparent")
+        bar.pack(fill="x", padx=24, pady=14)
+        self.main = ctk.CTkButton(bar, text="⬇ Ladda ner och installera" if getattr(sys, "frozen", False) else "⬇ Öppna nedladdningssidan", command=self.go)
+        self.main.pack(side="left")
+        ctk.CTkButton(bar, text="Vad är nytt", fg_color="#374151", command=lambda: webbrowser.open(info["page"])).pack(side="left", padx=8)
+        ctk.CTkButton(bar, text="Senare", fg_color="transparent", border_width=1, text_color="#8b93a7", command=self.destroy).pack(side="right")
+        ctk.CTkButton(bar, text="Hoppa över den här versionen", fg_color="transparent", text_color="#8b93a7",
+                      command=lambda: (app.skip_version(info["version"]), self.destroy())).pack(side="right", padx=6)
+        self.lift()
+        self.focus()
+        bring_front(self)
+
+    def go(self):
+        if getattr(sys, "frozen", False):
+            self.main.configure(state="disabled")
+            self.bar.pack(fill="x", padx=24)
+            self.app.install_update(self.info, self)
+        else:
+            webbrowser.open(self.info["asset"] if sys.platform.startswith("win") else self.info["page"])
+
+
 # ───────────────────────── Huvudfönster ─────────────────────────
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
@@ -2384,6 +2469,8 @@ class App(ctk.CTk):
         self.match_cfg = {"want": [], "key": [], "excl": [], "hide_excl": True, **self.settings.get("match", {})}
         self.follow = list(self.settings.get("follow", []))
         self.matcher, self.excl_hidden, self.card_refs = Matcher(self.match_cfg), 0, []
+        self.update_info, self.update_dlg = None, None
+        self.skipped_version, self.last_update_check = self.settings.get("skipped_version", ""), self.settings.get("last_update_check", 0)
         self.track = {e["id"]: e for e in load_json(ANSOK_FILE, []) if isinstance(e, dict) and e.get("id")}
         self.track_win, self.hist, self.geo, self.geo_busy = None, load_json(HIST_FILE, {}), load_json(GEO_FILE, {}), False
         self.home, self.custom_sources = self.settings.get("home"), list(self.settings.get("custom", []))
@@ -2410,6 +2497,7 @@ class App(ctk.CTk):
         self.after(100, self.poll)
         self.after(700, self.announce_due)
         self.after(600, self.maybe_welcome)
+        self.after(3000, self.auto_update_check)
         self.after(80, self.render)
         self.after(1800, self.auto_start)
 
@@ -2421,6 +2509,7 @@ class App(ctk.CTk):
              "filters": {"dead": U(self.fdead.get()), "emp": U(self.femp.get()), "hrs": U(self.fhrs.get()), "mt": U(self.fmatch.get()), "dist": U(self.fdist.get()), "wm": U(self.fwork.get())},
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
              "contact": self.contact, "auto": self.auto.get(), "transit": self.use_transit.get(), "remote_any": self.remote_any.get(),
+             "update_check": self.update_auto.get(), "last_update_check": self.last_update_check, "skipped_version": self.skipped_version,
              "more_filters": self.filters_open, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
@@ -2567,7 +2656,14 @@ class App(ctk.CTk):
         self.section(s3, "Hjälp")
         ctk.CTkButton(s3, text="❓ Så funkar det", fg_color="#374151", command=lambda: HelpDialog(self)).pack(fill="x", padx=8, pady=3)
         ctk.CTkButton(s3, text="ℹ Källor och rättvis användning", fg_color="#374151", command=lambda: SourcesInfoDialog(self)).pack(fill="x", padx=8, pady=3)
+        self.section(s3, "Uppdateringar")
+        self.update_auto = tk.BooleanVar(value=st.get("update_check", True))
+        ctk.CTkSwitch(s3, text="Sök efter uppdateringar automatiskt", variable=self.update_auto).pack(anchor="w", padx=8, pady=(0, 6))
+        ctk.CTkButton(s3, text="Sök efter uppdatering nu", fg_color="#374151", command=lambda: self.check_updates(manual=True)).pack(fill="x", padx=8, pady=3)
         ctk.CTkLabel(s3, text=f"Nornix {APP_VERSION}", font=ctk.CTkFont(size=12, weight="bold")).pack(anchor="w", padx=10, pady=(16, 0))
+        ctk.CTkLabel(s3, text=f"Skapad av {AUTHOR}", text_color="#8b93a7").pack(anchor="w", padx=10)
+        ctk.CTkButton(s3, text="🌐 Webbplats och källkod", fg_color="transparent", text_color="#60a5fa", anchor="w",
+                      command=lambda: webbrowser.open(SITE_URL)).pack(fill="x", padx=4)
         ctk.CTkLabel(s3, text="F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj", text_color="#6b7390", font=ctk.CTkFont(size=10)).pack(anchor="w", padx=10, pady=(2, 14))
 
         self.btn = ctk.CTkButton(left, text="Sök nya jobb", height=46, font=ctk.CTkFont(size=16, weight="bold"), command=self.start)
@@ -2579,6 +2675,9 @@ class App(ctk.CTk):
         main.grid_columnconfigure(0, weight=1)
         self.header = ctk.CTkLabel(main, text="Välj titlar och plats – tryck sedan på Sök", font=ctk.CTkFont(size=20, weight="bold"))
         self.header.grid(row=0, column=0, sticky="w")
+        self.update_btn = ctk.CTkButton(main, text="⬆ Ny version finns", fg_color="#16a34a", hover_color="#15803d", command=self.show_update)
+        self.update_btn.grid(row=0, column=0, sticky="e")
+        self.update_btn.grid_remove()
         sub = ctk.CTkFrame(main, fg_color="transparent")
         sub.grid(row=1, column=0, sticky="ew", pady=(4, 8))
         sub.grid_columnconfigure(0, weight=1)
@@ -2889,6 +2988,10 @@ class App(ctk.CTk):
                     self.bar.set(1)
                     self.refresh_status()
                     self.status.configure(text="Källtest klart – status visas under Webbplatser (tryck på en rad för detaljer).", text_color="#4ade80")
+                elif kind == "update":
+                    self.on_update_info(*rest)
+                elif kind == "download":
+                    self.on_download(*rest)
                 elif kind == "home":
                     name, c = rest
                     if c:
@@ -3709,6 +3812,89 @@ class App(ctk.CTk):
         else:
             ctk.CTkLabel(fr, text="Inget matchar dina filter", font=head).pack(anchor="w", padx=24, pady=(22, 8))
             ctk.CTkButton(fr, text="Återställ filter", fg_color="#2563eb", command=self.reset_filters).pack(anchor="w", padx=24, pady=(4, 22))
+
+    # --- uppdateringar
+    def auto_update_check(self):
+        if self.update_auto.get() and time.time() - self.last_update_check > 86400:  # högst en gång per dygn
+            self.last_update_check = time.time()
+            self.save_settings()
+            self.check_updates()
+
+    def check_updates(self, manual=False):
+        if manual:
+            self.status.configure(text="Söker efter uppdatering…", text_color="#8b93a7")
+        threading.Thread(target=self._update_worker, args=(manual,), daemon=True).start()
+
+    def _update_worker(self, manual):
+        try:
+            self.q.put(("update", fetch_latest_release(), manual, None))
+        except Exception as e:
+            if manual:
+                log_error("Uppdateringskoll", e)
+            self.q.put(("update", None, manual, str(e)))
+
+    def on_update_info(self, info, manual, err):
+        if err or not info or not info.get("version"):
+            if manual:
+                self.status.configure(text="Kunde inte kolla efter uppdatering (ingen internetanslutning?)", text_color="#fbbf24")
+            return
+        if is_newer(info["version"]) and (manual or info["version"] != self.skipped_version):
+            self.update_info = info
+            self.update_btn.grid()
+            self.status.configure(text=f"Nornix {info['version']} finns – tryck på ⬆ uppe till höger.", text_color="#4ade80")
+            if manual:
+                self.show_update()
+        else:
+            self.update_btn.grid_remove()
+            if manual:
+                self.status.configure(text=f"Du har den senaste versionen ({APP_VERSION}).", text_color="#4ade80")
+
+    def show_update(self):
+        if self.update_info:
+            self.update_dlg = UpdateDialog(self, self.update_info)
+
+    def skip_version(self, v):
+        self.skipped_version = v
+        self.update_btn.grid_remove()
+        self.save_settings()
+
+    def install_update(self, info, dlg):
+        path = os.path.join(os.environ.get("TEMP") or APP_DIR, "Nornix-Setup.exe")
+        threading.Thread(target=self._download_worker, args=(info["asset"], path), daemon=True).start()
+
+    def _download_worker(self, url, path):
+        try:
+            with requests.get(url, stream=True, timeout=30) as r:
+                r.raise_for_status()
+                total, got = int(r.headers.get("content-length") or 0), 0
+                with open(path, "wb") as f:
+                    for chunk in r.iter_content(1 << 16):
+                        f.write(chunk)
+                        got += len(chunk)
+                        if total and got % (1 << 20) < (1 << 16):
+                            self.q.put(("download", got / total, None))
+            if os.path.getsize(path) < 5_000_000:
+                raise RuntimeError("Nedladdningen verkar ofullständig")
+            self.q.put(("download", 1.0, path))
+        except Exception as e:
+            log_error("Ladda ner uppdatering", e)
+            self.q.put(("download", -1, str(e)))
+
+    def on_download(self, frac, extra):
+        dlg = self.update_dlg
+        try:
+            if frac < 0:
+                dlg.msg.configure(text=T(f"Nedladdningen misslyckades: {extra}"))
+                dlg.main.configure(state="normal", text="⬇ Öppna nedladdningssidan", command=lambda: webbrowser.open(self.update_info["asset"]))
+            elif extra:  # klar – starta installationen och stäng Nornix så att filerna kan bytas ut
+                dlg.msg.configure(text="Installationen startar – Nornix stängs och startas om automatiskt.")
+                subprocess.Popen([extra, "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"])
+                self.after(1200, self.on_close)
+            else:
+                dlg.bar.set(frac)
+                dlg.msg.configure(text=f"Laddar ner… {int(frac * 100)} %")
+        except Exception as e:
+            log_error("Visa nedladdning", e)
 
     def open_detail(self, j):
         DetailDialog(self, j)
