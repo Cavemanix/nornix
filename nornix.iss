@@ -1,12 +1,19 @@
 ; Inno Setup-skript för Nornix – skapar ett vanligt installationsprogram (Nornix-Setup.exe)
 #define AppName "Nornix"
-#define AppVersion "1.0"
+#ifndef AppVersion
+  #define AppVersion "1.1"
+#endif
+#define Publisher "Cavemanix"
 
 [Setup]
 AppId={{6F1E2A4C-8B3D-4C59-9A7E-2D5B1C0F7A31}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher={#AppName}
+AppPublisher={#Publisher}
+AppPublisherURL=https://github.com/Cavemanix/nornix
+AppCopyright=Skapad av Cavemanix
+CloseApplications=yes
+RestartApplications=yes
 DefaultDirName={autopf}\{#AppName}
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
