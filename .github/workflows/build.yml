@@ -1,6 +1,7 @@
 # Lägg filen som .github/workflows/build.yml i ditt GitHub-repo (ersätt den gamla).
 # Starta bygget under fliken Actions: välj "Bygg Nornix" och tryck "Run workflow" – inget behöver fyllas i.
-# Resultatet hamnar på releasen "Nornix (senaste version)" och blir den som nedladdningsknappen använder.
+# Versionsnumret läses från APP_VERSION i nornix.py. Resultatet hamnar på releasen "Nornix <version>" (taggen v<version>)
+# och blir den som nedladdningsknappen och uppdateringskollen i appen använder.
 # Skapar du i stället en egen release med en tagg (t.ex. 1.1) byggs filen på just den releasen.
 name: Bygg Nornix
 on:
@@ -23,15 +24,21 @@ jobs:
         run: pyinstaller --noconfirm --clean --windowed --name Nornix --icon nornix.ico --add-data "nornix.ico;." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf nornix.py
       - name: Installera Inno Setup
         run: choco install innosetup -y --no-progress
+      - name: Läs versionsnummer från nornix.py
+        id: ver
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path nornix.py -Pattern '^APP_VERSION = "([0-9.]+)"').Matches[0].Groups[1].Value
+          "version=$v" >> $env:GITHUB_OUTPUT
       - name: Skapa installationsprogram
-        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" nornix.iss'
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} nornix.iss'
       - name: Kontrollera att filen finns
         run: if (!(Test-Path installer\Nornix-Setup.exe)) { throw "Installationsprogrammet skapades inte" }
       - name: Lägg installationsprogrammet på en release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'senaste' }}
-          name: ${{ github.ref_type == 'tag' && github.ref_name || 'Nornix (senaste version)' }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('Nornix {0}', steps.ver.outputs.version) }}
           make_latest: true
           files: installer/Nornix-Setup.exe
       - uses: actions/upload-artifact@v4
