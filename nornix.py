@@ -13,7 +13,7 @@ from email.utils import parsedate_to_datetime
 from collections import Counter
 from functools import lru_cache
 from importlib import import_module
-from urllib.parse import quote, quote_plus, urljoin
+from urllib.parse import quote, quote_plus, urljoin, urlparse
 
 if getattr(sys, "frozen", False):  # installerad .exe: Program Files är skrivskyddat, så data hamnar i användarens mapp
     APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Nornix")
@@ -44,7 +44,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.1"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.2"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -364,6 +364,19 @@ EN = {
     '🌐 Webbplats och källkod': '🌐 Website and source code',
     'Det finns inga nyhetsanteckningar för den här versionen.': 'There are no release notes for this version.',
     'Nornix {} finns – tryck på ⬆ uppe till höger.': 'Nornix {} is available – press ⬆ at the top right.',
+    'Distansjobb': 'Remote jobs',
+    '✅ Öppna flöden': '✅ Open feeds',
+    'Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen vanliga rekryteringssystem som Teamtailor, Lever och Greenhouse och använder deras publika flöden, som är gjorda för att läsas av andra. Du ansvarar själv för att du får hämta från sidorna.': "Employers' career pages that you add yourself (under Settings → My own job pages). Nornix recognises common recruitment systems such as Teamtailor, Lever and Greenhouse and uses their public feeds, which are made to be read by others. You are responsible for being allowed to fetch from the pages.",
+    'Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare.': "International remote jobs from four open feeds (RemoteOK, Arbeitnow, Jobicy and We Work Remotely). Nornix only shows jobs that can be done from Sweden, links straight to the original ad and keeps the answers for 30 minutes. Himalayas and Remotive are not used, because their terms don't allow the ads to be passed on.",
+    'En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.': "One line per page: Name | address. Paste the address of an employer's career page or job list. Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio and Varbi, as well as RSS and ad data for Google (JSON-LD). If the employer has its own domain you can write, for example, teamtailor:name. Pages drawn by JavaScript unfortunately can't be read. Use “Test” to see what works.",
+    'Förslag – klicka för att lägga till:': 'Suggestions – click to add:',
+    '✔ {}: {} annonser ({})': '✔ {}: {} ads ({})',
+    '✖ {}: {}': '✖ {}: {}',
+    'länkar (ungefärligt)': 'links (approximate)',
+    'RSS (hittad på sidan)': 'RSS (found on the page)',
+    '{}: Lever-sidan “{}” hittades inte': '{}: the Lever page “{}” was not found',
+    '{}: Personio-sidan “{}” hittades inte': '{}: the Personio page “{}” was not found',
+    '{}: Teamtailor-flödet finns inte ({})': '{}: the Teamtailor feed does not exist ({})',
 }
 
 _EN_STATIC = {k.strip(): v.strip() for k, v in EN.items() if "{}" not in k}
@@ -546,7 +559,7 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor"]  # prioritetsordning
+SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
 MAIN_SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb"]  # visas från början
 EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
@@ -562,7 +575,8 @@ SOURCE_INFO = [
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
     ("Jooble", "🚫 Experimentell – kräver nyckel", "Jooble blockerar automatiska sökningar utan API-nyckel. Med en egen gratisnyckel (som du ansöker om hos Jooble) fungerar den via Joobles officiella API."),
-    ("Egna sidor", "ℹ Dina egna", "Sidor du själv lägger till, till exempel en kommuns jobbsida. Du ansvarar själv för att du får hämta från dem."),
+    ("Egna sidor", "✅ Öppna flöden", "Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen vanliga rekryteringssystem som Teamtailor, Lever och Greenhouse och använder deras publika flöden, som är gjorda för att läsas av andra. Du ansvarar själv för att du får hämta från sidorna."),
+    ("Distansjobb", "✅ Öppna flöden", "Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare."),
     ("Restid (Transitous)", "ℹ Gratis öppen tjänst", "Valfri funktion. Nornix frågar Transitous om restider med kollektivtrafik. Tjänsten är gjord för lätt, icke-kommersiell användning, så Nornix tar högst 250 uppslag per dygn och sparar alla svar i 30 dagar."),
     ("Orter (OpenStreetMap)", "ℹ Gratis öppen tjänst", "Används för att räkna avstånd från din hemort. Nornix slår upp högst en ort per sekund och sparar svaren, enligt tjänstens regler."),
 ]
@@ -583,7 +597,7 @@ HELP_STEPS = [
 ]
 
 BADGE = {"Arbetsförmedlingen": "#2563eb", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
-         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9"}
+         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
            "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.6"}
@@ -1216,8 +1230,201 @@ def link_jobs(soup, name, base):
     return out
 
 
+# ───────── Arbetsgivares karriärsidor: igenkänning av vanliga rekryteringssystem (öppna, publika flöden) ─────────
+LOCAL = lambda t: t.split("}")[-1]
+ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenhouse", "ashby": "Ashby", "workable": "Workable",
+             "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi"}
+SUGGESTED_EMPLOYERS = [
+    ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
+    ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
+    ("Teamtailor", "https://career.teamtailor.com/jobs"), ("Karolinska institutet", "https://ki.varbi.com"),
+    ("Örebro universitet", "https://www.oru.se/om-universitetet/jobba-hos-oss/lediga-jobb/"),
+]
+
+
+def api_json(url, params=None):
+    r = http().get(url, params=params, headers={"Accept": "application/json"}, timeout=(6, 25))
+    check(r, urlparse(url).netloc)
+    return r.json()
+
+
+def _txt(h, n=8000):
+    return " ".join(BeautifulSoup(html.unescape(h or ""), "html.parser").get_text(" ").split())[:n]
+
+
+def _mk(title, company, place, date, url, text="", emp="", tags=""):
+    return job(title, company, place, date, url, "Egna sidor", text[:220], tags=tags, det={"text": text, "emp": emp})
+
+
+def _where(*parts):
+    return ", ".join(x for x in parts if x)
+
+
+def ats_lever(site, name):
+    for host in ("api.lever.co", "api.eu.lever.co"):
+        r = http().get(f"https://{host}/v0/postings/{site}", params={"mode": "json"}, timeout=(6, 25))
+        if r.status_code == 200:
+            break
+    else:
+        raise RuntimeError(f"{name}: Lever-sidan “{site}” hittades inte")
+    out = []
+    for p in r.json():
+        cat, ts = p.get("categories") or {}, p.get("createdAt")
+        out.append(_mk(p.get("text"), name, cat.get("location") or ", ".join(cat.get("allLocations") or []),
+                       dt.datetime.fromtimestamp(ts / 1000) if ts else None, p.get("hostedUrl") or p.get("applyUrl"),
+                       p.get("descriptionPlain") or "", cat.get("commitment") or "", p.get("workplaceType") or ""))
+    return out
+
+
+def ats_greenhouse(token, name):
+    d = api_json(f"https://boards-api.greenhouse.io/v1/boards/{token}/jobs", {"content": "true"})
+    return [_mk(j.get("title"), name, (j.get("location") or {}).get("name", ""), any_date(j.get("first_published") or j.get("updated_at")),
+                j.get("absolute_url"), _txt(j.get("content"))) for j in d.get("jobs", [])]
+
+
+def ats_ashby(org, name):
+    d = api_json(f"https://api.ashbyhq.com/posting-api/job-board/{org}")
+    return [_mk(j.get("title"), name, j.get("location") or "", any_date(j.get("publishedAt")), j.get("jobUrl"),
+                j.get("descriptionPlain") or _txt(j.get("descriptionHtml")), j.get("employmentType") or "", "remote" if j.get("isRemote") else "")
+            for j in d.get("jobs", [])]
+
+
+def ats_workable(acct, name):
+    d = api_json(f"https://apply.workable.com/api/v1/widget/accounts/{acct}", {"details": "true"})
+    nm = d.get("name") or name
+    return [_mk(j.get("title"), nm, _where(j.get("city"), j.get("country")), any_date(j.get("published_on") or j.get("created_at")),
+                j.get("url") or j.get("shortlink"), _txt(j.get("description")), tags="remote" if j.get("telecommuting") else "") for j in d.get("jobs", [])]
+
+
+def ats_smartrecruiters(cid, name):
+    d = api_json(f"https://api.smartrecruiters.com/v1/companies/{cid}/postings", {"limit": 100})
+    return [_mk(p.get("name"), (p.get("company") or {}).get("name") or name, _where((p.get("location") or {}).get("city"), (p.get("location") or {}).get("country")),
+                any_date(p.get("releasedDate")), f"https://jobs.smartrecruiters.com/{cid}/{p.get('id')}", tags="remote" if (p.get("location") or {}).get("remote") else "")
+            for p in d.get("content", [])]
+
+
+def ats_recruitee(slug, name):
+    d = api_json(f"https://{slug}.recruitee.com/api/offers/")
+    return [_mk(o.get("title"), o.get("company_name") or name, o.get("location") or _where(o.get("city"), o.get("country")),
+                any_date(o.get("published_at") or o.get("created_at")), o.get("careers_url"), _txt(o.get("description")), tags="remote" if o.get("remote") else "")
+            for o in d.get("offers", [])]
+
+
+def ats_personio(slug, name):
+    for tld in ("de", "com"):
+        r = http().get(f"https://{slug}.jobs.personio.{tld}/xml", timeout=(6, 25))
+        if r.status_code == 200:
+            break
+    else:
+        raise RuntimeError(f"{name}: Personio-sidan “{slug}” hittades inte")
+    out = []
+    for pos in ET.fromstring(r.content).iter("position"):
+        g = lambda t: (pos.findtext(t) or "").strip()
+        out.append(_mk(g("name"), name, g("office"), any_date(g("createdAt")), f"https://{slug}.jobs.personio.{tld}/job/{g('id')}",
+                       " ".join(_txt(v.findtext("value")) for v in pos.iter("jobDescription")), g("employmentType")))
+    return out
+
+
+def ats_teamtailor(origin, name):
+    """Teamtailors officiella publika RSS-flöde (/jobs.rss) – fungerar också på egna domäner."""
+    out, seen = [], set()
+    for offset in range(0, 500, 100):
+        r = fetch(f"{origin}/jobs.rss", params={"per_page": 100, "offset": offset})
+        if r.status_code == 404:
+            raise RuntimeError(f"{name}: Teamtailor-flödet finns inte ({origin})")
+        check(r, name)
+        items = [it for it in ET.fromstring(r.text.encode("utf-8", "ignore")).iter() if LOCAL(it.tag) == "item"]
+        for it in items:
+            f, cities = {}, []
+            for c in it.iter():
+                tag = LOCAL(c.tag)
+                if tag in ("title", "link", "pubDate", "description", "remoteStatus", "guid") and tag not in f:
+                    f[tag] = (c.text or "").strip()
+                elif tag == "city" and c.text:
+                    cities.append(c.text.strip())
+            if f.get("guid") in seen:
+                continue
+            seen.add(f.get("guid"))
+            rs = f.get("remoteStatus", "").lower()
+            out.append(_mk(f.get("title"), name, ", ".join(dict.fromkeys(cities)), any_date(f.get("pubDate")), f.get("link"), _txt(f.get("description")),
+                           tags="remote" if rs.startswith("full") else "hybrid" if rs.startswith("hyb") else ""))
+        if len(items) < 100:
+            break
+    return out
+
+
+def ats_varbi(origin, name):
+    """Varbi används av många universitet, regioner och kommuner. Startsidan listar de lediga jobben."""
+    r = fetch(origin + "/")
+    check(r, name)
+    out, seen = [], set()
+    for a in soup_of(r.text).find_all("a", href=True):
+        href, text = urljoin(origin + "/", a["href"]), " ".join(a.get_text(" ").split())
+        if "jobID:" in href and 4 < len(text) < 200 and href not in seen:
+            seen.add(href)
+            out.append(_mk(text, name, "", None, href, ""))
+    return out
+
+
+ATS_FUNCS = {"lever": ats_lever, "greenhouse": ats_greenhouse, "ashby": ats_ashby, "workable": ats_workable,
+             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio}
+
+
+def detect_ats(url):
+    """Känner igen rekryteringssystem på adressen. 'teamtailor:polestar' fungerar också (för egna domäner)."""
+    m = re.match(r"^(teamtailor|lever|greenhouse|ashby|workable|smartrecruiters|recruitee|personio):\s*(\S+)$", url.strip(), re.I)
+    if m:
+        return m.group(1).lower(), m.group(2)
+    u = urlparse(url if "://" in url else "https://" + url)
+    host, path = u.netloc.lower(), [p for p in u.path.split("/") if p]
+    if host.endswith(".teamtailor.com"):
+        return "teamtailor", f"https://{host}"
+    if host in ("jobs.lever.co", "jobs.eu.lever.co") and path:
+        return "lever", path[0]
+    if host in ("boards.greenhouse.io", "job-boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.eu.greenhouse.io") and path:
+        return "greenhouse", path[0]
+    if host == "jobs.ashbyhq.com" and path:
+        return "ashby", path[0]
+    if host == "apply.workable.com" and path:
+        return "workable", path[0]
+    if host in ("jobs.smartrecruiters.com", "careers.smartrecruiters.com") and path:
+        return "smartrecruiters", path[0]
+    if host.endswith(".recruitee.com"):
+        return "recruitee", host.split(".")[0]
+    m = re.match(r"^([\w-]+)\.jobs\.personio\.(?:de|com)$", host)
+    if m:
+        return "personio", m.group(1)
+    if host.endswith(".varbi.com"):
+        return "varbi", f"https://{host}"
+    return None
+
+
+def sniff_ats(text):
+    """Hittar ett inbäddat rekryteringssystem i en vanlig karriärsida."""
+    for kind, rx in (("greenhouse", r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([\w-]+)"),
+                     ("lever", r"jobs(?:\.eu)?\.lever\.co/([\w-]+)"), ("workable", r"apply\.workable\.com/([\w-]+)"),
+                     ("ashby", r"jobs\.ashbyhq\.com/([\w-]+)"), ("smartrecruiters", r"jobs\.smartrecruiters\.com/([\w-]+)"),
+                     ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)")):
+        m = re.search(rx, text)
+        if m and m.group(1) not in ("embed", "www", "api"):
+            return kind, m.group(1)
+    return None
+
+
+def run_ats(kind, arg, name):
+    if kind == "teamtailor":
+        origin = arg if arg.startswith("http") else (f"https://{arg}" if "." in arg else f"https://{arg}.teamtailor.com")
+        return ats_teamtailor(origin, name)
+    if kind == "varbi":
+        return ats_varbi(arg, name)
+    return ATS_FUNCS[kind](arg, name)
+
+
 def read_custom(name, url):
-    """Läser en valfri jobbsida: RSS/Atom, JSON-LD eller (ungefärligt) länkar. Returnerar (annonser, format)."""
+    """Läser en valfri jobbsida. Känner igen rekryteringssystem (Teamtailor, Lever, Greenhouse …), RSS, JSON-LD och till sist vanliga länkar."""
+    det = detect_ats(url)
+    if det:
+        return run_ats(det[0], det[1], name), ATS_LABEL[det[0]]
     r = fetch(url)
     check(r, name)
     text, ctype = r.text, (r.headers.get("content-type") or "").lower()
@@ -1229,15 +1436,102 @@ def read_custom(name, url):
                 return jobs, "RSS"
         except Exception:
             pass
-    soup = soup_of(text)
+    soup, low, pu = soup_of(text), text.lower(), urlparse(url)
+    if "teamtailor" in low:  # egen domän som drivs av Teamtailor
+        try:
+            jobs = ats_teamtailor(f"{pu.scheme}://{pu.netloc}", name)
+            if jobs:
+                return jobs, "Teamtailor"
+        except Exception:
+            pass
+    s = sniff_ats(text)
+    if s:
+        try:
+            jobs = run_ats(s[0], s[1], name)
+            if jobs:
+                return jobs, ATS_LABEL[s[0]]
+        except Exception:
+            pass
     jobs = jsonld_jobs(soup, name, url)
     if jobs:
         return jobs, "JSON-LD"
+    feeds = [urljoin(url, l["href"]) for l in soup.find_all("link", href=True) if re.search(r"rss|atom", (l.get("type") or ""), re.I)]
+    feeds += [urljoin(url, a["href"]) for a in soup.find_all("a", href=True) if re.search(r"rss|/feed", a["href"], re.I)]
+    for fu in list(dict.fromkeys(feeds))[:3]:
+        try:
+            jobs = rss_jobs(fetch(fu).text, name, fu)
+            if jobs:
+                return jobs, "RSS (hittad på sidan)"
+        except Exception:
+            continue
     jobs = link_jobs(soup, name, url)
     if jobs:
         return jobs, "länkar (ungefärligt)"
-    js = "javascript" in text.lower() or len(soup.find_all("a")) < 15
+    js = "javascript" in low or len(soup.find_all("a")) < 15
     raise RuntimeError(f"{name}: hittade inga annonser" + (" – sidan verkar ritas av JavaScript och kan inte läsas utan webbläsare" if js else ""))
+
+
+# ───────── Distansjobb (internationella, öppna flöden) ─────────
+REMOTE_OK_RX = re.compile(r"worldwide|anywhere|global|europe|emea|\beu\b|european|sweden|sverige|nordic|scandinavia|stockholm|gothenburg|göteborg|malm[öo]|uppsala|^remote$", re.I)
+
+
+def remote_location_ok(loc):
+    """Bara distansjobb som en person i Sverige kan ta: tom/'Worldwide'/Europa/Sverige – inte 'USA only' och liknande."""
+    loc = (loc or "").strip()
+    return not loc or bool(REMOTE_OK_RX.search(loc))
+
+
+def _rb(title, company, loc, date, url, desc, tags=""):
+    return job(title, company, loc or "Worldwide", date, url, "Distansjobb", _txt(desc, 220), tags="remote " + tags, det={"text": _txt(desc)})
+
+
+def rb_remoteok():
+    return [_rb(x.get("position"), x.get("company"), x.get("location"), any_date(x.get("date")), x.get("url") or x.get("apply_url"),
+                x.get("description"), " ".join(x.get("tags") or [])) for x in api_json("https://remoteok.com/api") if isinstance(x, dict) and x.get("position")]
+
+
+def rb_arbeitnow():
+    out = []
+    for page in (1, 2, 3):
+        for x in api_json("https://www.arbeitnow.com/api/job-board-api", {"page": page}).get("data", []):
+            if x.get("remote"):
+                ts = x.get("created_at")
+                out.append(_rb(x.get("title"), x.get("company_name"), x.get("location"), dt.datetime.fromtimestamp(ts) if isinstance(ts, (int, float)) else None,
+                               x.get("url"), x.get("description"), " ".join(x.get("tags") or [])))
+    return out
+
+
+def rb_jobicy():
+    return [_rb(x.get("jobTitle"), x.get("companyName"), x.get("jobGeo"), any_date(x.get("pubDate")), x.get("url"), x.get("jobDescription") or x.get("jobExcerpt"))
+            for x in api_json("https://jobicy.com/api/v2/remote-jobs", {"count": 50}).get("jobs", [])]
+
+
+def rb_wwr():
+    r = fetch("https://weworkremotely.com/remote-jobs.rss")
+    check(r, "We Work Remotely")
+    out = []
+    for it in ET.fromstring(r.text.encode("utf-8", "ignore")).iter("item"):
+        g = lambda t: next(((c.text or "").strip() for c in it if LOCAL(c.tag) == t), "")
+        company, _, title = g("title").partition(": ")
+        out.append(_rb(title or company, company if title else "", g("region"), any_date(g("pubDate")), g("link"), g("description")))
+    return out
+
+
+def search_remote(q, a):
+    """Distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy, We Work Remotely). Sparas i 30 minuter."""
+    out, errs = [], []
+    for fn in (rb_remoteok, rb_arbeitnow, rb_jobicy, rb_wwr):
+        try:
+            out += cached(("rb", fn.__name__), fn, 1800)
+        except Blocked:
+            raise
+        except Exception as e:
+            log_error(f"Distansjobb {fn.__name__}", e)
+            errs.append(str(e))
+    out = [j for j in out if remote_location_ok(j["place"])]
+    if not out and errs:
+        raise RuntimeError("; ".join(errs)[:300])
+    return out
 
 
 def search_custom(q, a):
@@ -1258,6 +1552,9 @@ def search_custom(q, a):
 FUNCS["Egna sidor"] = search_custom
 WORKERS["Egna sidor"] = 1
 BROWSER_URL["Egna sidor"] = lambda t, a: (a.get("custom") or [{"url": "https://www.google.com"}])[0]["url"]
+FUNCS["Distansjobb"] = search_remote
+WORKERS["Distansjobb"] = 1
+BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 
 
 def load_json(path, default):
@@ -1940,31 +2237,42 @@ class RadarDialog(ctk.CTkToplevel):
 
 
 class CustomDialog(ctk.CTkToplevel):
-    """Lägg till egna jobbsidor (t.ex. en kommuns annonssida). En rad per sida: Namn | adress."""
+    """Egna jobbsidor: klistra in adresser till arbetsgivares karriärsidor. Nornix känner igen vanliga rekryteringssystem."""
 
     def __init__(self, app):
         super().__init__(app)
         self.app, self.msgs, self.busy = app, [], False
         self.title("Egna jobbsidor")
-        self.geometry("760x640")
+        self.geometry("840x800")
         ctk.CTkLabel(self, text="Egna jobbsidor", font=ctk.CTkFont(size=20, weight="bold")).pack(anchor="w", padx=20, pady=(16, 2))
-        ctk.CTkLabel(self, text="En rad per sida: Namn | https://adress. Klistra in adressen till sidan som listar annonserna (eller en RSS-länk). "
-                     "Appen provar RSS, annonsdata för Google (JSON-LD) och i sista hand vanliga länkar. Sidor som ritas av JavaScript – "
-                     "som många kommuners egna jobbsidor – går tyvärr inte att läsa utan webbläsare. Använd “Testa” för att se vad som fungerar.",
-                     text_color="#8b93a7", wraplength=700, justify="left", font=ctk.CTkFont(size=12)).pack(anchor="w", padx=20)
-        self.box = ctk.CTkTextbox(self, height=170)
+        ctk.CTkLabel(self, text="En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, "
+                     "Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen "
+                     "domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.",
+                     text_color="#8b93a7", wraplength=780, justify="left", font=ctk.CTkFont(size=12)).pack(anchor="w", padx=20)
+        self.box = ctk.CTkTextbox(self, height=150)
         self.box.pack(fill="x", padx=20, pady=10)
         self.box.insert("1.0", "\n".join(f"{c['name']} | {c['url']}" for c in app.custom_sources))
+        ctk.CTkLabel(self, text="Förslag – klicka för att lägga till:", text_color="#8b93a7").pack(anchor="w", padx=20)
+        fr = ctk.CTkFrame(self, fg_color="transparent")
+        fr.pack(fill="x", padx=16, pady=(2, 6))
+        for i, (nm, u) in enumerate(SUGGESTED_EMPLOYERS):
+            ctk.CTkButton(fr, text=nm, height=26, width=140, fg_color="#374151", font=ctk.CTkFont(size=12),
+                          command=lambda nm=nm, u=u: self.add(nm, u)).grid(row=i // 5, column=i % 5, padx=4, pady=3)
         bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.pack(fill="x", padx=20)
+        bar.pack(fill="x", padx=20, pady=(6, 0))
         ctk.CTkButton(bar, text="Testa", width=100, fg_color="#374151", command=self.test).pack(side="left")
         ctk.CTkButton(bar, text="Spara", width=100, command=self.save).pack(side="right")
         ctk.CTkButton(bar, text="Avbryt", width=90, fg_color="#374151", command=self.destroy).pack(side="right", padx=8)
-        self.out = ctk.CTkLabel(self, text="", justify="left", anchor="nw", wraplength=700, text_color="#c3c9d9")
+        self.out = ctk.CTkLabel(self, text="", justify="left", anchor="nw", wraplength=780, text_color="#c3c9d9")
         self.out.pack(fill="both", expand=True, padx=20, pady=12)
         self.lift()
         self.focus()
         bring_front(self)
+
+    def add(self, nm, u):
+        cur = self.box.get("1.0", "end").strip()
+        if u not in cur:
+            self.box.insert("end", ("\n" if cur else "") + f"{nm} | {u}")
 
     def items(self):
         out = []
@@ -1974,7 +2282,7 @@ class CustomDialog(ctk.CTkToplevel):
                 continue
             name, _, url = line.partition("|") if "|" in line else ("", "", line)
             url = url.strip()
-            if url and not url.startswith("http"):
+            if url and not url.startswith("http") and not re.match(r"^[a-z]+:[^/\s]", url, re.I):
                 url = "https://" + url
             if url:
                 out.append({"name": name.strip() or re.sub(r"^https?://(www\.)?", "", url).split("/")[0], "url": url})
@@ -1983,7 +2291,7 @@ class CustomDialog(ctk.CTkToplevel):
     def test(self):
         if self.busy:
             return
-        self.busy, self.msgs = True, ["Testar…"]
+        self.busy, self.msgs = True, [T("Testar…")]
         threading.Thread(target=self._test, args=(self.items(),), daemon=True).start()
         self.after(300, self.poll)
 
@@ -1991,9 +2299,9 @@ class CustomDialog(ctk.CTkToplevel):
         for c in items:
             try:
                 jobs, fmt = read_custom(c["name"], c["url"])
-                self.msgs.append(f"✔ {c['name']}: {len(jobs)} annonser ({fmt})")
+                self.msgs.append(T(f"✔ {c['name']}: {len(jobs)} annonser ({T(fmt)})"))
             except Exception as e:
-                self.msgs.append(f"✖ {c['name']}: {e}")
+                self.msgs.append(T(f"✖ {c['name']}: {T(str(e))}"))
         self.busy = False
 
     def poll(self):
@@ -2164,6 +2472,9 @@ def selftest():
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
+    t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
+      and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
+    t("distansjobb för Sverige", lambda: remote_location_ok("Worldwide") and remote_location_ok("Europe") and not remote_location_ok("USA only") and remote_location_ok(""))
     return res
 
 
