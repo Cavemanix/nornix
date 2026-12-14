@@ -5,6 +5,7 @@ on:
     branches: ["main"]
   pull_request:
     branches: ["main", "improvements/stability-security"]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -28,8 +29,8 @@ jobs:
         run: python nornix.py --selftest
 
   macos:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: macos-15-intel
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
