@@ -85,9 +85,14 @@ jobs:
         run: |
           mkdir -p installer
           ditto -c -k --sequesterRsrc --keepParent dist/Nornix.app "installer/${{ matrix.asset }}"
+      - name: Create SHA-256 checksum
+        run: |
+          cd installer
+          shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
       - name: Upload macOS application to the release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
-          make_latest: false
-          files: installer/${{ matrix.asset }}
+          files: |
+            installer/${{ matrix.asset }}
+            installer/${{ matrix.asset }}.sha256
