@@ -539,6 +539,7 @@ _LIGHT_COLORS = {
     "#1f2430": "#e8edf5",
     "#2a2d38": "#e2e8f0",
     "#2b3240": "#d5dde8",
+    "#2b2f3a": "#cbd5e1",
     "#374151": "#475569",
     "#4b5563": "#64748b",
     "#6b7390": "#64748b",
@@ -554,7 +555,7 @@ _THEME_KEYS = {
     "scrollbar_button_hover_color", "progress_color", "background",
     "foreground", "activebackground", "activeforeground", "highlightbackground",
     "highlightcolor", "insertbackground", "selectbackground", "selectforeground",
-    "readonlybackground", "bg", "fg",
+    "readonlybackground", "selectcolor", "bg", "fg",
 }
 
 
@@ -573,7 +574,11 @@ def _theme_value(value):
 def _theme_kwargs(options):
     for key in _THEME_KEYS:
         if key in options:
-            options[key] = _theme_value(options[key])
+            value = options[key]
+            if APPEARANCE_MODE == "light" and key in ("activeforeground", "selectforeground") and isinstance(value, str) and value.lower() in ("#fff", "#ffffff"):
+                options[key] = "#1f2937"
+            else:
+                options[key] = _theme_value(value)
     return options
 
 
@@ -638,7 +643,7 @@ for _n in ("CTkFrame", "CTkScrollableFrame", "CTkTabview", "CTkOptionMenu",
         setattr(ctk, _n, _themed(getattr(ctk, _n)))
 ctk.CTk, ctk.CTkToplevel = _title_tr(ctk.CTk), _title_tr(ctk.CTkToplevel)
 TkLabel, TkButton = _translating(tk.Label), _translating(tk.Button)
-for _n in ("Frame", "Canvas", "Text", "Label", "Button"):
+for _n in ("Frame", "Canvas", "Text", "Label", "Button", "Checkbutton", "Radiobutton", "Entry"):
     setattr(tk, _n, _themed_tk(getattr(tk, _n)))
 
 try:  # meddelanderutor översätts också
