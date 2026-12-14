@@ -5,7 +5,9 @@ Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, LinkedIn, Ledigaj
 Indeed och Jooble. Plats väljs bland alla 21 län och 290 kommuner.
 Fel och krascher sparas i felrapport.txt i samma mapp som den här filen.
 """
-import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, tempfile, hashlib
+import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, hashlib
+from nornix_security import read_credential, write_credential, delete_credential
+from nornix_storage import load_json, save_json, set_error_handler
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -44,7 +46,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.3"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.4"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -416,7 +418,7 @@ def redact_sensitive(value):
     """Maskerar API-nycklar och andra känsliga värden innan text loggas eller exporteras."""
     text = str(value)
     try:
-        key = _early_setting("jooble_key", "")
+        key = read_credential() or _early_setting("jooble_key", "")
         if isinstance(key, str) and len(key) >= 4:
             text = text.replace(key, "[REDACTED]")
     except Exception:
@@ -438,6 +440,9 @@ def log_error(context, exc=None):
             f.write(redact_sensitive("\n".join(details)) + "\n\n")
     except Exception:
         pass
+
+
+set_error_handler(log_error)
 
 
 def _global_hook(exc_type, exc, tb):
@@ -786,6 +791,7 @@ def job(title, company, place, date, url, source, snippet="", **kw):
 # ───────────────────────── Nätverk & cache ─────────────────────────
 _tls = threading.local()
 _CACHE, _CLOCK = {}, threading.Lock()
+_CACHE_LOCKS = {}
 PARSER = "lxml" if importable("lxml") else "html.parser"
 AF_URL = "https://jobsearch.api.jobtechdev.se/search"
 
@@ -822,16 +828,31 @@ def check(r, name):
 
 
 def cached(key, fn, ttl=600):
-    """Minnescache i 10 min: upprepade sökningar och ändrade filter går direkt."""
-    now = time.time()
+    """Minnescache med per-nyckel-lås: identiska samtidiga anrop gör bara en hämtning."""
     with _CLOCK:
-        hit = _CACHE.get(key)
-    if hit and now - hit[0] < ttl:
-        return [dict(j) for j in hit[1]]
-    val = fn()
-    with _CLOCK:
-        _CACHE[key] = (now, val)
-    return [dict(j) for j in val]
+        key_lock = _CACHE_LOCKS.setdefault(key, threading.Lock())
+    with key_lock:
+        now = time.monotonic()
+        with _CLOCK:
+            hit = _CACHE.get(key)
+            if hit and now - hit[0] < ttl:
+                return [dict(j) for j in hit[1]]
+            if hit:
+                _CACHE.pop(key, None)
+        val = fn()
+        now = time.monotonic()
+        with _CLOCK:
+            _CACHE[key] = (now, val)
+            # Bound long-running sessions without evicting still-fresh source results.
+            if len(_CACHE) > 400:
+                expired = [k for k, (stamp, _) in _CACHE.items() if now - stamp > 3600]
+                for old_key in expired:
+                    _CACHE.pop(old_key, None)
+                if len(_CACHE) > 600:
+                    oldest = sorted(_CACHE, key=lambda k: _CACHE[k][0])[:len(_CACHE) - 500]
+                    for old_key in oldest:
+                        _CACHE.pop(old_key, None)
+        return [dict(j) for j in val]
 
 
 # ───────────────────────── Källor ─────────────────────────
@@ -1603,61 +1624,7 @@ WORKERS["Distansjobb"] = 1
 BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 
 
-# Lås per fil hindrar samtidiga trådar från att skriva över varandras temporärfiler.
-_JSON_LOCKS = {}
-_JSON_LOCKS_GUARD = threading.Lock()
-
-
-def _json_lock(path):
-    key = os.path.abspath(path)
-    with _JSON_LOCKS_GUARD:
-        return _JSON_LOCKS.setdefault(key, threading.RLock())
-
-
-def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except FileNotFoundError:
-        return default
-    except (json.JSONDecodeError, UnicodeDecodeError) as e:
-        # Behåll den trasiga filen för felsökning i stället för att tyst skriva över den.
-        try:
-            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            os.replace(path, f"{path}.corrupt-{stamp}")
-        except OSError:
-            pass
-        log_error(f"Ogiltig JSON i {os.path.basename(path)} (filen har bevarats om möjligt)", e)
-        return default
-    except OSError as e:
-        log_error(f"Kunde inte läsa {os.path.basename(path)}", e)
-        return default
-
-
-def save_json(path, obj, indent=1):
-    """Skriver atomiskt med unik temporärfil och lås; returnerar False vid skrivfel."""
-    temp_path = None
-    try:
-        data = json.dumps(obj, ensure_ascii=False, indent=indent)
-        folder = os.path.dirname(os.path.abspath(path))
-        os.makedirs(folder, exist_ok=True)
-        with _json_lock(path):
-            fd, temp_path = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
-                f.write(data)
-                f.flush()
-                os.fsync(f.fileno())
-            os.replace(temp_path, path)
-            temp_path = None
-        return True
-    except Exception as e:
-        if temp_path:
-            try:
-                os.unlink(temp_path)
-            except OSError:
-                pass
-        log_error(f"Kunde inte spara {os.path.basename(path)}", e)
-        return False
+# JSON persistence is implemented in nornix_storage.py.
 
 
 # ───────────────────────── Snabb lista (ersätter tung scrollbar-ram) ─────────────────────────
@@ -2857,7 +2824,7 @@ class UpdateDialog(ctk.CTkToplevel):
 # ───────────────────────── Huvudfönster ─────────────────────────
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
-PAGE = 100  # kort som visas åt gången
+PAGE = 60  # färre widgets vid första visningen ger snabbare och jämnare list-rendering
 
 
 class App(ctk.CTk):
@@ -2876,6 +2843,12 @@ class App(ctk.CTk):
         self.src_lbl, self.unknown_hidden, self.searched = {}, 0, False
         self.title_vars, self.source_vars = {}, {}
         self.settings = load_json(SETTINGS_FILE, {})
+        # Migrate legacy plaintext keys once; keep the old value if Windows rejects the write.
+        legacy_key = self.settings.get("jooble_key", "")
+        if sys.platform.startswith("win") and legacy_key and not read_credential():
+            if write_credential(legacy_key):
+                self.settings.pop("jooble_key", None)
+                save_json(SETTINGS_FILE, self.settings)
         g = self.settings.get("geometry") or ""
         if re.match(r"^\d+x\d+", g):
             self.geometry(re.match(r"^\d+x\d+", g).group(0))  # minns fönstrets storlek (inte position – kan hamna utanför skärmen)
@@ -2893,7 +2866,7 @@ class App(ctk.CTk):
         self.hidden_info = dict(self.store.get("hidden_info", {}))
         self.selected = {k for k in self.settings.get("kommuner", []) if k in KOM2LAN}
         self.token, self.shown, self.more, self._deb = 0, 0, None, None
-        self.f_title = ctk.CTkFont(size=15, weight="bold")
+        self.f_title = ctk.CTkFont(size=16, weight="bold")
         self.f_body, self.f_small = ctk.CTkFont(size=13), ctk.CTkFont(size=12)
         self.f_badge = ctk.CTkFont(size=11, weight="bold")
         self.report_callback_exception = self.on_tk_error
@@ -2927,9 +2900,24 @@ class App(ctk.CTk):
              "more_filters": self.filters_open, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
+        api_key = self.key.get().strip() if hasattr(self, "key") else ""
+        key_warning = False
+        if sys.platform.startswith("win"):
+            if api_key:
+                key_warning = not write_credential(api_key)
+                if key_warning and self.settings.get("jooble_key"):
+                    # Preserve a pre-existing legacy key if Credential Manager is unavailable.
+                    s["jooble_key"] = self.settings["jooble_key"]
+            else:
+                delete_credential()
+        else:
+            # Keep source-code use on non-Windows platforms compatible.
+            s["jooble_key"] = api_key
         self.settings = s
         if not save_json(SETTINGS_FILE, s):
             self.status.configure(text=T("Kunde inte spara inställningarna. Kontrollera diskutrymmet och skrivbehörigheten."), text_color="#f87171")
+        elif key_warning:
+            self.status.configure(text=T("Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."), text_color="#fbbf24")
 
     def save_state(self):
         self.store["hidden"] = sorted(self.hidden)
@@ -3062,8 +3050,11 @@ class App(ctk.CTk):
         self.section(s3, "Jooble API-nyckel (valfritt)")
         self.key = ctk.CTkEntry(s3, show="•", placeholder_text="Klistra in nyckel…")
         self.key.pack(fill="x", padx=8)
-        if st.get("jooble_key"):
-            self.key.insert(0, st["jooble_key"])
+        saved_key = read_credential() or st.get("jooble_key", "")
+        if saved_key:
+            self.key.insert(0, saved_key)
+        ctk.CTkLabel(s3, text="Nyckeln sparas i Windows Autentiseringshanteraren.", text_color="#8b93a7",
+                     font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
         self.section(s3, "Underhåll")
         ctk.CTkButton(s3, text="➕ Egna jobbsidor…", fg_color="#374151", command=lambda: CustomDialog(self)).pack(fill="x", padx=8, pady=3)
         for label, cmd in (("Öppna felrapport", self.open_log), ("🩺 Diagnosfil", self.make_diagnostics),
@@ -3617,8 +3608,10 @@ class App(ctk.CTk):
     def make_card(self, j):
         L = self.list
         fav = bool(j.get("fav"))
-        c = tk.Frame(L.inner, bg=CARD, padx=14, pady=10, highlightthickness=2 if fav else 0, highlightbackground="#ca8a04")
-        c.pack(fill="x", padx=6, pady=4)
+        c = tk.Frame(L.inner, bg=CARD, padx=16, pady=12,
+                     highlightthickness=2 if fav else 1,
+                     highlightbackground="#ca8a04" if fav else "#2b3240")
+        c.pack(fill="x", padx=8, pady=5)
         c.grid_columnconfigure(0, weight=1)
         t = tk.Label(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
         t.grid(row=0, column=0, sticky="w")
