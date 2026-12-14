@@ -2932,7 +2932,7 @@ class App(ctk.CTk):
         self.store["hidden"] = sorted(self.hidden)
         self.store["hidden_info"] = {u: self.hidden_info[u] for u in self.hidden if u in self.hidden_info}
         if not save_json(STATE_FILE, self.store):
-            self.status.configure(text=T("Kunde inte spara lokala data. Dina senaste ändringar kan gå förlorade."), text_color="#f87171")
+            self.q.put(("storage_error", T("Kunde inte spara lokala data. Dina senaste ändringar kan gå förlorade.")))
 
     def on_tk_error(self, exc_type, exc, tb):
         log_error("Fel i gränssnittet", exc)
@@ -3406,6 +3406,8 @@ class App(ctk.CTk):
                     self.on_update_info(*rest)
                 elif kind == "download":
                     self.on_download(*rest)
+                elif kind == "storage_error":
+                    self.status.configure(text=rest[0], text_color="#f87171")
                 elif kind == "home":
                     name, c = rest
                     if c:
