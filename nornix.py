@@ -2914,7 +2914,7 @@ class App(ctk.CTk):
     def save_settings(self):
         s = {"titles": {t: v.get() for t, v in self.title_vars.items()},
              "sources2": {t: v.get() for t, v in self.source_vars.items()},
-             "hours": self.hours.get(), "jooble_key": self.key.get(), "strict": self.strict.get(),
+             "hours": self.hours.get(), "strict": self.strict.get(),
              "undated": self.undated.get(), "kommuner": sorted(self.selected), "general": self.general.get(),
              "filters": {"dead": U(self.fdead.get()), "emp": U(self.femp.get()), "hrs": U(self.fhrs.get()), "mt": U(self.fmatch.get()), "dist": U(self.fdist.get()), "wm": U(self.fwork.get())},
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
