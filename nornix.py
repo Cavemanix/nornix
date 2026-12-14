@@ -122,9 +122,12 @@ EN = {
     "Distansjobb visas även om de ligger utanför vald plats.": "Remote jobs are shown even if they are outside the chosen location.",
     "Jooble API-nyckel (valfritt)": "Jooble API key (optional)", "Klistra in nyckel…": "Paste key…",
     "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
+    "Nyckeln sparas i macOS-nyckelringen.": "The key is stored in the macOS Keychain.",
     "Nyckeln sparas lokalt i inställningsfilen på denna plattform.": "The key is stored locally in the settings file on this platform.",
     "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
     "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren.": "Could not remove the API key from Windows Credential Manager.",
+    "Kunde inte spara API-nyckeln i macOS-nyckelringen. Den används tills programmet stängs.": "Could not save the API key in the macOS Keychain. It will only be available until the app closes.",
+    "Kunde inte ta bort API-nyckeln från macOS-nyckelringen.": "Could not remove the API key from the macOS Keychain.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
     "F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj": "F5 searches · Ctrl+F filters · Ctrl+Z undoes hide",
@@ -3082,9 +3085,9 @@ class App(ctk.CTk):
         self.title_vars, self.source_vars = {}, {}
         self.settings = load_json(SETTINGS_FILE, {})
         self.appearance_mode = APPEARANCE_MODE
-        # Migrate legacy plaintext keys once; keep the old value if Windows rejects the write.
+        # Migrate legacy plaintext keys into the native credential store when possible.
         legacy_key = self.settings.get("jooble_key", "")
-        if sys.platform.startswith("win") and legacy_key and not read_credential():
+        if (sys.platform.startswith("win") or sys.platform == "darwin") and legacy_key and not read_credential():
             if write_credential(legacy_key):
                 self.settings.pop("jooble_key", None)
                 save_json(SETTINGS_FILE, self.settings)
@@ -3143,23 +3146,34 @@ class App(ctk.CTk):
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
         api_key = self.key.get().strip() if hasattr(self, "key") else ""
         key_warning = False
-        key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
-        if sys.platform.startswith("win"):
+        credential_platform = sys.platform.startswith("win") or sys.platform == "darwin"
+        if sys.platform == "darwin":
+            key_warning_text = "Kunde inte spara API-nyckeln i macOS-nyckelringen. Den används tills programmet stängs."
+            key_delete_warning_text = "Kunde inte ta bort API-nyckeln från macOS-nyckelringen."
+        else:
+            key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
+            key_delete_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
+        if credential_platform:
             if api_key:
                 key_warning = not write_credential(api_key)
                 if not key_warning:
                     self._credential_key_loaded = api_key
+                    s.pop("jooble_key", None)
                 elif self.settings.get("jooble_key"):
-                    # Preserve a pre-existing legacy key if Credential Manager is unavailable.
+                    # Preserve an existing legacy key if the native store is unavailable.
                     s["jooble_key"] = self.settings["jooble_key"]
             elif getattr(self, "_credential_key_loaded", ""):
                 if delete_credential():
                     self._credential_key_loaded = ""
+                    s.pop("jooble_key", None)
                 else:
                     key_warning = True
-                    key_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
+                    key_warning_text = key_delete_warning_text
+            else:
+                # The user may be clearing a legacy plaintext setting.
+                s.pop("jooble_key", None)
         else:
-            # Keep source-code use on non-Windows platforms compatible.
+            # Keep source-code use on other platforms compatible.
             s["jooble_key"] = api_key
         self.settings = s
         if not save_json(SETTINGS_FILE, s):
@@ -3309,6 +3323,7 @@ class App(ctk.CTk):
         if saved_key:
             self.key.insert(0, saved_key)
         key_storage_note = ("Nyckeln sparas i Windows Autentiseringshanteraren." if sys.platform.startswith("win")
+                            else "Nyckeln sparas i macOS-nyckelringen." if sys.platform == "darwin"
                             else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
         ctk.CTkLabel(s3, text=T(key_storage_note), text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
