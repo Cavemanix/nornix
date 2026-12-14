@@ -103,6 +103,7 @@ def delete_credential():
             return False
         api.CredDeleteW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD]
         api.CredDeleteW.restype = wintypes.BOOL
+        ctypes.set_last_error(0)
         if api.CredDeleteW(_TARGET, _CRED_TYPE_GENERIC, 0):
             return True
         return ctypes.get_last_error() == _ERROR_NOT_FOUND
