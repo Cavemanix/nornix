@@ -1120,19 +1120,31 @@ def jobadlink_job(item):
     url = (data.get("webpage_url") or data.get("original_url") or data.get("source_url")
            or data.get("ad_url") or data.get("url") or data.get("link") or "")
     if isinstance(url, dict):
-        url = url.get("url") or url.get("href") or ""
+        url = url.get("url") or url.get("href") or url.get("link") or ""
+    parsed_url = urlparse(str(url).strip())
+    if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
+        url = ""
     if not url:
-        links = data.get("source_links") or data.get("links") or []
+        links = data.get("source_links") or data.get("links") or data.get("sources") or []
         if isinstance(links, dict):
-            links = list(links.values())
-        if isinstance(links, (list, tuple)):
-            for link in links:
-                candidate = link.get("url") or link.get("href") if isinstance(link, dict) else link
-                if candidate:
-                    url = candidate
-                    break
+            if any(key in links for key in ("url", "href", "link", "webpage_url")):
+                links = [links]
+            else:
+                links = list(links.values())
+        if not isinstance(links, (list, tuple)):
+            links = [links]
+        for link in links:
+            candidate = (link.get("url") or link.get("href") or link.get("link") or link.get("webpage_url")
+                         if isinstance(link, dict) else link)
+            if not isinstance(candidate, str):
+                continue
+            candidate = candidate.strip()
+            parsed_candidate = urlparse(candidate)
+            if parsed_candidate.scheme.lower() in ("http", "https") and parsed_candidate.netloc:
+                url = candidate
+                break
     url = str(url).strip()
-    if not title or not url or url.startswith(("javascript:", "mailto:", "tel:")):
+    if not title or not url:
         return None
     parsed_url = urlparse(url)
     if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
@@ -2723,6 +2735,8 @@ def selftest():
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
+    t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
+        jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
