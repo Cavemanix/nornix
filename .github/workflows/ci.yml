@@ -1,8 +1,8 @@
-# Kontrollerar kärnlogiken på varje push och pull request.
+# Kontrollerar kärnlogiken vid push till main och för pull requests.
 name: Nornix CI
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
   pull_request:
     branches: ["main", "improvements/stability-security"]
 permissions:
