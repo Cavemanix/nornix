@@ -46,3 +46,53 @@ jobs:
         run: pyinstaller --noconfirm --clean --windowed --name Nornix --osx-bundle-identifier com.cavemanix.nornix --add-data "nornix.ico:." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
       - name: Verify macOS application bundle
         run: test -d dist/Nornix.app
+
+  jobadlinks-api:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Smoke-test JobAd Links API and query parameters
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          import requests
+
+          cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%S")
+          params = {
+              "q": "administratör",
+              "limit": 1,
+              "offset": 0,
+              "sort": "pubdate-desc",
+              "published-after": cutoff,
+          }
+          response = requests.get(
+              "https://links.api.jobtechdev.se/joblinks",
+              params=params,
+              headers={"User-Agent": "Nornix-CI/1.0", "Accept": "application/json"},
+              timeout=20,
+          )
+          print("HTTP status:", response.status_code)
+          response.raise_for_status()
+          data = response.json()
+          hits = data.get("hits") or data.get("joblinks") or data.get("results") or []
+          if isinstance(hits, dict):
+              hits = hits.get("hits") or []
+          if not isinstance(hits, list):
+              raise SystemExit("Unexpected JobAd Links response: hit collection is not a list")
+          print("Response keys:", sorted(data.keys()))
+          total = data.get("total")
+          print("Total:", total.get("value") if isinstance(total, dict) else total)
+          print("Hit count:", len(hits))
+          if hits:
+              sample = hits[0].get("_source", hits[0])
+              print("First hit keys:", sorted(sample.keys()) if isinstance(sample, dict) else type(sample).__name__)
+              if not isinstance(sample, dict):
+                  raise SystemExit("Unexpected JobAd Links hit format")
+              if not (sample.get("headline") or sample.get("title")):
+                  raise SystemExit("JobAd Links hit has no headline/title")
+              if not (sample.get("url") or sample.get("source_url") or sample.get("source_links")):
+                  raise SystemExit("JobAd Links hit has no original ad URL")
+          PY
