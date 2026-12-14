@@ -7,6 +7,7 @@ The module deliberately has no GUI or application dependencies.
 import ctypes
 import sys
 import subprocess
+import shlex
 from ctypes import wintypes
 
 # Keep the service/account pair stable so upgrades can find existing credentials.
@@ -40,10 +41,11 @@ def _advapi32():
     return ctypes.WinDLL("Advapi32.dll", use_last_error=True)
 
 
-def _mac_security(*args):
+def _mac_security(*args, input_text=None):
     """Call the built-in macOS Keychain utility without invoking a shell."""
     return subprocess.run(
         ["/usr/bin/security", *args],
+        input=input_text,
         capture_output=True,
         text=True,
         timeout=10,
@@ -83,14 +85,20 @@ def read_credential():
 
 
 def write_credential(value):
-    """Save a secret in Windows Credential Manager. Never writes plaintext files."""
+    """Save a secret in the native credential store. Never writes plaintext files on supported platforms."""
     if not isinstance(value, str) or not value:
         return False
     try:
         if sys.platform == "darwin":
-            if len(value) > 5000:
+            # Use security's interactive mode so the API key is not exposed in
+            # process arguments. Keys with newlines/non-ASCII cannot safely be
+            # round-tripped by the security CLI's text output.
+            if (len(value) > 5000 or not value.isascii()
+                    or any(ord(char) < 32 or ord(char) > 126 for char in value)):
                 return False
-            result = _mac_security("add-generic-password", "-U", "-a", _ACCOUNT, "-s", _TARGET, "-w", value)
+            command = "add-generic-password -U -a " + shlex.quote(_ACCOUNT)
+            command += " -s " + shlex.quote(_TARGET) + " -w " + shlex.quote(value)
+            result = _mac_security("-i", input_text=command + "\n")
             return result.returncode == 0
         if not sys.platform.startswith("win"):
             return False
