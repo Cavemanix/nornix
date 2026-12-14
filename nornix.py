@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 Nornix – hitta nya jobbannonser från hela Sverige på ett ställe.
-Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, LinkedIn, Ledigajobb,
-Indeed och Jooble. Plats väljs bland alla 21 län och 290 kommuner.
+Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, JobAd Links,
+Ledigajobb, offentliga arbetsgivare och fler kompletterande källor. Plats väljs bland alla 21 län och 290 kommuner.
 Fel och krascher sparas i felrapport.txt i samma mapp som den här filen.
 """
 import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, hashlib
@@ -1098,7 +1098,8 @@ def jobadlink_job(item):
     """Normaliserar en länkad annons utan att anta att externa fält innehåller full annonstext."""
     if not isinstance(item, dict):
         return None
-    data = item.get("ad") if isinstance(item.get("ad"), dict) else item
+    data = item.get("_source") if isinstance(item.get("_source"), dict) else item
+    data = data.get("ad") if isinstance(data.get("ad"), dict) else data.get("job_ad") if isinstance(data.get("job_ad"), dict) else data
     title = _jobadlink_text(data.get("headline") or data.get("title") or data.get("job_title"))
     employer = data.get("employer") or data.get("company") or data.get("employer_name") or ""
     company = _jobadlink_text(employer)
@@ -1106,7 +1107,11 @@ def jobadlink_job(item):
     place = _jobadlink_text(address)
     if isinstance(address, dict):
         place = _jobadlink_text(address.get("municipality") or address.get("city") or address.get("region") or address.get("country") or address)
-    date = any_date(data.get("publication_date") or data.get("published_at") or data.get("published") or data.get("date_posted"))
+    date_value = data.get("publication_date") or data.get("published_at") or data.get("published") or data.get("date_posted")
+    if isinstance(date_value, (int, float)):
+        date = dt.datetime.fromtimestamp(date_value / 1000 if date_value > 10_000_000_000 else date_value)
+    else:
+        date = any_date(date_value)
     description = data.get("description") or data.get("summary") or data.get("snippet") or ""
     if isinstance(description, dict):
         description = description.get("text") or description.get("value") or ""
@@ -1128,38 +1133,47 @@ def jobadlink_job(item):
     url = str(url).strip()
     if not title or not url or url.startswith(("javascript:", "mailto:", "tel:")):
         return None
-    url = urljoin("https://links.api.jobtechdev.se/", url)
+    parsed_url = urlparse(url)
+    if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
+        return None
     return job(title, company, place, date, url, "JobAd Links", description[:220],
                date_only=True, det={"text": description[:8000]} if description else {})
 
 
 def jobadlinks_fetch(q, a):
-    """Söker brett i JobAd Links; fulltext och ansökan öppnas hos ursprungskällan."""
+    """Söker i JobAd Links; resultatet är metadata och länkar till originalannonserna."""
     base = "https://links.api.jobtechdev.se/joblinks"
+    locations = a.get("locs") or []
+    # När ett fåtal orter är valda läggs orten till i fritexten. Det gör att
+    # de första 300 träffarna inte domineras av andra delar av landet.
+    queries = [f"{q} {loc.split(',')[0]}".strip() for loc in locations] if locations else [q]
     out, seen = [], set()
-    for offset in (0, 100, 200):
-        params = {"offset": offset, "limit": 100, "sort": "pubdate-desc"}
-        if q:
-            params["q"] = q
-        cutoff = a.get("cutoff")
-        if cutoff:
-            params["published-after"] = cutoff.strftime("%Y-%m-%dT%H:%M:%S")
-        r = fetch(base, params=params)
-        check(r, "JobAd Links")
-        data = r.json()
-        hits = data.get("hits") or data.get("results") or data.get("joblinks") or []
-        if isinstance(hits, dict):
-            hits = hits.get("hits") or hits.get("items") or []
-        for hit in hits:
-            item = jobadlink_job(hit)
-            if item and item["url"] not in seen:
-                seen.add(item["url"])
-                out.append(item)
-        total = data.get("total")
-        total = total.get("value") if isinstance(total, dict) else total
-        if not hits or len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
-            break
-        time.sleep(0.15)
+    for query in dict.fromkeys(queries):
+        for offset in (0, 100, 200):
+            params = {"offset": offset, "limit": 100, "sort": "pubdate-desc"}
+            if query:
+                params["q"] = query
+            cutoff = a.get("cutoff")
+            if cutoff:
+                params["published-after"] = cutoff.strftime("%Y-%m-%dT%H:%M:%S")
+            r = fetch(base, params=params)
+            check(r, "JobAd Links")
+            data = r.json()
+            hits = data.get("hits") or data.get("results") or data.get("joblinks") or []
+            if isinstance(hits, dict):
+                hits = hits.get("hits") or hits.get("items") or []
+            if not isinstance(hits, list):
+                raise RuntimeError("JobAd Links: oväntat svarsformat")
+            for hit in hits:
+                item = jobadlink_job(hit)
+                if item and item["url"] not in seen:
+                    seen.add(item["url"])
+                    out.append(item)
+            total = data.get("total")
+            total = total.get("value") if isinstance(total, dict) else total
+            if not hits or len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
+                break
+            time.sleep(0.15)
     return out
 
 
@@ -2706,6 +2720,8 @@ def selftest():
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
+    t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
+        jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
