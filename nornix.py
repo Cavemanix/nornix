@@ -56,9 +56,6 @@ AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
 FIRST_RUN = not os.path.exists(SETTINGS_FILE)
-APPEARANCE_MODE = _early_setting("appearance_mode", "dark")
-if APPEARANCE_MODE not in ("dark", "light"):
-    APPEARANCE_MODE = "dark"
 
 
 def _early_setting(key, default=None):
@@ -67,6 +64,11 @@ def _early_setting(key, default=None):
             return json.load(f).get(key, default)
     except Exception:
         return default
+
+
+APPEARANCE_MODE = _early_setting("appearance_mode", "dark")
+if APPEARANCE_MODE not in ("dark", "light"):
+    APPEARANCE_MODE = "dark"
 
 
 def _system_lang():
@@ -109,7 +111,7 @@ EN = {
     "Appen startar om för att byta tema. Fortsätta?": "The app will restart to change the theme. Continue?",
     "Visa filter och sortering ▾": "Show filters and sorting ▾", "Dölj filter": "Hide filters",
     "JobAd Links": "JobAd Links", "✅ Officiellt öppet API": "✅ Official open API",
-    "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing."
+    "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing.",
     "Sök automatiskt när appen startar": "Search automatically when the app starts",
     "Visa restid med kollektivtrafik (experimentell)": "Show public transport travel time (experimental)",
     "Visar restid i stället för fågelväg. Hämtas från en gratis öppen tjänst och kan vara långsam eller ofullständig.":
