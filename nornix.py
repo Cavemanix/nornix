@@ -884,11 +884,12 @@ def job_dedupe_keys(j):
         except Exception:
             url = url.split("#", 1)[0].rstrip("/")
         if url:
-            keys.append(("url", url))
+            # En konkret annonslänk väger tyngre än liknande titel/företag.
+            return [("url", url)]
     title, company = norm(j.get("title", "")), norm(j.get("company", ""))
     if title and company:
-        keys.append(("company", title, company, place_key(j)))
-    return keys
+        return [("company", title, company, place_key(j))]
+    return []
 
 
 def place_key(j):
@@ -2563,6 +2564,8 @@ def selftest():
     t("ISO-datum med Z", lambda: parse_date("2026-01-01T12:30:45Z") == dt.datetime.fromisoformat("2026-01-01T12:30:45+00:00").astimezone().replace(tzinfo=None))
     t("datum utan klockslag", lambda: parse_date("2026-01-01") == dt.datetime(2026, 1, 1))
     t("dubbletter skiljer på ort", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":""}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Eskilstuna","url":""}))
+    t("olika annonslänkar hålls isär", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/1"}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/2"}))
+    t("samma annonslänk dedupliceras", lambda: job_dedupe_keys({"title":"A","company":"B","place":"C","url":"https://example.com/job/1"}) == job_dedupe_keys({"title":"X","company":"Y","place":"Z","url":"https://example.com/job/1"}))
     t("API-nyckel maskeras", lambda: "[REDACTED]" in redact_sensitive("https://jooble.org/api/test-secret") and "test-secret" not in redact_sensitive("https://jooble.org/api/test-secret"))
     return res
 
