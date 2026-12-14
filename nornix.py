@@ -5,7 +5,7 @@ Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, LinkedIn, Ledigaj
 Indeed och Jooble. Plats väljs bland alla 21 län och 290 kommuner.
 Fel och krascher sparas i felrapport.txt i samma mapp som den här filen.
 """
-import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib
+import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, tempfile, hashlib
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -44,7 +44,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.2"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.3"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -412,15 +412,30 @@ NO_CFFI_FLAG = os.path.join(APP_DIR, ".curl_cffi_misslyckades")
 
 
 # ───────────────────────── Felrapport ─────────────────────────
+def redact_sensitive(value):
+    """Maskerar API-nycklar och andra känsliga värden innan text loggas eller exporteras."""
+    text = str(value)
+    try:
+        key = _early_setting("jooble_key", "")
+        if isinstance(key, str) and len(key) >= 4:
+            text = text.replace(key, "[REDACTED]")
+    except Exception:
+        pass
+    text = re.sub(r"(https?://(?:www\\.)?jooble\\.org/api/)[^/?\\s'\\"<>]+",
+                  r"\\1[REDACTED]", text, flags=re.I)
+    text = re.sub(r"""(?i)(jooble[_ -]?key["']?\\s*[:=]\\s*["']?)[^,\\s"']+""",
+                  r"\\1[REDACTED]", text)
+    return text
+
+
 def log_error(context, exc=None):
     try:
+        details = [ "=" * 70, f"Tid: {dt.datetime.now():%Y-%m-%d %H:%M:%S}",
+                    f"Var: {context}", f"System: {platform.platform()} | Python {sys.version.split()[0]}" ]
+        if exc is not None:
+            details.append("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
         with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write("=" * 70 + "\n")
-            f.write(f"Tid: {dt.datetime.now():%Y-%m-%d %H:%M:%S}\nVar: {context}\n")
-            f.write(f"System: {platform.platform()} | Python {sys.version.split()[0]}\n")
-            if exc is not None:
-                f.write("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
-            f.write("\n")
+            f.write(redact_sensitive("\\n".join(details)) + "\\n\\n")
     except Exception:
         pass
 
@@ -666,9 +681,18 @@ def in_window(j, cutoff):
 
 
 def parse_date(s):
+    """Tolkar ISO-datum utan att kapa tidszon eller millisekunder; returnerar lokal naiv tid."""
+    if not s:
+        return None
     try:
-        return dt.datetime.fromisoformat(str(s)[:19]) if s else None
-    except Exception:
+        value = str(s).strip()
+        if value.endswith(("Z", "z")):
+            value = value[:-1] + "+00:00"
+        parsed = dt.datetime.fromisoformat(value)
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone().replace(tzinfo=None)
+        return parsed
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -844,6 +868,27 @@ def geocode(text):
     r.raise_for_status()
     d = r.json()
     return [float(d[0]["lat"]), float(d[0]["lon"])] if d else None
+
+
+def job_dedupe_keys(j):
+    """Dubblettnycklar: annonslänk först, därefter titel + arbetsgivare + ort."""
+    keys = []
+    url = (j.get("url") or "").strip()
+    if url:
+        try:
+            parsed = urlparse(url)
+            if parsed.scheme and parsed.netloc:
+                url = parsed._replace(netloc=parsed.netloc.lower(), fragment="").geturl().rstrip("/")
+            else:
+                url = url.split("#", 1)[0].rstrip("/")
+        except Exception:
+            url = url.split("#", 1)[0].rstrip("/")
+        if url:
+            keys.append(("url", url))
+    title, company = norm(j.get("title", "")), norm(j.get("company", ""))
+    if title and company:
+        keys.append(("company", title, company, place_key(j)))
+    return keys
 
 
 def place_key(j):
@@ -1557,22 +1602,61 @@ WORKERS["Distansjobb"] = 1
 BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 
 
+# Lås per fil hindrar samtidiga trådar från att skriva över varandras temporärfiler.
+_JSON_LOCKS = {}
+_JSON_LOCKS_GUARD = threading.Lock()
+
+
+def _json_lock(path):
+    key = os.path.abspath(path)
+    with _JSON_LOCKS_GUARD:
+        return _JSON_LOCKS.setdefault(key, threading.RLock())
+
+
 def load_json(path, default):
     try:
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    except Exception:
+    except FileNotFoundError:
+        return default
+    except (json.JSONDecodeError, UnicodeDecodeError) as e:
+        # Behåll den trasiga filen för felsökning i stället för att tyst skriva över den.
+        try:
+            stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            os.replace(path, f"{path}.corrupt-{stamp}")
+        except OSError:
+            pass
+        log_error(f"Ogiltig JSON i {os.path.basename(path)} (filen har bevarats om möjligt)", e)
+        return default
+    except OSError as e:
+        log_error(f"Kunde inte läsa {os.path.basename(path)}", e)
         return default
 
 
 def save_json(path, obj, indent=1):
-    try:  # skriv först till tempfil så att en krasch aldrig lämnar en trasig inställningsfil
+    """Skriver atomiskt med unik temporärfil och lås; returnerar False vid skrivfel."""
+    temp_path = None
+    try:
         data = json.dumps(obj, ensure_ascii=False, indent=indent)
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(path + ".tmp", path)
+        folder = os.path.dirname(os.path.abspath(path))
+        os.makedirs(folder, exist_ok=True)
+        with _json_lock(path):
+            fd, temp_path = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temp_path, path)
+            temp_path = None
+        return True
     except Exception as e:
+        if temp_path:
+            try:
+                os.unlink(temp_path)
+            except OSError:
+                pass
         log_error(f"Kunde inte spara {os.path.basename(path)}", e)
+        return False
 
 
 # ───────────────────────── Snabb lista (ersätter tung scrollbar-ram) ─────────────────────────
@@ -2475,6 +2559,11 @@ def selftest():
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
     t("distansjobb för Sverige", lambda: remote_location_ok("Worldwide") and remote_location_ok("Europe") and not remote_location_ok("USA only") and remote_location_ok(""))
+    t("ISO-datum med tidszon", lambda: parse_date("2026-01-01T12:30:45.123+02:00") == dt.datetime.fromisoformat("2026-01-01T12:30:45.123+02:00").astimezone().replace(tzinfo=None))
+    t("ISO-datum med Z", lambda: parse_date("2026-01-01T12:30:45Z") == dt.datetime.fromisoformat("2026-01-01T12:30:45+00:00").astimezone().replace(tzinfo=None))
+    t("datum utan klockslag", lambda: parse_date("2026-01-01") == dt.datetime(2026, 1, 1))
+    t("dubbletter skiljer på ort", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":""}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Eskilstuna","url":""}))
+    t("API-nyckel maskeras", lambda: "[REDACTED]" in redact_sensitive("https://jooble.org/api/test-secret") and "test-secret" not in redact_sensitive("https://jooble.org/api/test-secret"))
     return res
 
 
@@ -2703,15 +2792,26 @@ def is_newer(latest, current=APP_VERSION):
 
 
 def fetch_latest_release():
-    """Frågar GitHub efter senaste releasen (ingen nyckel behövs, ett enda litet anrop)."""
+    """Hämtar releaseinformation och SHA-256-kontrollsumman för installationsfilen."""
     r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
                      headers={"Accept": "application/vnd.github+json", "User-Agent": f"Nornix/{APP_VERSION}"}, timeout=12)
     r.raise_for_status()
     d = r.json()
     ver = parse_version(d.get("tag_name")) or parse_version(d.get("name"))
+    assets = d.get("assets") or []
+    setup = next((a for a in assets if a.get("name") == "Nornix-Setup.exe"), None)
+    checksum = next((a for a in assets if a.get("name") == "Nornix-Setup.exe.sha256"), None)
+    asset_url = (setup or {}).get("browser_download_url") or f"https://github.com/{GITHUB_REPO}/releases/latest/download/Nornix-Setup.exe"
+    digest = (setup or {}).get("digest") or ""
+    sha256 = digest.split(":", 1)[1].strip().lower() if digest.lower().startswith("sha256:") else ""
+    if not sha256 and checksum:
+        cr = requests.get(checksum.get("browser_download_url"), timeout=12)
+        cr.raise_for_status()
+        match = re.search(r"\\b([a-fA-F0-9]{64})\\b", cr.text)
+        sha256 = match.group(1).lower() if match else ""
     return {"version": ".".join(map(str, ver)) if ver else None, "notes": (d.get("body") or "").strip()[:1500],
             "page": d.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases",
-            "asset": f"https://github.com/{GITHUB_REPO}/releases/latest/download/Nornix-Setup.exe"}
+            "asset": asset_url, "sha256": sha256 or None}
 
 
 class UpdateDialog(ctk.CTkToplevel):
@@ -3228,10 +3328,11 @@ class App(ctk.CTk):
                             failed.add(s)
                     except Exception as e:
                         log_error(f"Källa: {s} / sökord: {t}", e)
+                        safe_error = redact_sensitive(str(e))
                         stat[s]["err"] += 1
-                        stat[s]["msg"] = str(e)
+                        stat[s]["msg"] = safe_error
                         with lock:
-                            warns.append(f"⚠ {s} / {t}: " + T(str(e)))
+                            warns.append(f"⚠ {s} / {t}: " + T(safe_error))
                     with lock:
                         done[0] += 1
 
@@ -3250,10 +3351,10 @@ class App(ctk.CTk):
             found.sort(key=lambda j: SOURCES.index(j["source"]))  # prioritet vid dubbletter
             seen_keys, uniq = set(), []
             for j in found:
-                keys = [j["url"]] + ([("c", norm(j["title"]), norm(j["company"]))] if j["company"] else [])
-                if any(k in seen_keys for k in keys if k):
+                keys = job_dedupe_keys(j)
+                if any(k in seen_keys for k in keys):
                     continue
-                seen_keys.update(k for k in keys if k)
+                seen_keys.update(keys)
                 uniq.append(j)
             uniq.sort(key=lambda j: j["date"] or dt.datetime(1970, 1, 1), reverse=True)
             self.annotate(uniq)
@@ -3890,7 +3991,7 @@ class App(ctk.CTk):
         lines += ["", "Senaste delen av felrapport.txt:"]
         try:
             with open(LOG_FILE, encoding="utf-8", errors="ignore") as f:
-                lines.append(f.read()[-25000:])
+                lines.append(redact_sensitive(f.read()[-25000:]))
         except Exception:
             lines.append("(ingen felrapport)")
         path = os.path.join(APP_DIR, "diagnos.txt")
@@ -4171,23 +4272,41 @@ class App(ctk.CTk):
 
     def install_update(self, info, dlg):
         path = os.path.join(os.environ.get("TEMP") or APP_DIR, "Nornix-Setup.exe")
-        threading.Thread(target=self._download_worker, args=(info["asset"], path), daemon=True).start()
+        if not info.get("sha256"):
+            webbrowser.open(info["page"])
+            dlg.msg.configure(text=T("Ingen verifierbar SHA-256-kontrollsumma finns för den här releasen. Öppnar releasesidan i stället."))
+            return
+        threading.Thread(target=self._download_worker, args=(info["asset"], path, info["sha256"]), daemon=True).start()
 
-    def _download_worker(self, url, path):
+    def _download_worker(self, url, path, expected_sha256):
         try:
+            digest, got = hashlib.sha256(), 0
             with requests.get(url, stream=True, timeout=30) as r:
                 r.raise_for_status()
-                total, got = int(r.headers.get("content-length") or 0), 0
+                total = int(r.headers.get("content-length") or 0)
                 with open(path, "wb") as f:
                     for chunk in r.iter_content(1 << 16):
+                        if not chunk:
+                            continue
                         f.write(chunk)
+                        digest.update(chunk)
                         got += len(chunk)
                         if total and got % (1 << 20) < (1 << 16):
                             self.q.put(("download", got / total, None))
             if os.path.getsize(path) < 5_000_000:
                 raise RuntimeError("Nedladdningen verkar ofullständig")
+            actual = digest.hexdigest().lower()
+            if not re.fullmatch(r"[a-f0-9]{64}", str(expected_sha256 or "").lower()):
+                raise RuntimeError("Ogiltig SHA-256-kontrollsumma för uppdateringen")
+            if actual != expected_sha256.lower():
+                raise RuntimeError("SHA-256-kontrollen misslyckades. Installationsfilen har inte startats.")
             self.q.put(("download", 1.0, path))
         except Exception as e:
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError:
+                pass
             log_error("Ladda ner uppdatering", e)
             self.q.put(("download", -1, str(e)))
 
@@ -4196,7 +4315,7 @@ class App(ctk.CTk):
         try:
             if frac < 0:
                 dlg.msg.configure(text=T(f"Nedladdningen misslyckades: {extra}"))
-                dlg.main.configure(state="normal", text="⬇ Öppna nedladdningssidan", command=lambda: webbrowser.open(self.update_info["asset"]))
+                dlg.main.configure(state="normal", text="⬇ Öppna nedladdningssidan", command=lambda: webbrowser.open(self.update_info["page"]))
             elif extra:  # klar – starta installationen och stäng Nornix så att filerna kan bytas ut
                 dlg.msg.configure(text="Installationen startar – Nornix stängs och startas om automatiskt.")
                 subprocess.Popen([extra, "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"])
