@@ -1200,7 +1200,9 @@ def jobadlinks_fetch(q, a):
 
 
 def search_jobadlinks(q, a):
-    return cached(("jobadlinks", norm(q), a["hours"]), lambda: jobadlinks_fetch(q, a), ttl=900)
+    locations = tuple(sorted(a.get("locs") or []))
+    return cached(("jobadlinks", norm(q), a["hours"], locations),
+                  lambda: jobadlinks_fetch(q, a), ttl=900)
 
 
 def li_fetch(q, hours, loc):
@@ -3059,11 +3061,13 @@ class UpdateDialog(ctk.CTkToplevel):
         bring_front(self)
 
     def go(self):
-        if getattr(sys, "frozen", False):
+        if getattr(sys, "frozen", False) and sys.platform.startswith("win"):
             self.main.configure(state="disabled")
             self.bar.pack(fill="x", padx=24)
             self.app.install_update(self.info, self)
         else:
+            # macOS-distributionen är en .app-zip; lämna användaren på releasen
+            # så att hen kan hämta och ersätta appen manuellt.
             webbrowser.open(self.info["asset"] if sys.platform.startswith("win") else self.info["page"])
 
 
