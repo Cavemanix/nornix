@@ -5,7 +5,9 @@ Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, LinkedIn, Ledigaj
 Indeed och Jooble. Plats väljs bland alla 21 län och 290 kommuner.
 Fel och krascher sparas i felrapport.txt i samma mapp som den här filen.
 """
-import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib
+import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, hashlib
+from nornix_security import read_credential, write_credential, delete_credential
+from nornix_storage import load_json, save_json, set_error_handler
 import datetime as dt
 from concurrent.futures import ThreadPoolExecutor
 import xml.etree.ElementTree as ET
@@ -44,7 +46,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.2"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.3"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -102,6 +104,10 @@ EN = {
     "Ta med distansjobb var som helst i landet": "Include remote jobs from anywhere in the country",
     "Distansjobb visas även om de ligger utanför vald plats.": "Remote jobs are shown even if they are outside the chosen location.",
     "Jooble API-nyckel (valfritt)": "Jooble API key (optional)", "Klistra in nyckel…": "Paste key…",
+    "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
+    "Nyckeln sparas lokalt i inställningsfilen på denna plattform.": "The key is stored locally in the settings file on this platform.",
+    "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
+    "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren.": "Could not remove the API key from Windows Credential Manager.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
     "F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj": "F5 searches · Ctrl+F filters · Ctrl+Z undoes hide",
@@ -412,17 +418,35 @@ NO_CFFI_FLAG = os.path.join(APP_DIR, ".curl_cffi_misslyckades")
 
 
 # ───────────────────────── Felrapport ─────────────────────────
-def log_error(context, exc=None):
+def redact_sensitive(value):
+    """Maskerar API-nycklar och andra känsliga värden innan text loggas eller exporteras."""
+    text = str(value)
     try:
-        with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write("=" * 70 + "\n")
-            f.write(f"Tid: {dt.datetime.now():%Y-%m-%d %H:%M:%S}\nVar: {context}\n")
-            f.write(f"System: {platform.platform()} | Python {sys.version.split()[0]}\n")
-            if exc is not None:
-                f.write("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
-            f.write("\n")
+        key = read_credential() or _early_setting("jooble_key", "")
+        if isinstance(key, str) and len(key) >= 4:
+            text = text.replace(key, "[REDACTED]")
     except Exception:
         pass
+    text = re.sub(r"(https?://(?:www\.)?jooble\.org/api/)[^/?\s'\"<>]+",
+                  r"\1[REDACTED]", text, flags=re.I)
+    text = re.sub(r"""(?i)(jooble[_ -]?key["']?\s*[:=]\s*["']?)[^,\s"']+""",
+                  r"\1[REDACTED]", text)
+    return text
+
+
+def log_error(context, exc=None):
+    try:
+        details = [ "=" * 70, f"Tid: {dt.datetime.now():%Y-%m-%d %H:%M:%S}",
+                    f"Var: {context}", f"System: {platform.platform()} | Python {sys.version.split()[0]}" ]
+        if exc is not None:
+            details.append("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
+        with open(LOG_FILE, "a", encoding="utf-8") as f:
+            f.write(redact_sensitive("\n".join(details)) + "\n\n")
+    except Exception:
+        pass
+
+
+set_error_handler(log_error)
 
 
 def _global_hook(exc_type, exc, tb):
@@ -666,9 +690,18 @@ def in_window(j, cutoff):
 
 
 def parse_date(s):
+    """Tolkar ISO-datum utan att kapa tidszon eller millisekunder; returnerar lokal naiv tid."""
+    if not s:
+        return None
     try:
-        return dt.datetime.fromisoformat(str(s)[:19]) if s else None
-    except Exception:
+        value = str(s).strip()
+        if value.endswith(("Z", "z")):
+            value = value[:-1] + "+00:00"
+        parsed = dt.datetime.fromisoformat(value)
+        if parsed.tzinfo is not None:
+            parsed = parsed.astimezone().replace(tzinfo=None)
+        return parsed
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -762,6 +795,7 @@ def job(title, company, place, date, url, source, snippet="", **kw):
 # ───────────────────────── Nätverk & cache ─────────────────────────
 _tls = threading.local()
 _CACHE, _CLOCK = {}, threading.Lock()
+_CACHE_LOCKS = {}
 PARSER = "lxml" if importable("lxml") else "html.parser"
 AF_URL = "https://jobsearch.api.jobtechdev.se/search"
 
@@ -798,16 +832,31 @@ def check(r, name):
 
 
 def cached(key, fn, ttl=600):
-    """Minnescache i 10 min: upprepade sökningar och ändrade filter går direkt."""
-    now = time.time()
+    """Minnescache med per-nyckel-lås: identiska samtidiga anrop gör bara en hämtning."""
     with _CLOCK:
-        hit = _CACHE.get(key)
-    if hit and now - hit[0] < ttl:
-        return [dict(j) for j in hit[1]]
-    val = fn()
-    with _CLOCK:
-        _CACHE[key] = (now, val)
-    return [dict(j) for j in val]
+        key_lock = _CACHE_LOCKS.setdefault(key, threading.Lock())
+    with key_lock:
+        now = time.monotonic()
+        with _CLOCK:
+            hit = _CACHE.get(key)
+            if hit and now - hit[0] < ttl:
+                return [dict(j) for j in hit[1]]
+            if hit:
+                _CACHE.pop(key, None)
+        val = fn()
+        now = time.monotonic()
+        with _CLOCK:
+            _CACHE[key] = (now, val)
+            # Bound long-running sessions without evicting still-fresh source results.
+            if len(_CACHE) > 400:
+                expired = [k for k, (stamp, _) in _CACHE.items() if now - stamp > 3600]
+                for old_key in expired:
+                    _CACHE.pop(old_key, None)
+                if len(_CACHE) > 600:
+                    oldest = sorted(_CACHE, key=lambda k: _CACHE[k][0])[:len(_CACHE) - 500]
+                    for old_key in oldest:
+                        _CACHE.pop(old_key, None)
+        return [dict(j) for j in val]
 
 
 # ───────────────────────── Källor ─────────────────────────
@@ -844,6 +893,28 @@ def geocode(text):
     r.raise_for_status()
     d = r.json()
     return [float(d[0]["lat"]), float(d[0]["lon"])] if d else None
+
+
+def job_dedupe_keys(j):
+    """Dubblettnycklar: annonslänk först, därefter titel + arbetsgivare + ort."""
+    keys = []
+    url = (j.get("url") or "").strip()
+    if url:
+        try:
+            parsed = urlparse(url)
+            if parsed.scheme and parsed.netloc:
+                url = parsed._replace(netloc=parsed.netloc.lower(), fragment="").geturl().rstrip("/")
+            else:
+                url = url.split("#", 1)[0].rstrip("/")
+        except Exception:
+            url = url.split("#", 1)[0].rstrip("/")
+        if url:
+            # En konkret annonslänk väger tyngre än liknande titel/företag.
+            return [("url", url)]
+    title, company = norm(j.get("title", "")), norm(j.get("company", ""))
+    if title and company:
+        return [("company", title, company, place_key(j))]
+    return []
 
 
 def place_key(j):
@@ -1557,22 +1628,7 @@ WORKERS["Distansjobb"] = 1
 BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 
 
-def load_json(path, default):
-    try:
-        with open(path, encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return default
-
-
-def save_json(path, obj, indent=1):
-    try:  # skriv först till tempfil så att en krasch aldrig lämnar en trasig inställningsfil
-        data = json.dumps(obj, ensure_ascii=False, indent=indent)
-        with open(path + ".tmp", "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(path + ".tmp", path)
-    except Exception as e:
-        log_error(f"Kunde inte spara {os.path.basename(path)}", e)
+# JSON persistence is implemented in nornix_storage.py.
 
 
 # ───────────────────────── Snabb lista (ersätter tung scrollbar-ram) ─────────────────────────
@@ -1601,7 +1657,7 @@ class FastList(tk.Frame):
         w = self.winfo_containing(e.x_root, e.y_root)
         if w is None or not str(w).startswith(str(self)):  # rulla bara när musen är över listan
             return
-        self.canvas.yview_scroll(-3 if (e.num == 4 or getattr(e, "delta", 0) > 0) else 3, "units")
+        self.canvas.yview_scroll(-2 if (e.num == 4 or getattr(e, "delta", 0) > 0) else 2, "units")
 
     def on_resize(self, e):
         self.canvas.itemconfig(self.win, width=e.width)
@@ -2404,7 +2460,7 @@ def ics_text(events):
             b = b[cut:]
         out.append(b.decode("utf-8"))
         return "\r\n ".join(out)
-    stamp = dt.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nornix//SV", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
     for uid, day, title, desc in events:
         lines += ["BEGIN:VEVENT", f"UID:{uid}@nornix", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
@@ -2475,6 +2531,33 @@ def selftest():
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
     t("distansjobb för Sverige", lambda: remote_location_ok("Worldwide") and remote_location_ok("Europe") and not remote_location_ok("USA only") and remote_location_ok(""))
+    t("ISO-datum med tidszon", lambda: parse_date("2026-01-01T12:30:45.123+02:00") == dt.datetime.fromisoformat("2026-01-01T12:30:45.123+02:00").astimezone().replace(tzinfo=None))
+    t("ISO-datum med Z", lambda: parse_date("2026-01-01T12:30:45Z") == dt.datetime.fromisoformat("2026-01-01T12:30:45+00:00").astimezone().replace(tzinfo=None))
+    t("datum utan klockslag", lambda: parse_date("2026-01-01") == dt.datetime(2026, 1, 1))
+    t("dubbletter skiljer på ort", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":""}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Eskilstuna","url":""}))
+    t("olika annonslänkar hålls isär", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/1"}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/2"}))
+    t("samma annonslänk dedupliceras", lambda: job_dedupe_keys({"title":"A","company":"B","place":"C","url":"https://example.com/job/1"}) == job_dedupe_keys({"title":"X","company":"Y","place":"Z","url":"https://example.com/job/1"}))
+    t("API-nyckel maskeras", lambda: "[REDACTED]" in redact_sensitive("https://jooble.org/api/test-secret") and "test-secret" not in redact_sensitive("https://jooble.org/api/test-secret"))
+    def storage_roundtrip():
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "state.json")
+            payload = {"jobs": [{"title": "Administratör"}], "count": 1}
+            return save_json(path, payload) and load_json(path, {}) == payload
+    t("JSON-lagring i separat modul", storage_roundtrip)
+    t("Credential Manager-modul kan läsas", lambda: isinstance(read_credential(), str))
+    def cache_singleflight():
+        calls, calls_lock = [0], threading.Lock()
+        cache_key = ("selftest-singleflight", time.monotonic_ns())
+        def loader():
+            with calls_lock:
+                calls[0] += 1
+            time.sleep(0.03)
+            return [{"id": 1}]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda _: cached(cache_key, loader), range(6)))
+        return calls[0] == 1 and all(result == [{"id": 1}] for result in results)
+    t("Cache samordnar samtidiga hämtningar", cache_singleflight)
     return res
 
 
@@ -2703,15 +2786,26 @@ def is_newer(latest, current=APP_VERSION):
 
 
 def fetch_latest_release():
-    """Frågar GitHub efter senaste releasen (ingen nyckel behövs, ett enda litet anrop)."""
+    """Hämtar releaseinformation och SHA-256-kontrollsumman för installationsfilen."""
     r = requests.get(f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest",
                      headers={"Accept": "application/vnd.github+json", "User-Agent": f"Nornix/{APP_VERSION}"}, timeout=12)
     r.raise_for_status()
     d = r.json()
     ver = parse_version(d.get("tag_name")) or parse_version(d.get("name"))
+    assets = d.get("assets") or []
+    setup = next((a for a in assets if a.get("name") == "Nornix-Setup.exe"), None)
+    checksum = next((a for a in assets if a.get("name") == "Nornix-Setup.exe.sha256"), None)
+    asset_url = (setup or {}).get("browser_download_url") or f"https://github.com/{GITHUB_REPO}/releases/latest/download/Nornix-Setup.exe"
+    digest = (setup or {}).get("digest") or ""
+    sha256 = digest.split(":", 1)[1].strip().lower() if digest.lower().startswith("sha256:") else ""
+    if not sha256 and checksum:
+        cr = requests.get(checksum.get("browser_download_url"), timeout=12)
+        cr.raise_for_status()
+        match = re.search(r"\b([a-fA-F0-9]{64})\b", cr.text)
+        sha256 = match.group(1).lower() if match else ""
     return {"version": ".".join(map(str, ver)) if ver else None, "notes": (d.get("body") or "").strip()[:1500],
             "page": d.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases",
-            "asset": f"https://github.com/{GITHUB_REPO}/releases/latest/download/Nornix-Setup.exe"}
+            "asset": asset_url, "sha256": sha256 or None}
 
 
 class UpdateDialog(ctk.CTkToplevel):
@@ -2754,7 +2848,7 @@ class UpdateDialog(ctk.CTkToplevel):
 # ───────────────────────── Huvudfönster ─────────────────────────
 ctk.set_appearance_mode("dark")
 ctk.set_default_color_theme("blue")
-PAGE = 100  # kort som visas åt gången
+PAGE = 60  # färre widgets vid första visningen ger snabbare och jämnare list-rendering
 
 
 class App(ctk.CTk):
@@ -2773,6 +2867,12 @@ class App(ctk.CTk):
         self.src_lbl, self.unknown_hidden, self.searched = {}, 0, False
         self.title_vars, self.source_vars = {}, {}
         self.settings = load_json(SETTINGS_FILE, {})
+        # Migrate legacy plaintext keys once; keep the old value if Windows rejects the write.
+        legacy_key = self.settings.get("jooble_key", "")
+        if sys.platform.startswith("win") and legacy_key and not read_credential():
+            if write_credential(legacy_key):
+                self.settings.pop("jooble_key", None)
+                save_json(SETTINGS_FILE, self.settings)
         g = self.settings.get("geometry") or ""
         if re.match(r"^\d+x\d+", g):
             self.geometry(re.match(r"^\d+x\d+", g).group(0))  # minns fönstrets storlek (inte position – kan hamna utanför skärmen)
@@ -2790,7 +2890,7 @@ class App(ctk.CTk):
         self.hidden_info = dict(self.store.get("hidden_info", {}))
         self.selected = {k for k in self.settings.get("kommuner", []) if k in KOM2LAN}
         self.token, self.shown, self.more, self._deb = 0, 0, None, None
-        self.f_title = ctk.CTkFont(size=15, weight="bold")
+        self.f_title = ctk.CTkFont(size=16, weight="bold")
         self.f_body, self.f_small = ctk.CTkFont(size=13), ctk.CTkFont(size=12)
         self.f_badge = ctk.CTkFont(size=11, weight="bold")
         self.report_callback_exception = self.on_tk_error
@@ -2815,7 +2915,7 @@ class App(ctk.CTk):
     def save_settings(self):
         s = {"titles": {t: v.get() for t, v in self.title_vars.items()},
              "sources2": {t: v.get() for t, v in self.source_vars.items()},
-             "hours": self.hours.get(), "jooble_key": self.key.get(), "strict": self.strict.get(),
+             "hours": self.hours.get(), "strict": self.strict.get(),
              "undated": self.undated.get(), "kommuner": sorted(self.selected), "general": self.general.get(),
              "filters": {"dead": U(self.fdead.get()), "emp": U(self.femp.get()), "hrs": U(self.fhrs.get()), "mt": U(self.fmatch.get()), "dist": U(self.fdist.get()), "wm": U(self.fwork.get())},
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
@@ -2824,13 +2924,37 @@ class App(ctk.CTk):
              "more_filters": self.filters_open, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
+        api_key = self.key.get().strip() if hasattr(self, "key") else ""
+        key_warning = False
+        key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
+        if sys.platform.startswith("win"):
+            if api_key:
+                key_warning = not write_credential(api_key)
+                if not key_warning:
+                    self._credential_key_loaded = api_key
+                elif self.settings.get("jooble_key"):
+                    # Preserve a pre-existing legacy key if Credential Manager is unavailable.
+                    s["jooble_key"] = self.settings["jooble_key"]
+            elif getattr(self, "_credential_key_loaded", ""):
+                if delete_credential():
+                    self._credential_key_loaded = ""
+                else:
+                    key_warning = True
+                    key_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
+        else:
+            # Keep source-code use on non-Windows platforms compatible.
+            s["jooble_key"] = api_key
         self.settings = s
-        save_json(SETTINGS_FILE, s)
+        if not save_json(SETTINGS_FILE, s):
+            self.status.configure(text=T("Kunde inte spara inställningarna. Kontrollera diskutrymmet och skrivbehörigheten."), text_color="#f87171")
+        elif key_warning:
+            self.status.configure(text=T(key_warning_text), text_color="#fbbf24")
 
     def save_state(self):
         self.store["hidden"] = sorted(self.hidden)
         self.store["hidden_info"] = {u: self.hidden_info[u] for u in self.hidden if u in self.hidden_info}
-        save_json(STATE_FILE, self.store)
+        if not save_json(STATE_FILE, self.store):
+            self.q.put(("storage_error", T("Kunde inte spara lokala data. Dina senaste ändringar kan gå förlorade.")))
 
     def on_tk_error(self, exc_type, exc, tb):
         log_error("Fel i gränssnittet", exc)
@@ -2957,8 +3081,14 @@ class App(ctk.CTk):
         self.section(s3, "Jooble API-nyckel (valfritt)")
         self.key = ctk.CTkEntry(s3, show="•", placeholder_text="Klistra in nyckel…")
         self.key.pack(fill="x", padx=8)
-        if st.get("jooble_key"):
-            self.key.insert(0, st["jooble_key"])
+        self._credential_key_loaded = read_credential()
+        saved_key = self._credential_key_loaded or st.get("jooble_key", "")
+        if saved_key:
+            self.key.insert(0, saved_key)
+        key_storage_note = ("Nyckeln sparas i Windows Autentiseringshanteraren." if sys.platform.startswith("win")
+                            else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
+        ctk.CTkLabel(s3, text=T(key_storage_note), text_color="#8b93a7",
+                     font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
         self.section(s3, "Underhåll")
         ctk.CTkButton(s3, text="➕ Egna jobbsidor…", fg_color="#374151", command=lambda: CustomDialog(self)).pack(fill="x", padx=8, pady=3)
         for label, cmd in (("Öppna felrapport", self.open_log), ("🩺 Diagnosfil", self.make_diagnostics),
@@ -3228,10 +3358,11 @@ class App(ctk.CTk):
                             failed.add(s)
                     except Exception as e:
                         log_error(f"Källa: {s} / sökord: {t}", e)
+                        safe_error = redact_sensitive(str(e))
                         stat[s]["err"] += 1
-                        stat[s]["msg"] = str(e)
+                        stat[s]["msg"] = safe_error
                         with lock:
-                            warns.append(f"⚠ {s} / {t}: " + T(str(e)))
+                            warns.append(f"⚠ {s} / {t}: " + T(safe_error))
                     with lock:
                         done[0] += 1
 
@@ -3250,10 +3381,10 @@ class App(ctk.CTk):
             found.sort(key=lambda j: SOURCES.index(j["source"]))  # prioritet vid dubbletter
             seen_keys, uniq = set(), []
             for j in found:
-                keys = [j["url"]] + ([("c", norm(j["title"]), norm(j["company"]))] if j["company"] else [])
-                if any(k in seen_keys for k in keys if k):
+                keys = job_dedupe_keys(j)
+                if any(k in seen_keys for k in keys):
                     continue
-                seen_keys.update(k for k in keys if k)
+                seen_keys.update(keys)
                 uniq.append(j)
             uniq.sort(key=lambda j: j["date"] or dt.datetime(1970, 1, 1), reverse=True)
             self.annotate(uniq)
@@ -3303,6 +3434,8 @@ class App(ctk.CTk):
                     self.on_update_info(*rest)
                 elif kind == "download":
                     self.on_download(*rest)
+                elif kind == "storage_error":
+                    self.status.configure(text=rest[0], text_color="#f87171")
                 elif kind == "home":
                     name, c = rest
                     if c:
@@ -3509,8 +3642,10 @@ class App(ctk.CTk):
     def make_card(self, j):
         L = self.list
         fav = bool(j.get("fav"))
-        c = tk.Frame(L.inner, bg=CARD, padx=14, pady=10, highlightthickness=2 if fav else 0, highlightbackground="#ca8a04")
-        c.pack(fill="x", padx=6, pady=4)
+        c = tk.Frame(L.inner, bg=CARD, padx=16, pady=12,
+                     highlightthickness=2 if fav else 1,
+                     highlightbackground="#ca8a04" if fav else "#2b3240")
+        c.pack(fill="x", padx=8, pady=5)
         c.grid_columnconfigure(0, weight=1)
         t = tk.Label(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
         t.grid(row=0, column=0, sticky="w")
@@ -3890,7 +4025,7 @@ class App(ctk.CTk):
         lines += ["", "Senaste delen av felrapport.txt:"]
         try:
             with open(LOG_FILE, encoding="utf-8", errors="ignore") as f:
-                lines.append(f.read()[-25000:])
+                lines.append(redact_sensitive(f.read()[-25000:]))
         except Exception:
             lines.append("(ingen felrapport)")
         path = os.path.join(APP_DIR, "diagnos.txt")
@@ -4171,23 +4306,41 @@ class App(ctk.CTk):
 
     def install_update(self, info, dlg):
         path = os.path.join(os.environ.get("TEMP") or APP_DIR, "Nornix-Setup.exe")
-        threading.Thread(target=self._download_worker, args=(info["asset"], path), daemon=True).start()
+        if not info.get("sha256"):
+            webbrowser.open(info["page"])
+            dlg.msg.configure(text=T("Ingen verifierbar SHA-256-kontrollsumma finns för den här releasen. Öppnar releasesidan i stället."))
+            return
+        threading.Thread(target=self._download_worker, args=(info["asset"], path, info["sha256"]), daemon=True).start()
 
-    def _download_worker(self, url, path):
+    def _download_worker(self, url, path, expected_sha256):
         try:
+            digest, got = hashlib.sha256(), 0
             with requests.get(url, stream=True, timeout=30) as r:
                 r.raise_for_status()
-                total, got = int(r.headers.get("content-length") or 0), 0
+                total = int(r.headers.get("content-length") or 0)
                 with open(path, "wb") as f:
                     for chunk in r.iter_content(1 << 16):
+                        if not chunk:
+                            continue
                         f.write(chunk)
+                        digest.update(chunk)
                         got += len(chunk)
                         if total and got % (1 << 20) < (1 << 16):
                             self.q.put(("download", got / total, None))
             if os.path.getsize(path) < 5_000_000:
                 raise RuntimeError("Nedladdningen verkar ofullständig")
+            actual = digest.hexdigest().lower()
+            if not re.fullmatch(r"[a-f0-9]{64}", str(expected_sha256 or "").lower()):
+                raise RuntimeError("Ogiltig SHA-256-kontrollsumma för uppdateringen")
+            if actual != expected_sha256.lower():
+                raise RuntimeError("SHA-256-kontrollen misslyckades. Installationsfilen har inte startats.")
             self.q.put(("download", 1.0, path))
         except Exception as e:
+            try:
+                if os.path.exists(path):
+                    os.remove(path)
+            except OSError:
+                pass
             log_error("Ladda ner uppdatering", e)
             self.q.put(("download", -1, str(e)))
 
@@ -4196,7 +4349,7 @@ class App(ctk.CTk):
         try:
             if frac < 0:
                 dlg.msg.configure(text=T(f"Nedladdningen misslyckades: {extra}"))
-                dlg.main.configure(state="normal", text="⬇ Öppna nedladdningssidan", command=lambda: webbrowser.open(self.update_info["asset"]))
+                dlg.main.configure(state="normal", text="⬇ Öppna nedladdningssidan", command=lambda: webbrowser.open(self.update_info["page"]))
             elif extra:  # klar – starta installationen och stäng Nornix så att filerna kan bytas ut
                 dlg.msg.configure(text="Installationen startar – Nornix stängs och startas om automatiskt.")
                 subprocess.Popen([extra, "/SILENT", "/SUPPRESSMSGBOXES", "/CLOSEAPPLICATIONS", "/RESTARTAPPLICATIONS"])

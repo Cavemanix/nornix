@@ -21,7 +21,7 @@ jobs:
       - name: Installera byggverktyg
         run: pip install pyinstaller customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
       - name: Bygg programmet
-        run: pyinstaller --noconfirm --clean --windowed --name Nornix --icon nornix.ico --add-data "nornix.ico;." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf nornix.py
+        run: pyinstaller --noconfirm --clean --windowed --name Nornix --icon nornix.ico --add-data "nornix.ico;." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
       - name: Installera Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Läs versionsnummer från nornix.py
@@ -32,15 +32,21 @@ jobs:
           "version=$v" >> $env:GITHUB_OUTPUT
       - name: Skapa installationsprogram
         run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=${{ steps.ver.outputs.version }} nornix.iss'
-      - name: Kontrollera att filen finns
-        run: if (!(Test-Path installer\Nornix-Setup.exe)) { throw "Installationsprogrammet skapades inte" }
+      - name: Kontrollera att filen finns och skapa SHA-256
+        shell: pwsh
+        run: |
+          if (!(Test-Path installer\Nornix-Setup.exe)) { throw "Installationsprogrammet skapades inte" }
+          $hash = (Get-FileHash installer\Nornix-Setup.exe -Algorithm SHA256).Hash.ToLower()
+          "$hash  Nornix-Setup.exe" | Set-Content -Path installer\Nornix-Setup.exe.sha256 -Encoding ascii
       - name: Lägg installationsprogrammet på en release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
           name: ${{ github.ref_type == 'tag' && github.ref_name || format('Nornix {0}', steps.ver.outputs.version) }}
           make_latest: true
-          files: installer/Nornix-Setup.exe
+          files: |
+            installer/Nornix-Setup.exe
+            installer/Nornix-Setup.exe.sha256
       - uses: actions/upload-artifact@v4
         with:
           name: Nornix-Setup
