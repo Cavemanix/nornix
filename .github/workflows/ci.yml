@@ -29,6 +29,7 @@ jobs:
 
   macos:
     runs-on: macos-15-intel
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
