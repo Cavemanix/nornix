@@ -421,10 +421,10 @@ def redact_sensitive(value):
             text = text.replace(key, "[REDACTED]")
     except Exception:
         pass
-    text = re.sub(r"(https?://(?:www\\.)?jooble\\.org/api/)[^/?\\s'\\"<>]+",
-                  r"\\1[REDACTED]", text, flags=re.I)
-    text = re.sub(r"""(?i)(jooble[_ -]?key["']?\\s*[:=]\\s*["']?)[^,\\s"']+""",
-                  r"\\1[REDACTED]", text)
+    text = re.sub(r"(https?://(?:www\.)?jooble\.org/api/)[^/?\s'\"<>]+",
+                  r"\1[REDACTED]", text, flags=re.I)
+    text = re.sub(r"""(?i)(jooble[_ -]?key["']?\s*[:=]\s*["']?)[^,\s"']+""",
+                  r"\1[REDACTED]", text)
     return text
 
 
@@ -435,7 +435,7 @@ def log_error(context, exc=None):
         if exc is not None:
             details.append("".join(traceback.format_exception(type(exc), exc, exc.__traceback__)))
         with open(LOG_FILE, "a", encoding="utf-8") as f:
-            f.write(redact_sensitive("\\n".join(details)) + "\\n\\n")
+            f.write(redact_sensitive("\n".join(details)) + "\n\n")
     except Exception:
         pass
 
@@ -1642,7 +1642,7 @@ def save_json(path, obj, indent=1):
         os.makedirs(folder, exist_ok=True)
         with _json_lock(path):
             fd, temp_path = tempfile.mkstemp(prefix=os.path.basename(path) + ".", suffix=".tmp", dir=folder)
-            with os.fdopen(fd, "w", encoding="utf-8", newline="\\n") as f:
+            with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as f:
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
