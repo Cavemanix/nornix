@@ -104,6 +104,8 @@ EN = {
     "Ta med distansjobb var som helst i landet": "Include remote jobs from anywhere in the country",
     "Distansjobb visas även om de ligger utanför vald plats.": "Remote jobs are shown even if they are outside the chosen location.",
     "Jooble API-nyckel (valfritt)": "Jooble API key (optional)", "Klistra in nyckel…": "Paste key…",
+    "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
+    "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
     "F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj": "F5 searches · Ctrl+F filters · Ctrl+Z undoes hide",
@@ -2534,6 +2536,14 @@ def selftest():
     t("olika annonslänkar hålls isär", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/1"}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/2"}))
     t("samma annonslänk dedupliceras", lambda: job_dedupe_keys({"title":"A","company":"B","place":"C","url":"https://example.com/job/1"}) == job_dedupe_keys({"title":"X","company":"Y","place":"Z","url":"https://example.com/job/1"}))
     t("API-nyckel maskeras", lambda: "[REDACTED]" in redact_sensitive("https://jooble.org/api/test-secret") and "test-secret" not in redact_sensitive("https://jooble.org/api/test-secret"))
+    def storage_roundtrip():
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "state.json")
+            payload = {"jobs": [{"title": "Administratör"}], "count": 1}
+            return save_json(path, payload) and load_json(path, {}) == payload
+    t("JSON-lagring i separat modul", storage_roundtrip)
+    t("Credential Manager-modul kan läsas", lambda: isinstance(read_credential(), str))
     return res
 
 
