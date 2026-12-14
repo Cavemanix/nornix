@@ -110,6 +110,7 @@ EN = {
     "Utseende": "Appearance", "Välj färgtema": "Choose colour theme", "Mörkt": "Dark", "Ljust": "Light",
     "Appen startar om för att byta tema. Fortsätta?": "The app will restart to change the theme. Continue?",
     "Visa filter och sortering ▾": "Show filters and sorting ▾", "Dölj filter": "Hide filters",
+    "Appen startar om när du byter tema.": "The app restarts when you change the theme.",
     "JobAd Links": "JobAd Links", "✅ Officiellt öppet API": "✅ Official open API",
     "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing.",
     "Sök automatiskt när appen startar": "Search automatically when the app starts",
