@@ -105,6 +105,7 @@ EN = {
     "Distansjobb visas även om de ligger utanför vald plats.": "Remote jobs are shown even if they are outside the chosen location.",
     "Jooble API-nyckel (valfritt)": "Jooble API key (optional)", "Klistra in nyckel…": "Paste key…",
     "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
+    "Nyckeln sparas lokalt i inställningsfilen på denna plattform.": "The key is stored locally in the settings file on this platform.",
     "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
@@ -2544,6 +2545,18 @@ def selftest():
             return save_json(path, payload) and load_json(path, {}) == payload
     t("JSON-lagring i separat modul", storage_roundtrip)
     t("Credential Manager-modul kan läsas", lambda: isinstance(read_credential(), str))
+    def cache_singleflight():
+        calls, calls_lock = [0], threading.Lock()
+        cache_key = ("selftest-singleflight", time.monotonic_ns())
+        def loader():
+            with calls_lock:
+                calls[0] += 1
+            time.sleep(0.03)
+            return [{"id": 1}]
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            results = list(pool.map(lambda _: cached(cache_key, loader), range(6)))
+        return calls[0] == 1 and all(result == [{"id": 1}] for result in results)
+    t("Cache samordnar samtidiga hämtningar", cache_singleflight)
     return res
 
 
@@ -3063,7 +3076,9 @@ class App(ctk.CTk):
         saved_key = read_credential() or st.get("jooble_key", "")
         if saved_key:
             self.key.insert(0, saved_key)
-        ctk.CTkLabel(s3, text="Nyckeln sparas i Windows Autentiseringshanteraren.", text_color="#8b93a7",
+        key_storage_note = ("Nyckeln sparas i Windows Autentiseringshanteraren." if sys.platform.startswith("win")
+                            else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
+        ctk.CTkLabel(s3, text=T(key_storage_note), text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
         self.section(s3, "Underhåll")
         ctk.CTkButton(s3, text="➕ Egna jobbsidor…", fg_color="#374151", command=lambda: CustomDialog(self)).pack(fill="x", padx=8, pady=3)
