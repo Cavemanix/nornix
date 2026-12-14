@@ -107,6 +107,7 @@ EN = {
     "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
     "Nyckeln sparas lokalt i inställningsfilen på denna plattform.": "The key is stored locally in the settings file on this platform.",
     "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
+    "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren.": "Could not remove the API key from Windows Credential Manager.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
     "F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj": "F5 searches · Ctrl+F filters · Ctrl+Z undoes hide",
@@ -2925,14 +2926,21 @@ class App(ctk.CTk):
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
         api_key = self.key.get().strip() if hasattr(self, "key") else ""
         key_warning = False
+        key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
         if sys.platform.startswith("win"):
             if api_key:
                 key_warning = not write_credential(api_key)
-                if key_warning and self.settings.get("jooble_key"):
+                if not key_warning:
+                    self._credential_key_loaded = api_key
+                elif self.settings.get("jooble_key"):
                     # Preserve a pre-existing legacy key if Credential Manager is unavailable.
                     s["jooble_key"] = self.settings["jooble_key"]
-            else:
-                delete_credential()
+            elif getattr(self, "_credential_key_loaded", ""):
+                if delete_credential():
+                    self._credential_key_loaded = ""
+                else:
+                    key_warning = True
+                    key_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
         else:
             # Keep source-code use on non-Windows platforms compatible.
             s["jooble_key"] = api_key
@@ -2940,7 +2948,7 @@ class App(ctk.CTk):
         if not save_json(SETTINGS_FILE, s):
             self.status.configure(text=T("Kunde inte spara inställningarna. Kontrollera diskutrymmet och skrivbehörigheten."), text_color="#f87171")
         elif key_warning:
-            self.status.configure(text=T("Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."), text_color="#fbbf24")
+            self.status.configure(text=T(key_warning_text), text_color="#fbbf24")
 
     def save_state(self):
         self.store["hidden"] = sorted(self.hidden)
@@ -3073,7 +3081,8 @@ class App(ctk.CTk):
         self.section(s3, "Jooble API-nyckel (valfritt)")
         self.key = ctk.CTkEntry(s3, show="•", placeholder_text="Klistra in nyckel…")
         self.key.pack(fill="x", padx=8)
-        saved_key = read_credential() or st.get("jooble_key", "")
+        self._credential_key_loaded = read_credential()
+        saved_key = self._credential_key_loaded or st.get("jooble_key", "")
         if saved_key:
             self.key.insert(0, saved_key)
         key_storage_note = ("Nyckeln sparas i Windows Autentiseringshanteraren." if sys.platform.startswith("win")
