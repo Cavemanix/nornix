@@ -3121,7 +3121,7 @@ class App(ctk.CTk):
         self.refresh_loc()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.bind("<F5>", lambda e: None if self.searching else self.start())
-        self.bind("<Control-f>", lambda e: self.fq_entry.focus_set())
+        self.bind("<Control-f>", lambda e: self.focus_filter_entry())
         self.bind("<Control-Shift-F>", lambda e: self.toggle_toolbar())
         self.bind("<Control-z>", lambda e: self.undo_hide() if self.focus_get() is not getattr(self.fq_entry, "_entry", None) else None)
         self.bind("<Escape>", lambda e: self.fq.set(""))
@@ -4496,6 +4496,11 @@ class App(ctk.CTk):
         self.toolbar_open = not self.toolbar_open
         self.apply_filter_bar()
         self.save_settings()
+
+    def focus_filter_entry(self):
+        if not self.toolbar_open:
+            self.toggle_toolbar()
+        self.after(60, self.fq_entry.focus_set)
 
     def toggle_filters(self):
         self.filters_open = not self.filters_open
