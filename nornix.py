@@ -2459,7 +2459,7 @@ def ics_text(events):
             b = b[cut:]
         out.append(b.decode("utf-8"))
         return "\r\n ".join(out)
-    stamp = dt.datetime.utcnow().strftime("%Y%m%dT%H%M%SZ")
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nornix//SV", "CALSCALE:GREGORIAN", "METHOD:PUBLISH"]
     for uid, day, title, desc in events:
         lines += ["BEGIN:VEVENT", f"UID:{uid}@nornix", f"DTSTAMP:{stamp}", f"DTSTART;VALUE=DATE:{day:%Y%m%d}",
