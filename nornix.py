@@ -111,6 +111,7 @@ EN = {
     "Appen startar om för att byta tema. Fortsätta?": "The app will restart to change the theme. Continue?",
     "Visa filter och sortering ▾": "Show filters and sorting ▾", "Dölj filter": "Hide filters",
     "Appen startar om när du byter tema.": "The app restarts when you change the theme.",
+    "JobAd Links visar en kort förhandsvisning. Öppna originalannonsen för hela annonstexten.": "JobAd Links shows a shortened preview. Open the original listing to read the full description.",
     "JobAd Links": "JobAd Links", "✅ Officiellt öppet API": "✅ Official open API",
     "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing.",
     "Sök automatiskt när appen startar": "Search automatically when the app starts",
@@ -2133,6 +2134,8 @@ class DetailDialog(ctk.CTkToplevel):
         sb.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
         text = det.get("text") or ((j["snippet"] + "\n\n") if j["snippet"] else "") + f"Hela annonstexten finns hos {j['source']} – tryck på “Öppna annons”."
+        if j["source"] == "JobAd Links":
+            text = (text.rstrip() + "\n\n" if text.strip() else "") + T("JobAd Links visar en kort förhandsvisning. Öppna originalannonsen för hela annonstexten.")
         box.insert("1.0", text)
         box.tag_configure("hit", background="#854d0e", foreground="#ffffff")
         box.tag_configure("bad", background="#7f1d1d", foreground="#ffffff")
