@@ -51,16 +51,13 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: Install requests
-        run: python -m pip install requests
       - name: Smoke-test JobAd Links API and query parameters
         run: |
           python - <<'PY'
           from datetime import datetime, timedelta, timezone
-          import requests
+          import json
+          from urllib.parse import urlencode, urlparse
+          from urllib.request import Request, urlopen
 
           cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%S")
           params = {
@@ -70,31 +67,62 @@ jobs:
               "sort": "pubdate-desc",
               "published-after": cutoff,
           }
-          response = requests.get(
-              "https://links.api.jobtechdev.se/joblinks",
-              params=params,
-              headers={"User-Agent": "Nornix-CI/1.0", "Accept": "application/json"},
-              timeout=20,
-          )
-          print("HTTP status:", response.status_code)
-          response.raise_for_status()
-          data = response.json()
+          url = "https://links.api.jobtechdev.se/joblinks?" + urlencode(params)
+          request = Request(url, headers={
+              "User-Agent": "Nornix-CI/1.0",
+              "Accept": "application/json",
+          })
+          with urlopen(request, timeout=20) as response:
+              print("HTTP status:", response.status)
+              data = json.load(response)
+
+          if not isinstance(data, dict):
+              raise SystemExit("Unexpected JobAd Links response: root is not an object")
           hits = data.get("hits") or data.get("joblinks") or data.get("results") or []
           if isinstance(hits, dict):
-              hits = hits.get("hits") or []
+              hits = hits.get("hits") or hits.get("items") or []
           if not isinstance(hits, list):
               raise SystemExit("Unexpected JobAd Links response: hit collection is not a list")
           print("Response keys:", sorted(data.keys()))
           total = data.get("total")
           print("Total:", total.get("value") if isinstance(total, dict) else total)
           print("Hit count:", len(hits))
-          if hits:
-              sample = hits[0].get("_source", hits[0])
-              print("First hit keys:", sorted(sample.keys()) if isinstance(sample, dict) else type(sample).__name__)
-              if not isinstance(sample, dict):
-                  raise SystemExit("Unexpected JobAd Links hit format")
-              if not (sample.get("headline") or sample.get("title")):
-                  raise SystemExit("JobAd Links hit has no headline/title")
-              if not (sample.get("url") or sample.get("source_url") or sample.get("source_links")):
-                  raise SystemExit("JobAd Links hit has no original ad URL")
+          if not hits:
+              raise SystemExit("JobAd Links smoke test returned no ads for the 14-day admin query")
+
+          sample = hits[0]
+          if not isinstance(sample, dict):
+              raise SystemExit("Unexpected JobAd Links hit format")
+          for wrapper in ("_source", "ad", "job_ad"):
+              if isinstance(sample.get(wrapper), dict):
+                  sample = sample[wrapper]
+          print("First hit keys:", sorted(sample.keys()))
+          if not (sample.get("headline") or sample.get("title") or sample.get("job_title")):
+              raise SystemExit("JobAd Links hit has no headline/title")
+
+          original_url = ""
+          for key in ("webpage_url", "original_url", "source_url", "ad_url", "url", "link"):
+              value = sample.get(key)
+              if isinstance(value, dict):
+                  value = value.get("url") or value.get("href") or value.get("link")
+              if isinstance(value, str) and urlparse(value.strip()).scheme in ("http", "https") and urlparse(value.strip()).netloc:
+                  original_url = value.strip()
+                  break
+          if not original_url:
+              links = sample.get("source_links") or sample.get("links") or sample.get("sources") or []
+              if isinstance(links, dict):
+                  links = [links] if any(key in links for key in ("url", "href", "link", "webpage_url")) else list(links.values())
+              if not isinstance(links, (list, tuple)):
+                  links = [links]
+              for link in links:
+                  candidate = (link.get("url") or link.get("href") or link.get("link") or link.get("webpage_url")
+                               if isinstance(link, dict) else link)
+                  if isinstance(candidate, str):
+                      parsed = urlparse(candidate.strip())
+                      if parsed.scheme in ("http", "https") and parsed.netloc:
+                          original_url = candidate.strip()
+                          break
+          if not original_url:
+              raise SystemExit("JobAd Links hit has no valid original HTTP(S) URL")
+          print("Original listing URL validated:", urlparse(original_url).netloc)
           PY
