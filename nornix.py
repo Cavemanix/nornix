@@ -1657,7 +1657,7 @@ class FastList(tk.Frame):
         w = self.winfo_containing(e.x_root, e.y_root)
         if w is None or not str(w).startswith(str(self)):  # rulla bara när musen är över listan
             return
-        self.canvas.yview_scroll(-3 if (e.num == 4 or getattr(e, "delta", 0) > 0) else 3, "units")
+        self.canvas.yview_scroll(-2 if (e.num == 4 or getattr(e, "delta", 0) > 0) else 2, "units")
 
     def on_resize(self, e):
         self.canvas.itemconfig(self.win, width=e.width)
