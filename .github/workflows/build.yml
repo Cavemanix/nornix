@@ -51,3 +51,41 @@ jobs:
         with:
           name: Nornix-Setup
           path: installer/Nornix-Setup.exe
+
+  build-macos:
+    needs: build
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15
+            asset: Nornix-macOS-AppleSilicon.zip
+          - runner: macos-15-intel
+            asset: Nornix-macOS-Intel.zip
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Read version from nornix.py
+        id: ver
+        shell: bash
+        run: echo "version=$(sed -n 's/^APP_VERSION = "\([0-9.]*\)".*/\1/p' nornix.py)" >> "$GITHUB_OUTPUT"
+      - name: Install build dependencies
+        run: python -m pip install --upgrade pip pyinstaller customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
+      - name: Check Python syntax
+        run: python -m py_compile nornix.py nornix_security.py nornix_storage.py
+      - name: Build macOS application
+        run: |
+          pyinstaller --noconfirm --clean --windowed --name Nornix --osx-bundle-identifier com.cavemanix.nornix --add-data "nornix.ico:." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
+      - name: Package application
+        run: |
+          mkdir -p installer
+          ditto -c -k --sequesterRsrc --keepParent dist/Nornix.app "installer/${{ matrix.asset }}"
+      - name: Upload macOS application to the release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
+          make_latest: false
+          files: installer/${{ matrix.asset }}

@@ -17,8 +17,13 @@ from functools import lru_cache
 from importlib import import_module
 from urllib.parse import quote, quote_plus, urljoin, urlparse
 
-if getattr(sys, "frozen", False):  # installerad .exe: Program Files är skrivskyddat, så data hamnar i användarens mapp
-    APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Nornix")
+if getattr(sys, "frozen", False):  # installerade appar ska spara data i användarens skrivbara datamapp
+    if sys.platform == "darwin":
+        APP_DIR = os.path.join(os.path.expanduser("~/Library/Application Support"), "Nornix")
+    elif sys.platform.startswith("win"):
+        APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Nornix")
+    else:
+        APP_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "Nornix")
     os.makedirs(APP_DIR, exist_ok=True)
 else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -46,11 +51,14 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.3"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.4"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
 FIRST_RUN = not os.path.exists(SETTINGS_FILE)
+APPEARANCE_MODE = _early_setting("appearance_mode", "dark")
+if APPEARANCE_MODE not in ("dark", "light"):
+    APPEARANCE_MODE = "dark"
 
 
 def _early_setting(key, default=None):
@@ -97,6 +105,11 @@ EN = {
     "📋 Mina ansökningar ({})": "📋 My applications ({})", "📋 Mina ansökningar ({})   ⏰ {}": "📋 My applications ({})   ⏰ {}",
     "📊 Marknadsradar": "📊 Market radar", "Listor": "Lists", "🙈 Dolda annonser…": "🙈 Hidden ads…", "Spara lista som CSV": "Save list as CSV",
     "Språk": "Language", "Sökning": "Searching", "Avstånd": "Distance", "Underhåll": "Maintenance",
+    "Utseende": "Appearance", "Välj färgtema": "Choose colour theme", "Mörkt": "Dark", "Ljust": "Light",
+    "Appen startar om för att byta tema. Fortsätta?": "The app will restart to change the theme. Continue?",
+    "Visa filter och sortering ▾": "Show filters and sorting ▾", "Dölj filter": "Hide filters",
+    "JobAd Links": "JobAd Links", "✅ Officiellt öppet API": "✅ Official open API",
+    "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing."
     "Sök automatiskt när appen startar": "Search automatically when the app starts",
     "Visa restid med kollektivtrafik (experimentell)": "Show public transport travel time (experimental)",
     "Visar restid i stället för fågelväg. Hämtas från en gratis öppen tjänst och kan vara långsam eller ofullständig.":
@@ -512,11 +525,82 @@ except Exception as e:
     print("Något gick fel vid start. Se felrapport.txt")
     raise
 
+_LIGHT_COLORS = {
+    "#0f1116": "#f5f7fb",
+    "#14161c": "#edf1f7",
+    "#1a1d26": "#ffffff",
+    "#1f2430": "#e8edf5",
+    "#2a2d38": "#e2e8f0",
+    "#2b3240": "#d5dde8",
+    "#374151": "#475569",
+    "#4b5563": "#64748b",
+    "#6b7390": "#64748b",
+    "#8b93a7": "#64748b",
+    "#9ca3af": "#475569",
+    "#c3c9d9": "#334155",
+    "#e5e7eb": "#1f2937",
+    "#f1f5f9": "#0f172a",
+}
+_THEME_KEYS = {
+    "fg_color", "bg_color", "text_color", "hover_color", "border_color",
+    "button_color", "button_hover_color", "scrollbar_button_color",
+    "scrollbar_button_hover_color", "progress_color", "background",
+    "foreground", "activebackground", "activeforeground", "highlightbackground",
+    "highlightcolor", "insertbackground", "selectbackground", "selectforeground",
+    "readonlybackground", "bg", "fg",
+}
+
+
+def _theme_value(value):
+    if APPEARANCE_MODE != "light":
+        return value
+    if isinstance(value, tuple):
+        return tuple(_theme_value(v) for v in value)
+    if isinstance(value, list):
+        return [_theme_value(v) for v in value]
+    if isinstance(value, str):
+        return _LIGHT_COLORS.get(value.lower(), value)
+    return value
+
+
+def _theme_kwargs(options):
+    for key in _THEME_KEYS:
+        if key in options:
+            options[key] = _theme_value(options[key])
+    return options
+
+
 def _tk_kw(k):
     for key in ("text", "placeholder_text", "title"):
         if isinstance(k.get(key), str):
             k[key] = T(k[key])
-    return k
+    return _theme_kwargs(k)
+
+
+def _themed(cls):
+    class Themed(cls):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **_theme_kwargs(kwargs))
+
+        def configure(self, *args, **kwargs):
+            if args and isinstance(args[0], dict):
+                args = (_theme_kwargs(dict(args[0])), *args[1:])
+            return super().configure(*args, **_theme_kwargs(kwargs))
+    Themed.__name__ = cls.__name__
+    return Themed
+
+
+def _themed_tk(cls):
+    class ThemedTk(cls):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **_theme_kwargs(kwargs))
+
+        def configure(self, *args, **kwargs):
+            if args and isinstance(args[0], dict):
+                args = (_theme_kwargs(dict(args[0])), *args[1:])
+            return super().configure(*args, **_theme_kwargs(kwargs))
+    ThemedTk.__name__ = cls.__name__
+    return ThemedTk
 
 
 def _translating(cls):
@@ -541,8 +625,14 @@ def _title_tr(cls):
 
 for _n in ("CTkLabel", "CTkButton", "CTkCheckBox", "CTkSwitch", "CTkRadioButton", "CTkEntry", "CTkInputDialog"):
     setattr(ctk, _n, _translating(getattr(ctk, _n)))
+for _n in ("CTkFrame", "CTkScrollableFrame", "CTkTabview", "CTkOptionMenu",
+           "CTkProgressBar", "CTkSegmentedButton", "CTkScrollbar", "CTkTextbox"):
+    if hasattr(ctk, _n):
+        setattr(ctk, _n, _themed(getattr(ctk, _n)))
 ctk.CTk, ctk.CTkToplevel = _title_tr(ctk.CTk), _title_tr(ctk.CTkToplevel)
 TkLabel, TkButton = _translating(tk.Label), _translating(tk.Button)
+for _n in ("Frame", "Canvas", "Text", "Label", "Button"):
+    setattr(tk, _n, _themed_tk(getattr(tk, _n)))
 
 try:  # meddelanderutor översätts också
     for _f in ("askyesno", "showinfo", "showerror"):
@@ -583,8 +673,8 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
-MAIN_SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb"]  # visas från början
+SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
+MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb"]  # visas från början
 EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
 SOURCE_WARN = {
@@ -594,6 +684,7 @@ SOURCE_WARN = {
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
+    ("JobAd Links", "✅ Officiellt öppet API", "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen."),
     ("Offentliga jobb", "✅ Öppet API + sida", "Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
@@ -620,7 +711,7 @@ HELP_STEPS = [
     ("Gör Nornix till din", "Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar."),
 ]
 
-BADGE = {"Arbetsförmedlingen": "#2563eb", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
+BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
          "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -990,6 +1081,90 @@ def search_af(q, a, public_only=False):
     return out
 
 
+def _jobadlink_text(value):
+    if isinstance(value, dict):
+        for key in ("name", "label", "preferred_label", "value", "text", "city", "municipality", "region"):
+            if value.get(key) not in (None, ""):
+                return _jobadlink_text(value[key])
+        return ""
+    if isinstance(value, (list, tuple)):
+        return ", ".join(x for x in (_jobadlink_text(v) for v in value) if x)
+    return " ".join(str(value).split()) if value is not None else ""
+
+
+def jobadlink_job(item):
+    """Normaliserar en länkad annons utan att anta att externa fält innehåller full annonstext."""
+    if not isinstance(item, dict):
+        return None
+    data = item.get("ad") if isinstance(item.get("ad"), dict) else item
+    title = _jobadlink_text(data.get("headline") or data.get("title") or data.get("job_title"))
+    employer = data.get("employer") or data.get("company") or data.get("employer_name") or ""
+    company = _jobadlink_text(employer)
+    address = data.get("workplace_address") or data.get("location") or data.get("address") or {}
+    place = _jobadlink_text(address)
+    if isinstance(address, dict):
+        place = _jobadlink_text(address.get("municipality") or address.get("city") or address.get("region") or address.get("country") or address)
+    date = any_date(data.get("publication_date") or data.get("published_at") or data.get("published") or data.get("date_posted"))
+    description = data.get("description") or data.get("summary") or data.get("snippet") or ""
+    if isinstance(description, dict):
+        description = description.get("text") or description.get("value") or ""
+    description = BeautifulSoup(str(description), "html.parser").get_text(" ", strip=True)
+    url = (data.get("webpage_url") or data.get("original_url") or data.get("source_url")
+           or data.get("ad_url") or data.get("url") or data.get("link") or "")
+    if isinstance(url, dict):
+        url = url.get("url") or url.get("href") or ""
+    if not url:
+        links = data.get("source_links") or data.get("links") or []
+        if isinstance(links, dict):
+            links = list(links.values())
+        if isinstance(links, (list, tuple)):
+            for link in links:
+                candidate = link.get("url") or link.get("href") if isinstance(link, dict) else link
+                if candidate:
+                    url = candidate
+                    break
+    url = str(url).strip()
+    if not title or not url or url.startswith(("javascript:", "mailto:", "tel:")):
+        return None
+    url = urljoin("https://links.api.jobtechdev.se/", url)
+    return job(title, company, place, date, url, "JobAd Links", description[:220],
+               date_only=True, det={"text": description[:8000]} if description else {})
+
+
+def jobadlinks_fetch(q, a):
+    """Söker brett i JobAd Links; fulltext och ansökan öppnas hos ursprungskällan."""
+    base = "https://links.api.jobtechdev.se/joblinks"
+    out, seen = [], set()
+    for offset in (0, 100, 200):
+        params = {"offset": offset, "limit": 100, "sort": "pubdate-desc"}
+        if q:
+            params["q"] = q
+        cutoff = a.get("cutoff")
+        if cutoff:
+            params["published-after"] = cutoff.strftime("%Y-%m-%dT%H:%M:%S")
+        r = fetch(base, params=params)
+        check(r, "JobAd Links")
+        data = r.json()
+        hits = data.get("hits") or data.get("results") or data.get("joblinks") or []
+        if isinstance(hits, dict):
+            hits = hits.get("hits") or hits.get("items") or []
+        for hit in hits:
+            item = jobadlink_job(hit)
+            if item and item["url"] not in seen:
+                seen.add(item["url"])
+                out.append(item)
+        total = data.get("total")
+        total = total.get("value") if isinstance(total, dict) else total
+        if not hits or len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
+            break
+        time.sleep(0.15)
+    return out
+
+
+def search_jobadlinks(q, a):
+    return cached(("jobadlinks", norm(q), a["hours"]), lambda: jobadlinks_fetch(q, a), ttl=900)
+
+
 def li_fetch(q, hours, loc):
     out = []
     url = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
@@ -1209,11 +1384,12 @@ def search_jooble(q, a):
     return out
 
 
-FUNCS = {"Arbetsförmedlingen": search_af, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
+FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
          "LinkedIn": search_linkedin, "Indeed": search_indeed, "Jooble": search_jooble}
-WORKERS = {"Arbetsförmedlingen": 4, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
+WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
 BROWSER_URL = {  # för sajter som blockerar: öppna samma sökning i din egen webbläsare
     "Arbetsförmedlingen": lambda t, a: f"https://arbetsformedlingen.se/platsbanken/annonser?q={quote_plus(t)}",
+    "JobAd Links": lambda t, a: "https://links.api.jobtechdev.se/",
     "Offentliga jobb": lambda t, a: "https://ledigajobb.se/offentliga-jobb/1?cat=Public",
     "Ledigajobb": lambda t, a: f"https://ledigajobb.se/pr/{quote(slugify(t))}-jobb" if t else "https://ledigajobb.se/lediga-jobb",
     "LinkedIn": lambda t, a: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(t)}&location=Sweden&f_TPR=r{a['hours'] * 3600}&sortBy=DD",
@@ -2526,6 +2702,8 @@ def selftest():
     t("översättning", lambda: U(T("Alla källor")) == "Alla källor" and T("Idag") in ("Idag", "Today"))
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
+    t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
+        jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
@@ -2846,7 +3024,7 @@ class UpdateDialog(ctk.CTkToplevel):
 
 
 # ───────────────────────── Huvudfönster ─────────────────────────
-ctk.set_appearance_mode("dark")
+ctk.set_appearance_mode(APPEARANCE_MODE)
 ctk.set_default_color_theme("blue")
 PAGE = 60  # färre widgets vid första visningen ger snabbare och jämnare list-rendering
 
@@ -2860,13 +3038,14 @@ class App(ctk.CTk):
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1020, 680)
+        self.minsize(900, 600)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
         self.src_lbl, self.unknown_hidden, self.searched = {}, 0, False
         self.title_vars, self.source_vars = {}, {}
         self.settings = load_json(SETTINGS_FILE, {})
+        self.appearance_mode = APPEARANCE_MODE
         # Migrate legacy plaintext keys once; keep the old value if Windows rejects the write.
         legacy_key = self.settings.get("jooble_key", "")
         if sys.platform.startswith("win") and legacy_key and not read_credential():
@@ -2899,6 +3078,7 @@ class App(ctk.CTk):
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.bind("<F5>", lambda e: None if self.searching else self.start())
         self.bind("<Control-f>", lambda e: self.fq_entry.focus_set())
+        self.bind("<Control-Shift-F>", lambda e: self.toggle_toolbar())
         self.bind("<Control-z>", lambda e: self.undo_hide() if self.focus_get() is not getattr(self.fq_entry, "_entry", None) else None)
         self.bind("<Escape>", lambda e: self.fq.set(""))
         self.refresh_status()
@@ -2921,7 +3101,8 @@ class App(ctk.CTk):
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
              "contact": self.contact, "auto": self.auto.get(), "transit": self.use_transit.get(), "remote_any": self.remote_any.get(),
              "update_check": self.update_auto.get(), "last_update_check": self.last_update_check, "skipped_version": self.skipped_version,
-             "more_filters": self.filters_open, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
+             "more_filters": self.filters_open, "hide_toolbar": not self.toolbar_open,
+              "appearance_mode": self.appearance_mode, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
         api_key = self.key.get().strip() if hasattr(self, "key") else ""
@@ -3064,6 +3245,12 @@ class App(ctk.CTk):
         self.lang = LANG
         self.lang_var = tk.StringVar(value="English" if LANG == "en" else "Svenska")
         ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language).pack(fill="x", padx=8)
+        self.section(s3, "Utseende")
+        self.appearance_var = tk.StringVar(value=T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
+        ctk.CTkOptionMenu(s3, values=[T("Mörkt"), T("Ljust")], variable=self.appearance_var,
+                          command=self.change_appearance).pack(fill="x", padx=8)
+        ctk.CTkLabel(s3, text="Appen startar om när du byter tema.", text_color="#8b93a7",
+                     font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 8))
         self.section(s3, "Sökning")
         self.auto = tk.BooleanVar(value=st.get("auto", False))
         ctk.CTkSwitch(s3, text="Sök automatiskt när appen startar", variable=self.auto).pack(anchor="w", padx=8, pady=(0, 8))
@@ -3149,6 +3336,18 @@ class App(ctk.CTk):
         self.more_btn.pack(side="left", padx=(0, 6))
         self.count = ctk.CTkLabel(tb, text="", text_color="#8b93a7")
         self.count.pack(side="right")
+        self.hide_toolbar_btn = ctk.CTkButton(tb, text="Dölj filter", width=90, fg_color="transparent",
+                                              border_width=1, text_color="#8b93a7", command=self.toggle_toolbar)
+        self.hide_toolbar_btn.pack(side="right", padx=(0, 8))
+        self.collapsed_toolbar = ctk.CTkFrame(main, fg_color="transparent")
+        self.collapsed_toolbar.grid(row=3, column=0, sticky="ew", pady=(0, 8))
+        self.show_toolbar_btn = ctk.CTkButton(self.collapsed_toolbar, text="Visa filter och sortering ▾",
+                                              width=210, fg_color="#374151", command=self.toggle_toolbar)
+        self.show_toolbar_btn.pack(side="left")
+        self.collapsed_count = ctk.CTkLabel(self.collapsed_toolbar, text="", text_color="#8b93a7")
+        self.collapsed_count.pack(side="right")
+        self.collapsed_toolbar.grid_remove()
+        self.tb = tb
         tb2 = ctk.CTkFrame(main, fg_color="transparent")
         tb2.grid(row=4, column=0, sticky="ew", pady=(0, 8))
         flt = st.get("filters", {})
@@ -3172,6 +3371,7 @@ class App(ctk.CTk):
         ctk.CTkButton(tb3, text="Återställ filter", width=130, fg_color="transparent", border_width=1, text_color="#8b93a7", command=self.reset_filters).pack(side="right")
         self.tb2, self.tb3 = tb2, tb3
         self.filters_open = bool(st.get("more_filters", False)) or self.advanced_active() > 0
+        self.toolbar_open = not bool(st.get("hide_toolbar", False))
         self.apply_filter_bar()
         self.list = FastList(main)
         self.list.grid(row=6, column=0, sticky="nsew")
@@ -3203,6 +3403,17 @@ class App(ctk.CTk):
             self.lang_var.set("English" if self.lang == "en" else "Svenska")
             return
         self.lang = new
+        self.save_settings()
+        self.restart()
+
+    def change_appearance(self, label):
+        new_mode = "light" if U(label) == "Ljust" else "dark"
+        if new_mode == self.appearance_mode:
+            return
+        if not messagebox.askyesno(T("Utseende"), T("Appen startar om för att byta tema. Fortsätta?")):
+            self.appearance_var.set(T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
+            return
+        self.appearance_mode = new_mode
         self.save_settings()
         self.restart()
 
@@ -3613,7 +3824,9 @@ class App(ctk.CTk):
         self.shown = 0
         self.card_refs = []
         self.list.clear()
-        self.count.configure(text=(T(f"{len(self.vis)} av {len(self.jobs)} visas") + (T(f" · {self.unknown_hidden} utan uppgift dolda") if self.unknown_hidden else "") + (T(f" · {self.excl_hidden} uteslutna dolda") if self.excl_hidden else "")) if self.jobs else "")
+        count_text = (T(f"{len(self.vis)} av {len(self.jobs)} visas") + (T(f" · {self.unknown_hidden} utan uppgift dolda") if self.unknown_hidden else "") + (T(f" · {self.excl_hidden} uteslutna dolda") if self.excl_hidden else "")) if self.jobs else ""
+        self.count.configure(text=count_text)
+        self.collapsed_count.configure(text=count_text)
         self.update_filter_label()
         if not self.vis:
             if not self.searching:
@@ -4206,6 +4419,15 @@ class App(ctk.CTk):
         self.more_btn.configure(text="Färre filter ▴" if self.filters_open else (f"Fler filter ▾ ({n})" if n else "Fler filter ▾"))
 
     def apply_filter_bar(self):
+        if not self.toolbar_open:
+            self.tb.grid_remove()
+            self.tb2.grid_remove()
+            self.tb3.grid_remove()
+            self.collapsed_toolbar.grid()
+            self.update_filter_label()
+            return
+        self.collapsed_toolbar.grid_remove()
+        self.tb.grid()
         if self.filters_open:
             self.tb2.grid()
             self.tb3.grid()
@@ -4213,6 +4435,11 @@ class App(ctk.CTk):
             self.tb2.grid_remove()
             self.tb3.grid_remove()
         self.update_filter_label()
+
+    def toggle_toolbar(self):
+        self.toolbar_open = not self.toolbar_open
+        self.apply_filter_bar()
+        self.save_settings()
 
     def toggle_filters(self):
         self.filters_open = not self.filters_open
@@ -4424,7 +4651,7 @@ class App(ctk.CTk):
             if t not in p["titles"]:
                 v.set(False)
         for s, v in self.source_vars.items():
-            v.set(p["sources"].get(s, False))
+            v.set(p["sources"].get(s, s in MAIN_SOURCES))
         self.hours.set(p.get("hours", "48"))
         self.general.set(p.get("general", False))
         self.strict.set(p.get("strict", True))
