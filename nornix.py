@@ -2807,7 +2807,7 @@ def fetch_latest_release():
     if not sha256 and checksum:
         cr = requests.get(checksum.get("browser_download_url"), timeout=12)
         cr.raise_for_status()
-        match = re.search(r"\\b([a-fA-F0-9]{64})\\b", cr.text)
+        match = re.search(r"\b([a-fA-F0-9]{64})\b", cr.text)
         sha256 = match.group(1).lower() if match else ""
     return {"version": ".".join(map(str, ver)) if ver else None, "notes": (d.get("body") or "").strip()[:1500],
             "page": d.get("html_url") or f"https://github.com/{GITHUB_REPO}/releases",
@@ -2925,12 +2925,14 @@ class App(ctk.CTk):
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
         self.settings = s
-        save_json(SETTINGS_FILE, s)
+        if not save_json(SETTINGS_FILE, s):
+            self.status.configure(text=T("Kunde inte spara inställningarna. Kontrollera diskutrymmet och skrivbehörigheten."), text_color="#f87171")
 
     def save_state(self):
         self.store["hidden"] = sorted(self.hidden)
         self.store["hidden_info"] = {u: self.hidden_info[u] for u in self.hidden if u in self.hidden_info}
-        save_json(STATE_FILE, self.store)
+        if not save_json(STATE_FILE, self.store):
+            self.status.configure(text=T("Kunde inte spara lokala data. Dina senaste ändringar kan gå förlorade."), text_color="#f87171")
 
     def on_tk_error(self, exc_type, exc, tb):
         log_error("Fel i gränssnittet", exc)
