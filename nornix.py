@@ -4719,7 +4719,8 @@ class App(ctk.CTk):
         t.grid(row=0, column=0, sticky="w")
         t.bind("<Button-1>", lambda e: self.open_detail(j))
         who = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
-        TkLabel(c, text=who, font=self.f_body, bg=CARD, fg=self.ui["muted"], anchor="w").grid(row=1, column=0, sticky="w")
+        TkLabel(c, text=who, font=self.f_body, bg=CARD, fg=self.ui["muted"],
+                 anchor="w", justify="left", wraplength=L.wrap).grid(row=1, column=0, sticky="w")
         meta = TkFrame(c, bg=CARD)
         meta.grid(row=2, column=0, sticky="w", pady=(5, 0))
 
