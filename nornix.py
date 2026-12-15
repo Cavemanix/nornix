@@ -207,7 +207,7 @@ EN = {
     "Hela annonstexten finns hos {} – tryck på “Öppna annons”.": "The full ad text is available at {} – press “Open ad”.",
     # --- platsväljare, matchning, spårare m.m.
     "Välj län och kommuner": "Choose counties and municipalities", "Sök kommun eller län…": "Search municipality or county…",
-    "{} kommuner valda": "{} municipalities selected", "Klar": "Done", "Rensa": "Clear",
+    "Klar": "Done", "Rensa": "Clear",
     "Min matchning & arbetsgivare": "My matching & employers", "🎯 Matchning": "🎯 Matching", "⭐ Mina arbetsgivare": "⭐ My employers",
     "Önskade ord": "Wanted words",
     "Ett per rad eller med komma. Orden räknas som början på ord: “rekryter” matchar rekrytering och rekryterare. Träff i rubriken ger full poäng, träff i texten 70 %. Poängen visas som 🎯 på varje annons.":
@@ -3256,7 +3256,12 @@ def selftest():
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
-    t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det", "🔎 Sök jobb", "ARBETSYTA")) if LANG == "en" else True)
+    t("nya texter översätts", lambda: all(T(x) != x for x in (
+        "Fler filter ▾", "Så funkar det", "🔎 Sök jobb", "ARBETSYTA",
+        "ANNONSINFORMATION", "ANNONSTEXT", "VAD ÄR NYTT", "TESTRESULTAT",
+        "FÖRSLAG PÅ ARBETSGIVARE", "Välj arbetsområde", "SPRÅK", "STATUS OCH DATUM",
+        "STATUSHISTORIK", "Spara ändringar", "Redigera ansökan",
+    )) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
