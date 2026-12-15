@@ -19,7 +19,7 @@ jobs:
       - name: Installera byggverktyg
         run: pip install pyinstaller customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
       - name: Bygg programmet
-        run: pyinstaller --noconfirm --clean --windowed --name Nornix --icon nornix.ico --add-data "nornix.ico;." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
+        run: pyinstaller --noconfirm --clean --windowed --name Nornix --icon nornix.ico --add-data "nornix.ico;." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage --hidden-import nornix_ui nornix.py
       - name: Installera Inno Setup
         run: choco install innosetup -y --no-progress
       - name: Läs versionsnummer från nornix.py
