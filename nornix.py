@@ -588,10 +588,11 @@ def _theme_kwargs(options):
 
 
 def _tk_kw(k):
+    """Translate widget text; the outer theme wrapper handles colour values."""
     for key in ("text", "placeholder_text", "title"):
         if isinstance(k.get(key), str):
             k[key] = T(k[key])
-    return _theme_kwargs(k)
+    return k
 
 
 def _themed(cls):
@@ -641,7 +642,7 @@ def _title_tr(cls):
 
 
 for _n in ("CTkLabel", "CTkButton", "CTkCheckBox", "CTkSwitch", "CTkRadioButton", "CTkEntry", "CTkInputDialog"):
-    setattr(ctk, _n, _translating(getattr(ctk, _n)))
+    setattr(ctk, _n, _themed(_translating(getattr(ctk, _n))))
 for _n in ("CTkFrame", "CTkScrollableFrame", "CTkTabview", "CTkOptionMenu",
            "CTkProgressBar", "CTkSegmentedButton", "CTkScrollbar", "CTkTextbox"):
     if hasattr(ctk, _n):
@@ -3655,28 +3656,65 @@ def fetch_latest_release():
 
 
 class UpdateDialog(ctk.CTkToplevel):
+    """Uppdateringsdialog med samma visuella grund som resten av Nornix."""
+
     def __init__(self, app, info):
         super().__init__(app)
-        self.app, self.info = app, info
+        self.app, self.info, self.ui = app, info, app.ui
+        p = self.ui
         self.title("Ny version av Nornix")
-        self.geometry("560x520")
-        ctk.CTkLabel(self, text=f"Nornix {info['version']} finns!", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", padx=24, pady=(22, 2))
-        ctk.CTkLabel(self, text=f"Du har version {APP_VERSION}.", text_color="#8b93a7").pack(anchor="w", padx=24)
-        box = TkText(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
-        box.pack(fill="both", expand=True, padx=24, pady=14)
+        self.geometry("680x620")
+        self.minsize(580, 500)
+        self.configure(fg_color=p["canvas"])
+
+        root = ctk.CTkFrame(self, fg_color="transparent")
+        root.pack(fill="both", expand=True, padx=22, pady=20)
+        hero = ctk.CTkFrame(root, fg_color=p["surface"], corner_radius=12,
+                            border_width=1, border_color=p["border"])
+        hero.pack(fill="x", pady=(0, 12))
+        ctk.CTkLabel(hero, text=f"Nornix {info['version']} finns!",
+                     font=ctk.CTkFont(size=22, weight="bold"),
+                     text_color=p["text"]).pack(anchor="w", padx=16, pady=(15, 3))
+        ctk.CTkLabel(hero, text=f"Du har version {APP_VERSION}.",
+                     text_color=p["muted"], font=ctk.CTkFont(size=11)).pack(anchor="w", padx=16, pady=(0, 14))
+
+        notes_card = ctk.CTkFrame(root, fg_color=p["surface"], corner_radius=10,
+                                  border_width=1, border_color=p["border"])
+        notes_card.pack(fill="both", expand=True)
+        ctk.CTkLabel(notes_card, text="VAD ÄR NYTT",
+                     text_color=p["quiet"], font=ctk.CTkFont(size=9, weight="bold")).pack(anchor="w", padx=13, pady=(11, 3))
+        text_area = ctk.CTkFrame(notes_card, fg_color="transparent")
+        text_area.pack(fill="both", expand=True, padx=10, pady=(0, 10))
+        box = TkText(text_area, wrap="word", bg=p["surface_alt"], fg=p["text"],
+                     insertbackground=p["text"], selectbackground=p["accent"],
+                     relief="flat", padx=14, pady=12, height=11,
+                     font=("Segoe UI", 10))
+        box.pack(fill="both", expand=True)
         box.insert("1.0", info["notes"] or T("Det finns inga nyhetsanteckningar för den här versionen."))
         box.configure(state="disabled")
-        self.msg = ctk.CTkLabel(self, text="", text_color="#c3c9d9", wraplength=500, justify="left")
-        self.msg.pack(anchor="w", padx=24)
-        self.bar = ctk.CTkProgressBar(self)
+
+        self.msg = ctk.CTkLabel(root, text="", text_color=p["muted"],
+                                wraplength=620, justify="left")
+        self.msg.pack(anchor="w", pady=(10, 0))
+        self.bar = ctk.CTkProgressBar(root, progress_color=p["accent"],
+                                      fg_color=p["surface_alt"])
         self.bar.set(0)
-        bar = ctk.CTkFrame(self, fg_color="transparent")
-        bar.pack(fill="x", padx=24, pady=14)
-        self.main = ctk.CTkButton(bar, text="⬇ Ladda ner och installera" if getattr(sys, "frozen", False) else "⬇ Öppna nedladdningssidan", command=self.go)
+        bar = ctk.CTkFrame(root, fg_color="transparent")
+        bar.pack(fill="x", pady=(14, 0))
+        primary_text = "⬇ Ladda ner och installera" if getattr(sys, "frozen", False) else "⬇ Öppna nedladdningssidan"
+        self.main = ctk.CTkButton(bar, text=primary_text, height=36,
+                                  fg_color=p["accent"], hover_color=p["accent_hover"],
+                                  command=self.go)
         self.main.pack(side="left")
-        ctk.CTkButton(bar, text="Vad är nytt", fg_color="#374151", command=lambda: webbrowser.open(info["page"])).pack(side="left", padx=8)
-        ctk.CTkButton(bar, text="Senare", fg_color="transparent", border_width=1, text_color="#8b93a7", command=self.destroy).pack(side="right")
-        ctk.CTkButton(bar, text="Hoppa över den här versionen", fg_color="transparent", text_color="#8b93a7",
+        ctk.CTkButton(bar, text="Vad är nytt", height=36,
+                      fg_color=p["surface_alt"], hover_color=p["surface_hover"],
+                      text_color=p["text"], command=lambda: webbrowser.open(info["page"])).pack(side="left", padx=7)
+        ctk.CTkButton(bar, text="Senare", height=36, fg_color="transparent",
+                      border_width=1, border_color=p["border"],
+                      text_color=p["muted"], command=self.destroy).pack(side="right")
+        ctk.CTkButton(bar, text="Hoppa över version", height=36,
+                      fg_color="transparent", hover_color=p["surface_hover"],
+                      text_color=p["muted"],
                       command=lambda: (app.skip_version(info["version"]), self.destroy())).pack(side="right", padx=6)
         self.lift()
         self.focus()
@@ -3685,7 +3723,7 @@ class UpdateDialog(ctk.CTkToplevel):
     def go(self):
         if getattr(sys, "frozen", False) and sys.platform.startswith("win"):
             self.main.configure(state="disabled")
-            self.bar.pack(fill="x", padx=24)
+            self.bar.pack(fill="x", pady=(10, 0))
             self.app.install_update(self.info, self)
         else:
             # macOS-distributionen är en .app-zip; lämna användaren på releasen
