@@ -85,7 +85,7 @@ Privacy is an important part of Nornix.
 
 Your data is stored locally:
 
-- Windows installer: `%LOCALAPPDATA%\\Nornix`
+- Windows installer: `%LOCALAPPDATA%\Nornix`
 - When running from source: the Nornix project folder.
 
 Uninstalling the application does not automatically delete your saved data.
