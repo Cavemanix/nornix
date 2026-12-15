@@ -3243,11 +3243,11 @@ def selftest():
             APPEARANCE_MODE = "light"
             converted = _theme_kwargs({
                 "text_color": "#c3c9d9", "fg_color": "#14161c",
-                "warning": "#fbbf24", "success": "#4ade80", "danger": "#f87171",
+                "bg_color": "#4ade80", "foreground": "#f87171",
             })
             return converted == {
                 "text_color": "#334155", "fg_color": "#edf1f7",
-                "warning": "#a16207", "success": "#15803d", "danger": "#be123c",
+                "bg_color": "#15803d", "foreground": "#be123c",
             }
         finally:
             APPEARANCE_MODE = previous
