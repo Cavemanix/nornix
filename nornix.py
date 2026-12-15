@@ -4592,8 +4592,11 @@ class App(ctk.CTk):
 
     def refresh_track_label(self):
         due = self.track_due()
+        label = T("📋 Ansökningar") + f" ({len(self.track)})"
+        if due:
+            label += f"  ⏰ {len(due)}"
         self.track_btn.configure(
-            text=f"📋 Mina ansökningar ({len(self.track)})" + (f"   ⏰ {len(due)}" if due else ""),
+            text=label,
             fg_color=self.ui["warning_surface"] if due else "transparent",
             text_color=self.ui["warning"] if due else self.ui["muted"],
         )
