@@ -3622,7 +3622,7 @@ class HelpDialog(ctk.CTkToplevel):
             row.pack(fill="x", padx=13, pady=(11, 3))
             marker = ctk.CTkLabel(row, text=str(number), width=25, height=25,
                                   corner_radius=7, fg_color=p["accent_soft"],
-                                  text_color=p["accent"], font=ctk.CTkFont(size=11, weight="bold"))
+                                  text_color=p["accent_text"], font=ctk.CTkFont(size=11, weight="bold"))
             marker.pack(side="left")
             ctk.CTkLabel(row, text=T(heading), font=ctk.CTkFont(size=13, weight="bold"),
                          text_color=p["text"]).pack(side="left", padx=9)
