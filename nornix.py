@@ -93,6 +93,24 @@ EN = {
     "🔎 Sök jobb": "🔎 Search jobs", "📋 Ansökningar": "📋 Applications", "📊 Marknadsradar": "📊 Market radar",
     "ARBETSYTA": "WORKSPACE", "ANPASSA": "PERSONALIZE",
     "Nya möjligheter, samlade.": "New opportunities, organized.",
+    "Välj arbetsområde": "Choose work area",
+    "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
+    "{} kommuner valda": "{} municipalities selected",
+    "ANNONSINFORMATION": "JOB DETAILS", "ANNONSTEXT": "JOB DESCRIPTION",
+    "Ansökningsinformation": "Application information",
+    "VAD ÄR NYTT": "WHAT'S NEW", "TESTRESULTAT": "TEST RESULTS",
+    "FÖRSLAG PÅ ARBETSGIVARE": "EMPLOYER SUGGESTIONS",
+    "SPRÅK": "LANGUAGE", "KÄLLOR": "SOURCES", "SÅ FUNKAR DET": "HOW IT WORKS",
+    "ANNONSUPPGIFTER": "JOB DETAILS", "STATUS OCH DATUM": "STATUS & DATES",
+    "STATUSHISTORIK": "STATUS HISTORY",
+    "Följ varje möjlighet från första intresse till avslut.": "Track each opportunity from first interest to close.",
+    "AKTIVA": "ACTIVE", "INTERVJUER": "INTERVIEWS", "ERBJUDANDEN": "OFFERS",
+    "AVSLUTADE": "CLOSED",
+    "Redigera ansökan": "Edit application", "Ny ansökan": "New application",
+    "Testa dina sidor för att se vilka som kan läsas.": "Test your pages to see which ones can be read.",
+    "Anslut arbetsgivares publika karriärsidor till dina sökningar.": "Connect employers' public career pages to your searches.",
+    "Välj CV-fil…": "Choose CV file…",
+    "Spara ändringar": "Save changes",
     "Sökprofil": "Search profile", "💾 Spara som…": "💾 Save as…", "(ingen profil)": "(no profile)",
     "Sök generellt (alla jobb)": "Search broadly (all jobs)",
     "Ignorerar titlarna – visar alla nya annonser på vald plats": "Ignores the titles – shows all new ads in the chosen area",
@@ -1994,7 +2012,7 @@ class LocDialog(ctk.CTkToplevel):
         self.lanvars[lan].set(selected == len(municipalities))
         self.rows[lan][2].configure(text=f"{selected}/{len(municipalities)}")
         total = sum(v.get() for v in self.vars.values())
-        self.count.configure(text=f"{total} kommuner valda")
+        self.count.configure(text=T("{} kommuner valda").format(total))
 
     def lan_click(self, lan):
         selected = self.lanvars[lan].get()
