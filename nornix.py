@@ -2150,8 +2150,10 @@ class DetailDialog(ctk.CTkToplevel):
 
         root = ctk.CTkFrame(self, fg_color="transparent")
         root.pack(fill="both", expand=True, padx=22, pady=20)
+        info_scroll = ctk.CTkScrollableFrame(root, height=360, fg_color="transparent", corner_radius=0)
+        info_scroll.pack(fill="x", expand=False)
 
-        hero = ctk.CTkFrame(root, fg_color=p["surface"], corner_radius=14,
+        hero = ctk.CTkFrame(info_scroll, fg_color=p["surface"], corner_radius=14,
                             border_width=1, border_color=p["border"])
         hero.pack(fill="x", pady=(0, 12))
         top = ctk.CTkFrame(hero, fg_color="transparent")
@@ -2211,7 +2213,7 @@ class DetailDialog(ctk.CTkToplevel):
         if m.get("excl"):
             facts.append(("Uteslutna ord", ", ".join(m["excl"])))
 
-        facts_panel = ctk.CTkFrame(root, fg_color=p["surface"], corner_radius=14,
+        facts_panel = ctk.CTkFrame(info_scroll, fg_color=p["surface"], corner_radius=14,
                                    border_width=1, border_color=p["border"])
         facts_panel.pack(fill="x", pady=(0, 12))
         ctk.CTkLabel(facts_panel, text="ANNONSINFORMATION",
@@ -2232,14 +2234,14 @@ class DetailDialog(ctk.CTkToplevel):
 
         apply = [x for x in (det.get("apply_url"), det.get("apply_email"), det.get("apply_info")) if x]
         if apply:
-            application = ctk.CTkFrame(root, fg_color=p["surface_alt"], corner_radius=9)
+            application = ctk.CTkFrame(info_scroll, fg_color=p["surface_alt"], corner_radius=9)
             application.pack(fill="x", pady=(0, 10))
             ctk.CTkLabel(application, text=T("Ansökningsinformation"),
                          text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=12, pady=(8, 2))
             ctk.CTkLabel(application, text="  ·  ".join(a[:100] for a in apply),
                          text_color=p["muted"], wraplength=940, justify="left").pack(anchor="w", padx=12, pady=(0, 9))
 
-        actions = ctk.CTkFrame(root, fg_color="transparent")
+        actions = ctk.CTkFrame(info_scroll, fg_color="transparent")
         actions.pack(fill="x", pady=(0, 8))
 
         def action(parent, label, command, primary=False, danger=False, width=None):
@@ -2267,7 +2269,7 @@ class DetailDialog(ctk.CTkToplevel):
             self.fbtn.pack(side="left", padx=5)
         action(actions, "Dölj annons", self.hide, danger=True).pack(side="right")
 
-        secondary = ctk.CTkFrame(root, fg_color="transparent")
+        secondary = ctk.CTkFrame(info_scroll, fg_color="transparent")
         secondary.pack(fill="x", pady=(0, 10))
         tr = app.track.get(j["url"])
         self.tbtn = action(secondary, f"📋 I ansökningar: {tr['status']}" if tr else "📋 Spåra ansökan",
