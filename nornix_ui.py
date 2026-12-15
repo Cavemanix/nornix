@@ -22,6 +22,10 @@ _PALETTES = {
         "on_accent": "#ffffff",
         "warning": "#fbbf24",
         "warning_surface": "#493819",
+        "danger": "#fb7185",
+        "danger_surface": "#4b2632",
+        "success": "#4ade80",
+        "success_surface": "#173b31",
     },
     "light": {
         "canvas": "#f3f6fb",
@@ -39,6 +43,10 @@ _PALETTES = {
         "on_accent": "#ffffff",
         "warning": "#a16207",
         "warning_surface": "#fff4d6",
+        "danger": "#be123c",
+        "danger_surface": "#fff1f2",
+        "success": "#15803d",
+        "success_surface": "#ecfdf3",
     },
 }
 
