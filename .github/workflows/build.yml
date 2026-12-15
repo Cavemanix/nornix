@@ -1,11 +1,13 @@
 # Windows-only build workflow for Nornix 1.4.
 # Manual runs build an installer artifact for testing without publishing a release.
-# Publishing happens only when a version tag is pushed. macOS packaging is paused.
+# Publishing happens when a version tag is pushed or a release is published. macOS packaging is paused.
 # The version is read from APP_VERSION in nornix.py.
 name: Bygg Nornix
 on:
   push:
     tags: ["*"]
+  release:
+    types: [published]
   workflow_dispatch:
 permissions:
   contents: write
