@@ -2428,7 +2428,8 @@ class EntryDialog(ctk.CTkToplevel):
                      font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=13, pady=(12, 3))
         row = ctk.CTkFrame(details, fg_color="transparent")
         row.pack(fill="x", padx=7)
-        row.grid_columnconfigure((0, 1), weight=1)
+        row.grid_columnconfigure(0, weight=1)
+        row.grid_columnconfigure(1, weight=1)
         self.t = field(row, "Titel", e["title"], 0)
         self.c = field(row, "Arbetsgivare", e["company"], 1)
         self.u = field(details, "Länk till annonsen", e["url"])
@@ -2440,7 +2441,9 @@ class EntryDialog(ctk.CTkToplevel):
                      font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=13, pady=(12, 3))
         row = ctk.CTkFrame(workflow, fg_color="transparent")
         row.pack(fill="x", padx=7, pady=(2, 10))
-        row.grid_columnconfigure((0, 1, 2), weight=1)
+        row.grid_columnconfigure(0, weight=1)
+        row.grid_columnconfigure(1, weight=1)
+        row.grid_columnconfigure(2, weight=1)
         status_wrap = ctk.CTkFrame(row, fg_color="transparent")
         status_wrap.grid(row=0, column=0, sticky="ew", padx=5, pady=5)
         ctk.CTkLabel(status_wrap, text="Status", text_color=p["muted"],
@@ -2803,17 +2806,17 @@ class RadarDialog(ctk.CTkToplevel):
         self.rows(self.section(shell, "Vanligaste orter · 14 dagar"), places.most_common(10), "#0e7490")
         self.rows(self.section(shell, "Vanligaste ord i rubriker · 7 dagar"),
                   wr.most_common(12), "#8b5cf6")
-        self.section(shell, "Stigande ord jämfört med veckan innan")
+        trend_panel = self.section(shell, "Stigande ord jämfört med veckan innan")
         if len(prev) >= 30 and len(recent) >= 30:
             rising = sorted(((w, round(100 * (n / len(recent)) /
                             max(0.3, (wp.get(w, 0) / len(prev))) - 100))
                              for w, n in wr.items() if n >= 3), key=lambda x: -x[1])[:8]
-            self.rows(self.section(shell, " "), [(f"{w}  (+{pct} %)", max(pct, 1))
-                              for w, pct in rising if pct > 0], p["success"])
+            self.rows(trend_panel, [(f"{w}  (+{pct} %)", max(pct, 1))
+                                    for w, pct in rising if pct > 0], p["success"])
         else:
-            ctk.CTkLabel(shell, text="För lite data för jämförelse ännu. Kör sökningar över flera dagar så dyker trender upp här.",
+            ctk.CTkLabel(trend_panel, text="För lite data för jämförelse ännu. Kör sökningar över flera dagar så dyker trender upp här.",
                          text_color=p["muted"], wraplength=900,
-                         justify="left").pack(anchor="w", padx=12, pady=(0, 12))
+                         justify="left").pack(anchor="w", padx=4, pady=4)
         self.lift()
         self.focus()
         bring_front(self)
