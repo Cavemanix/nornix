@@ -2648,7 +2648,7 @@ class TrackerDialog(ctk.CTkToplevel):
         stats.pack(fill="x", padx=18, pady=(7, 8))
         self.stat_values = {}
         for i, (key, label, stages, color) in enumerate((
-            ("active", "Aktiva", {"Intressant", "Ansökt", "Intervju"}, p["accent"]),
+            ("active", "Aktiva", {"Intressant", "Ansökt", "Intervju"}, p["accent_text"]),
             ("interview", "Intervjuer", {"Intervju"}, "#8b5cf6"),
             ("offers", "Erbjudanden", {"Erbjudande"}, p["success"]),
             ("closed", "Avslutade", {"Avslag", "Ej aktuell"}, p["quiet"]),
@@ -2861,7 +2861,7 @@ class RadarDialog(ctk.CTkToplevel):
         summary = ctk.CTkFrame(shell, fg_color="transparent")
         summary.pack(fill="x", pady=(0, 12))
         metrics = (
-            (f"{len(hist):,}".replace(",", " "), "ANNONSER I HISTORIKEN", p["accent"]),
+            (f"{len(hist):,}".replace(",", " "), "ANNONSER I HISTORIKEN", p["accent_text"]),
             (f"{len(last14):,}".replace(",", " "), "SENASTE 14 DAGARNA", p["success"]),
             (str(len(sources)), "AKTIVA KÄLLOR", "#8b5cf6"),
         )
@@ -3234,7 +3234,7 @@ def selftest():
             res.append((f"{name} ({type(e).__name__}: {e})", False))
     jb = lambda **k: job(k.pop("title", "x"), k.pop("company", ""), k.pop("place", ""), None, "u", "X", **k)
     t("UI-paletter", lambda: (lambda dark, light: set(dark) == set(light) and
-        dark["canvas"] != light["canvas"] and all(k in dark for k in ("accent", "surface", "danger", "success")))(
+        dark["canvas"] != light["canvas"] and all(k in dark for k in ("accent", "accent_text", "surface", "danger", "success")))(
         palette_for("dark"), palette_for("light")))
     def light_theme_mapping():
         global APPEARANCE_MODE
@@ -3940,7 +3940,7 @@ class App(ctk.CTk):
             active = key == page
             button.configure(
                 fg_color=self.ui["accent_soft"] if active else "transparent",
-                text_color=self.ui["accent"] if active else self.ui["muted"],
+                text_color=self.ui["accent_text"] if active else self.ui["muted"],
                 hover_color=self.ui["surface_hover"],
             )
         self.current_sidebar_page = page
