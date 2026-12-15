@@ -3423,7 +3423,7 @@ class App(ctk.CTk):
 
         main = ctk.CTkFrame(self, fg_color="transparent")
         main.grid(row=0, column=1, sticky="nsew", padx=(0, 20), pady=18)
-        main.grid_rowconfigure(6, weight=1)
+        main.grid_rowconfigure(7, weight=1)
         main.grid_columnconfigure(0, weight=1)
         self.header = ctk.CTkLabel(main, text="Välj titlar och plats – tryck sedan på Sök", font=ctk.CTkFont(size=21, weight="bold"), text_color=self.ui["text"])
         self.header.grid(row=0, column=0, sticky="w")
@@ -3443,37 +3443,48 @@ class App(ctk.CTk):
         self.notice = ctk.CTkFrame(main, corner_radius=10, fg_color=self.ui["surface_alt"], border_width=1, border_color=self.ui["border"])
         self.notice.grid(row=2, column=0, sticky="ew", pady=(0, 8))
         self.notice.grid_remove()
+        # Primary result controls: search, source, sort and new listings.
         tb = ctk.CTkFrame(main, fg_color="transparent")
-        tb.grid(row=3, column=0, sticky="ew", pady=(0, 8))
+        tb.grid(row=3, column=0, sticky="ew", pady=(0, 4))
         self.fq = tk.StringVar()
         self.fq.trace_add("write", lambda *_: self.debounce())
-        self.fq_entry = ctk.CTkEntry(tb, textvariable=self.fq, placeholder_text="Filtrera listan: titel, arbetsgivare, ort…", width=260, height=36, corner_radius=8)
-        self.fq_entry.pack(side="left")
+        self.fq_entry = ctk.CTkEntry(tb, textvariable=self.fq, placeholder_text="Filtrera listan: titel, arbetsgivare, ort…", width=180, height=36, corner_radius=8)
+        self.fq_entry.pack(side="left", fill="x", expand=True)
         self.fsrc = tk.StringVar(value=T("Alla källor"))
-        ctk.CTkOptionMenu(tb, values=[T("Alla källor")] + [T(s) for s in SOURCES] + [T("🏛 Offentliga")], variable=self.fsrc, width=160,
+        ctk.CTkOptionMenu(tb, values=[T("Alla källor")] + [T(s) for s in SOURCES] + [T("🏛 Offentliga")], variable=self.fsrc, width=135, height=36,
                           command=lambda _: self.render()).pack(side="left", padx=8)
         self.fsort = tk.StringVar(value=T("Nyast först"))
-        ctk.CTkOptionMenu(tb, values=[T(x) for x in SORT_OPTS], variable=self.fsort, width=170, command=lambda _: self.render()).pack(side="left")
+        ctk.CTkOptionMenu(tb, values=[T(x) for x in SORT_OPTS], variable=self.fsort, width=145, height=36, command=lambda _: self.render()).pack(side="left")
         self.fnew = tk.BooleanVar()
-        ctk.CTkSwitch(tb, text="Bara nya", variable=self.fnew, command=self.render).pack(side="left", padx=14)
-        self.more_btn = ctk.CTkButton(tb, text="Fler filter ▾", width=140, fg_color="#374151", command=self.toggle_filters)
-        self.more_btn.pack(side="left", padx=(0, 6))
-        self.count = ctk.CTkLabel(tb, text="", text_color="#8b93a7")
+        ctk.CTkSwitch(tb, text="Bara nya", variable=self.fnew, command=self.render).pack(side="left", padx=12)
+
+        # Secondary actions stay on their own row so the primary controls can
+        # resize naturally with the main window.
+        toolbar_actions = ctk.CTkFrame(main, fg_color="transparent")
+        toolbar_actions.grid(row=4, column=0, sticky="ew", pady=(0, 8))
+        self.more_btn = ctk.CTkButton(toolbar_actions, text="Fler filter ▾", width=112, height=32,
+                                      corner_radius=8, fg_color=self.ui["surface_alt"],
+                                      text_color=self.ui["text"], command=self.toggle_filters)
+        self.more_btn.pack(side="left")
+        self.count = ctk.CTkLabel(toolbar_actions, text="", text_color=self.ui["quiet"])
         self.count.pack(side="right")
-        self.hide_toolbar_btn = ctk.CTkButton(tb, text="Dölj filter", width=90, fg_color="transparent",
-                                              border_width=1, text_color="#8b93a7", command=self.toggle_toolbar)
+        self.hide_toolbar_btn = ctk.CTkButton(toolbar_actions, text="Dölj filter", width=88, height=32,
+                                              corner_radius=8, fg_color="transparent",
+                                              border_width=1, text_color=self.ui["muted"],
+                                              command=self.toggle_toolbar)
         self.hide_toolbar_btn.pack(side="right", padx=(0, 8))
         self.collapsed_toolbar = ctk.CTkFrame(main, fg_color="transparent")
         self.collapsed_toolbar.grid(row=3, column=0, sticky="ew", pady=(0, 8))
         self.show_toolbar_btn = ctk.CTkButton(self.collapsed_toolbar, text="Visa filter och sortering ▾",
-                                              width=210, fg_color="#374151", command=self.toggle_toolbar)
+                                              width=210, fg_color=self.ui["surface_alt"],
+                                              text_color=self.ui["text"], command=self.toggle_toolbar)
         self.show_toolbar_btn.pack(side="left")
-        self.collapsed_count = ctk.CTkLabel(self.collapsed_toolbar, text="", text_color="#8b93a7")
+        self.collapsed_count = ctk.CTkLabel(self.collapsed_toolbar, text="", text_color=self.ui["quiet"])
         self.collapsed_count.pack(side="right")
         self.collapsed_toolbar.grid_remove()
-        self.tb = tb
+        self.tb, self.toolbar_actions = tb, toolbar_actions
         tb2 = ctk.CTkFrame(main, fg_color="transparent")
-        tb2.grid(row=4, column=0, sticky="ew", pady=(0, 8))
+        tb2.grid(row=5, column=0, sticky="ew", pady=(0, 8))
         flt = st.get("filters", {})
         pick = lambda key, opts: flt.get(key) if flt.get(key) in opts else opts[0]
         self.fdead, self.femp = tk.StringVar(value=T(pick("dead", DEAD_OPTS))), tk.StringVar(value=T(pick("emp", EMP_OPTS)))
@@ -3483,7 +3494,7 @@ class App(ctk.CTk):
         self.ffav = tk.BooleanVar()
         ctk.CTkSwitch(tb2, text="⭐ Bara mina arbetsgivare", variable=self.ffav, command=self.render).pack(side="left", padx=6)
         tb3 = ctk.CTkFrame(main, fg_color="transparent")
-        tb3.grid(row=5, column=0, sticky="ew", pady=(0, 8))
+        tb3.grid(row=6, column=0, sticky="ew", pady=(0, 8))
         self.fwork = tk.StringVar(value=T(pick("wm", WORK_OPTS)))
         ctk.CTkOptionMenu(tb3, values=[T(x) for x in WORK_OPTS], variable=self.fwork, width=190, command=lambda _: self.render()).pack(side="left", padx=(0, 8))
         dopts = DIST_MIN_OPTS if self.use_transit.get() else DIST_KM_OPTS
@@ -3498,7 +3509,7 @@ class App(ctk.CTk):
         self.toolbar_open = not bool(st.get("hide_toolbar", False))
         self.apply_filter_bar()
         self.list = FastList(main)
-        self.list.grid(row=6, column=0, sticky="nsew")
+        self.list.grid(row=7, column=0, sticky="nsew")
 
     def add_title(self, t, checked=True):
         if t in self.title_vars:
@@ -4548,6 +4559,7 @@ class App(ctk.CTk):
     def apply_filter_bar(self):
         if not self.toolbar_open:
             self.tb.grid_remove()
+            self.toolbar_actions.grid_remove()
             self.tb2.grid_remove()
             self.tb3.grid_remove()
             self.collapsed_toolbar.grid()
@@ -4555,6 +4567,7 @@ class App(ctk.CTk):
             return
         self.collapsed_toolbar.grid_remove()
         self.tb.grid()
+        self.toolbar_actions.grid()
         if self.filters_open:
             self.tb2.grid()
             self.tb3.grid()
