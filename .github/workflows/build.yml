@@ -1,5 +1,6 @@
-# Windows-only release workflow for Nornix.
-# macOS packaging is intentionally paused for 1.4 and is kept out of this release pipeline.
+# Windows-only build workflow for Nornix 1.4.
+# Manual runs build an installer artifact for testing without publishing a release.
+# Publishing happens only when a version tag is pushed. macOS packaging is paused.
 # The version is read from APP_VERSION in nornix.py.
 name: Bygg Nornix
 on:
@@ -37,6 +38,7 @@ jobs:
           $hash = (Get-FileHash installer\Nornix-Setup.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  Nornix-Setup.exe" | Set-Content -Path installer\Nornix-Setup.exe.sha256 -Encoding ascii
       - name: Lägg installationsprogrammet på en release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
