@@ -3277,12 +3277,23 @@ def selftest():
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
-    t("nya texter översätts", lambda: all(T(x) != x for x in (
-        "Fler filter ▾", "Så funkar det", "🔎 Sök jobb", "ARBETSYTA",
-        "ANNONSINFORMATION", "ANNONSTEXT", "VAD ÄR NYTT", "TESTRESULTAT",
-        "FÖRSLAG PÅ ARBETSGIVARE", "Välj arbetsområde", "SPRÅK", "STATUS OCH DATUM",
-        "STATUSHISTORIK", "Spara ändringar", "Redigera ansökan",
-    )) if LANG == "en" else True)
+    def english_ui_copy():
+        global LANG
+        previous = LANG
+        try:
+            LANG = "en"
+            phrases = (
+                "Fler filter ▾", "Så funkar det", "🔎 Sök jobb", "ARBETSYTA",
+                "ANNONSINFORMATION", "ANNONSTEXT", "VAD ÄR NYTT", "TESTRESULTAT",
+                "FÖRSLAG PÅ ARBETSGIVARE", "Välj arbetsområde", "SPRÅK", "STATUS OCH DATUM",
+                "STATUSHISTORIK", "Spara ändringar", "Redigera ansökan",
+                "VILKA JOBBTITLAR SÖKER DU?", "VAR VILL DU JOBBA?",
+                "SÅ GÅR NORNIX FÖRSIKTIGT FRAM", "Vad är nytt",
+            )
+            return all(T(phrase) != phrase for phrase in phrases)
+        finally:
+            LANG = previous
+    t("nya texter översätts", english_ui_copy)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
