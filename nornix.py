@@ -642,9 +642,11 @@ for _n in ("CTkFrame", "CTkScrollableFrame", "CTkTabview", "CTkOptionMenu",
     if hasattr(ctk, _n):
         setattr(ctk, _n, _themed(getattr(ctk, _n)))
 ctk.CTk, ctk.CTkToplevel = _title_tr(ctk.CTk), _title_tr(ctk.CTkToplevel)
-TkLabel, TkButton = _translating(tk.Label), _translating(tk.Button)
-for _n in ("Frame", "Canvas", "Text", "Label", "Button", "Checkbutton", "Radiobutton", "Entry"):
-    setattr(tk, _n, _themed_tk(getattr(tk, _n)))
+TkLabel, TkButton = _themed_tk(_translating(tk.Label)), _themed_tk(_translating(tk.Button))
+TkFrame = _themed_tk(tk.Frame)
+TkCanvas = _themed_tk(tk.Canvas)
+TkText = _themed_tk(tk.Text)
+TkCheckbutton = _themed_tk(tk.Checkbutton)
 
 try:  # meddelanderutor översätts också
     for _f in ("askyesno", "showinfo", "showerror"):
@@ -1851,17 +1853,17 @@ BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 BG, CARD = "#0f1116", "#1a1d26"
 
 
-class FastList(tk.Frame):
+class FastList(TkFrame):
     """Canvas + vanliga tk-widgets: många gånger snabbare än customtkinters scrollbara ram."""
 
     def __init__(self, master):
         super().__init__(master, bg=BG)
-        self.canvas = tk.Canvas(self, bg=BG, highlightthickness=0, yscrollincrement=24)
+        self.canvas = TkCanvas(self, bg=BG, highlightthickness=0, yscrollincrement=24)
         self.sb = ctk.CTkScrollbar(self, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.sb.set)
         self.sb.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.inner = tk.Frame(self.canvas, bg=BG)
+        self.inner = TkFrame(self.canvas, bg=BG)
         self.win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", self.on_resize)
@@ -1925,9 +1927,9 @@ class LocDialog(ctk.CTkToplevel):
             ctk.CTkCheckBox(hf, text=lan, variable=self.lanvars[lan], command=lambda l=lan: self.lan_click(l)).pack(side="left", padx=4, pady=6)
             lbl = ctk.CTkLabel(hf, text="", text_color="#8b93a7")
             lbl.pack(side="right", padx=10)
-            kf = tk.Frame(self.body, bg="#14161c")
+            kf = TkFrame(self.body, bg="#14161c")
             for k in ks:  # vanliga tk-kryssrutor: 290 st skapas på en bråkdel av en sekund
-                self.boxes[k] = tk.Checkbutton(kf, text=k, variable=self.vars[k], command=lambda l=lan: self.sync(l),
+                self.boxes[k] = TkCheckbutton(kf, text=k, variable=self.vars[k], command=lambda l=lan: self.sync(l),
                                                bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
                                                activeforeground="#fff", anchor="w", width=22, bd=0, highlightthickness=0)
             self.rows[lan] = (hf, btn, lbl, kf)
@@ -2138,7 +2140,7 @@ class DetailDialog(ctk.CTkToplevel):
                 ctk.CTkButton(b2, text=label, fg_color="#374151", command=lambda u=url: webbrowser.open(u)).pack(side="left", padx=6)
         wrap = ctk.CTkFrame(self, fg_color="transparent")
         wrap.pack(fill="both", expand=True, padx=20, pady=(0, 18))
-        box = tk.Text(wrap, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
+        box = TkText(wrap, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
         sb = ctk.CTkScrollbar(wrap, command=box.yview)
         box.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
@@ -2484,7 +2486,7 @@ class RadarDialog(ctk.CTkToplevel):
         ctk.CTkLabel(parent, text=T(text).upper(), font=ctk.CTkFont(size=11, weight="bold"), text_color="#6b7390").pack(anchor="w", padx=8, pady=(16, 4))
 
     def bars(self, parent, data, w=820, h=190):
-        cv = tk.Canvas(parent, width=w, height=h, bg="#14161c", highlightthickness=0)
+        cv = TkCanvas(parent, width=w, height=h, bg="#14161c", highlightthickness=0)
         cv.pack(anchor="w", padx=8)
         mx = max((v for _, v in data), default=0) or 1
         bw = (w - 40) / len(data)
@@ -2888,12 +2890,12 @@ class CVDialog(ctk.CTkToplevel):
 
         def group(title, words, on):
             ctk.CTkLabel(self.body, text=title, font=ctk.CTkFont(size=13, weight="bold")).pack(anchor="w", padx=8, pady=(10, 2))
-            fr = tk.Frame(self.body, bg="#14161c")
+            fr = TkFrame(self.body, bg="#14161c")
             fr.pack(fill="x", padx=8)
             for i, w in enumerate(words):
                 v = tk.BooleanVar(value=on)
                 self.vars[w] = v
-                tk.Checkbutton(fr, text=w, variable=v, bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
+                TkCheckbutton(fr, text=w, variable=v, bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
                                activeforeground="#fff", anchor="w", width=24, bd=0, highlightthickness=0).grid(row=i // 3, column=i % 3, sticky="w")
         group("Kompetenser som finns i ditt CV", skills or ["(inga kända kompetenser hittades)"][:0], True)
         group("Vanliga ord i ditt CV (välj själv)", common, False)
@@ -3040,7 +3042,7 @@ class UpdateDialog(ctk.CTkToplevel):
         self.geometry("560x520")
         ctk.CTkLabel(self, text=f"Nornix {info['version']} finns!", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", padx=24, pady=(22, 2))
         ctk.CTkLabel(self, text=f"Du har version {APP_VERSION}.", text_color="#8b93a7").pack(anchor="w", padx=24)
-        box = tk.Text(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
+        box = TkText(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
         box.pack(fill="both", expand=True, padx=24, pady=14)
         box.insert("1.0", info["notes"] or T("Det finns inga nyhetsanteckningar för den här versionen."))
         box.configure(state="disabled")
@@ -3915,17 +3917,17 @@ class App(ctk.CTk):
     def make_card(self, j):
         L = self.list
         fav = bool(j.get("fav"))
-        c = tk.Frame(L.inner, bg=CARD, padx=16, pady=12,
+        c = TkFrame(L.inner, bg=CARD, padx=16, pady=12,
                      highlightthickness=2 if fav else 1,
                      highlightbackground="#ca8a04" if fav else "#2b3240")
         c.pack(fill="x", padx=8, pady=5)
         c.grid_columnconfigure(0, weight=1)
-        t = tk.Label(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
+        t = TkLabel(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
         t.grid(row=0, column=0, sticky="w")
         t.bind("<Button-1>", lambda e: self.open_detail(j))
         who = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
-        tk.Label(c, text=who, font=self.f_body, bg=CARD, fg="#c3c9d9", anchor="w").grid(row=1, column=0, sticky="w")
-        meta = tk.Frame(c, bg=CARD)
+        TkLabel(c, text=who, font=self.f_body, bg=CARD, fg="#c3c9d9", anchor="w").grid(row=1, column=0, sticky="w")
+        meta = TkFrame(c, bg=CARD)
         meta.grid(row=2, column=0, sticky="w", pady=(5, 0))
 
         def chip(text, bg):
@@ -3960,28 +3962,28 @@ class App(ctk.CTk):
         elif j.get("km") is not None:
             chip(f"📍 {j['km']} km", "#374151")
         info = (T("🏛 Offentlig  ·  ") if j["public"] else "") + T(age_text(j)) + "  ·  " + (T(f"sökord: {j['query']}") if j["query"] else T("alla jobb"))
-        tk.Label(meta, text=info, bg=CARD, fg="#8b93a7", font=self.f_small).pack(side="left", padx=8)
+        TkLabel(meta, text=info, bg=CARD, fg="#8b93a7", font=self.f_small).pack(side="left", padx=8)
         L.wrapped.append(t)
         if j["snippet"]:
-            sn = tk.Label(c, text=j["snippet"][:200] + "…", bg=CARD, fg="#8b93a7", font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
+            sn = TkLabel(c, text=j["snippet"][:200] + "…", bg=CARD, fg="#8b93a7", font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
             sn.grid(row=3, column=0, sticky="w", pady=(4, 0))
             L.wrapped.append(sn)
-        btns = tk.Frame(c, bg=CARD)
+        btns = TkFrame(c, bg=CARD)
         btns.grid(row=0, column=1, rowspan=4, padx=(12, 0))
         TkButton(btns, text="Läs mer", bg="#2563eb", fg="white", activebackground="#1d4ed8", activeforeground="white",
                   bd=0, padx=12, pady=6, cursor="hand2", command=lambda: self.open_detail(j)).pack(fill="x")
         TkButton(btns, text="Öppna annons", bg="#374151", fg="white", activebackground="#4b5563", activeforeground="white",
                   bd=0, padx=12, pady=4, cursor="hand2", command=lambda u=j["url"]: webbrowser.open(u) if u else None).pack(fill="x", pady=(6, 0))
-        row2 = tk.Frame(btns, bg=CARD)
+        row2 = TkFrame(btns, bg=CARD)
         row2.pack(fill="x", pady=(6, 0))
         TkButton(row2, text="Dölj", bg="#2a2d38", fg="#9ca3af", activebackground="#4b5563", activeforeground="white",
                   bd=0, padx=10, pady=3, cursor="hand2", command=lambda: self.hide(j, c)).pack(side="left", fill="x", expand=True)
         star = None
         if j["company"]:
-            star = tk.Button(row2, text="★" if fav else "☆", bg="#2a2d38", fg="#facc15", activebackground="#4b5563", activeforeground="#facc15",
+            star = TkButton(row2, text="★" if fav else "☆", bg="#2a2d38", fg="#facc15", activebackground="#4b5563", activeforeground="#facc15",
                              bd=0, padx=8, pady=3, cursor="hand2", command=lambda: self.toggle_follow(j["company"]))
             star.pack(side="left", padx=(4, 0))
-        trk = tk.Button(row2, text="✔" if tr else "📋", bg="#2a2d38", fg="#e5e7eb", activebackground="#4b5563", activeforeground="white",
+        trk = TkButton(row2, text="✔" if tr else "📋", bg="#2a2d38", fg="#e5e7eb", activebackground="#4b5563", activeforeground="white",
                         bd=0, padx=8, pady=3, cursor="hand2")
         trk.configure(command=lambda: self.track_from_card(j, trk))
         trk.pack(side="left", padx=(4, 0))
@@ -4023,7 +4025,7 @@ class App(ctk.CTk):
                 if r["star"] is not None:
                     r["star"].configure(text="★" if fav else "☆")
                 if fav and r["chip"] is None:
-                    r["chip"] = tk.Label(r["meta"], text=" ⭐ följer ", bg="#a16207", fg="white", font=self.f_badge)
+                    r["chip"] = TkLabel(r["meta"], text=" ⭐ följer ", bg="#a16207", fg="white", font=self.f_badge)
                     r["chip"].pack(side="left", padx=(6, 0))
                 elif not fav and r["chip"] is not None:
                     r["chip"].destroy()
