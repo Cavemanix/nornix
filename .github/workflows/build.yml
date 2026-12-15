@@ -50,4 +50,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Nornix-Setup
-          path: installer/Nornix-Setup.exe
+          path: |
+            installer/Nornix-Setup.exe
+            installer/Nornix-Setup.exe.sha256
