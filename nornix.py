@@ -335,15 +335,15 @@ EN = {
     'Allt du sparar – sökningar, CV-ord, ansökningar – ligger bara på din dator. CV-texten sparas inte.': 'Everything you save – searches, CV words, applications – stays on your computer only. The CV text is not saved.',
     'Du ansvarar själv för att följa varje sajts villkor. Om en sajt ber dig sluta, stäng av källan.': "You are responsible for following each site's terms. If a site asks you to stop, turn the source off.",
     'Välj vad du söker': "Choose what you're looking for",
-    'Under fliken 🔎 Sök lägger du till jobbtitlar och väljer plats. Vill du bara se allt som är nytt på en plats slår du på “Sök generellt”.': 'Under the 🔎 Search tab you add job titles and choose a location. If you just want to see everything new in an area, turn on “Search broadly”.',
+    'Under Sök jobb i sidomenyn lägger du till jobbtitlar och väljer plats. Vill du se alla nya jobb på en plats slår du på “Sök generellt”.': 'Under Search jobs in the sidebar you add job titles and choose a location. To see all new jobs in an area, turn on “Search broadly”.',
     'Tryck på Sök': 'Press Search',
     'Nornix hämtar annonser från flera sajter samtidigt, oftast på en halv minut. Du kan avbryta när som helst.': 'Nornix fetches ads from several sites at once, usually in about half a minute. You can cancel at any time.',
     'Läs och sortera': 'Read and sort',
-    'Klicka på en annons titel (eller “Läs mer”) för hela texten. Över listan kan du filtrera och sortera. NY betyder att annonsen inte fanns förra gången du sökte.': "Click an ad's title (or “Read more”) for the full text. Above the list you can filter and sort. NEW means the ad wasn't there the last time you searched.",
+    'Klicka på en annonstitel (eller “Läs mer”) för hela texten. Ovanför listan kan du filtrera och sortera. NY betyder att annonsen inte fanns förra gången du sökte.': "Click an ad's title (or “Read more”) for the full text. Above the list you can filter and sort. NEW means the ad wasn't there the last time you searched.",
     'Håll koll på det du gillar': 'Keep track of what you like',
-    '⭐ följer en arbetsgivare, 📋 sparar annonsen i Mina ansökningar och “Dölj” tar bort annonser du inte vill se (Ctrl+Z ångrar).': "⭐ follows an employer, 📋 saves the ad in My applications and “Hide” removes ads you don't want to see (Ctrl+Z undoes).",
+    '⭐ följer en arbetsgivare, 📋 sparar annonsen i Ansökningar och “Dölj” tar bort annonser du inte vill se (Ctrl+Z ångrar).': "⭐ follows an employer, 📋 saves the ad in Applications and “Hide” removes ads you don't want to see (Ctrl+Z undoes).",
     'Gör Nornix till din': 'Make Nornix yours',
-    'Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar.': 'Under 🧰 Tools you can enter your keywords (or import your CV) to get a match score, set your home to see distances and open Market radar.',
+    'Under Verktyg kan du lägga in nyckelord eller importera CV, sätta hemort och anpassa matchningen.': 'Under Tools you can add keywords or import your CV, set your home location and customize matching.',
     'Experimentell källa': 'Experimental source',
     'ℹ Källor och rättvis användning': 'ℹ Sources and fair use',
     'Källor och rättvis användning': 'Sources and fair use',
@@ -361,8 +361,8 @@ EN = {
     '○ ej testad · ⚠ experimentell': '○ not tested · ⚠ experimental',
     '⏸ {} pausas – sajten begränsade oss nyligen (försök igen om {} min)': '⏸ {} is paused – the site rate-limited us recently (try again in {} min)',
     'Välkommen! Så här kommer du igång': "Welcome! Here's how to get started",
-    'Välj jobbtitlar och plats i menyn till vänster (fliken Sök).': 'Choose job titles and a location in the menu on the left (the Search tab).',
-    'Tryck på den blå Sök-knappen längst ner till vänster.': 'Press the blue Search button at the bottom left.',
+    'Välj jobbtitlar och plats under Sök jobb i sidomenyn.': 'Choose job titles and a location under Search jobs in the sidebar.',
+    'Tryck på Sök nya jobb längst ner i sidomenyn.': 'Press Search jobs at the bottom of the sidebar.',
     'Klicka på en annons för att läsa mer. ⭐ följer en arbetsgivare och 📋 sparar ansökan.': 'Click an ad to read more. ⭐ follows an employer and 📋 saves an application.',
     'Inga annonser hittades – prova något av detta:': 'No ads found – try one of these:',
     'Det kan bero på att få nya annonser matchar just nu.': 'It may be that few new ads match right now.',
@@ -370,8 +370,8 @@ EN = {
     'Låt titeln matcha friare': 'Let the title match more loosely',
     'Sök alla jobb på vald plats': 'Search all jobs in the chosen area',
     'Inget matchar dina filter': 'Nothing matches your filters',
-    '1. Lägg in titlar och plats (vänstermenyn, fliken Sök).': '1. Enter titles and a location (left menu, Search tab).',
-    '2. Tryck på den blå Sök-knappen.': '2. Press the blue Search button.',
+    '1. Välj jobbtitlar och plats under Sök jobb i sidomenyn.': '1. Choose job titles and a location under Search jobs in the sidebar.',
+    '2. Tryck på Sök nya jobb längst ner i sidomenyn.': '2. Press Search jobs at the bottom of the sidebar.',
     '3. Klicka på en annons för att läsa mer – spara, följ eller dölj den.': '3. Click an ad to read more – save, follow or hide it.',
     'Ny version av Nornix': 'New version of Nornix',
     'Nornix {} finns!': 'Nornix {} is available!',
@@ -2937,7 +2937,7 @@ class WelcomeDialog(ctk.CTkToplevel):
         steps = ctk.CTkFrame(self, fg_color="#1a1d26", corner_radius=10)
         steps.pack(fill="x", padx=26, pady=(22, 0))
         ctk.CTkLabel(steps, text="Så funkar det", font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=14, pady=(10, 2))
-        for line in ("1. Lägg in titlar och plats (vänstermenyn, fliken Sök).", "2. Tryck på den blå Sök-knappen.",
+        for line in ("1. Välj jobbtitlar och plats under Sök jobb i sidomenyn.", "2. Tryck på Sök nya jobb längst ner i sidomenyn.",
                      "3. Klicka på en annons för att läsa mer – spara, följ eller dölj den."):
             ctk.CTkLabel(steps, text=line, text_color="#c3c9d9", wraplength=470, justify="left").pack(anchor="w", padx=14, pady=1)
         ctk.CTkLabel(steps, text="", height=4).pack()
