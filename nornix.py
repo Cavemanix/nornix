@@ -2087,9 +2087,10 @@ class DetailDialog(ctk.CTkToplevel):
         hero.pack(fill="x", pady=(0, 12))
         top = ctk.CTkFrame(hero, fg_color="transparent")
         top.pack(fill="x", padx=18, pady=(16, 8))
-        ctk.CTkLabel(top, text=T(j["source"]), text_color=p["on_accent"],
-                     fg_color=BADGE.get(j["source"], p["accent"]), corner_radius=6,
-                     font=ctk.CTkFont(size=10, weight="bold"), padx=9, pady=4).pack(side="left")
+        source_badge = ctk.CTkFrame(top, fg_color=BADGE.get(j["source"], p["accent"]), corner_radius=6)
+        source_badge.pack(side="left")
+        ctk.CTkLabel(source_badge, text=T(j["source"]), text_color=p["on_accent"],
+                     font=ctk.CTkFont(size=10, weight="bold")).pack(padx=9, pady=4)
         ctk.CTkLabel(top, text=T(age_text(j)), text_color=p["muted"],
                      font=ctk.CTkFont(size=11)).pack(side="left", padx=10)
         if j.get("new"):
@@ -2579,8 +2580,8 @@ class TrackerDialog(ctk.CTkToplevel):
             value.pack(anchor="w", padx=12, pady=(0, 8))
             self.stat_values[key] = (value, stages)
 
-        self.due = ctk.CTkLabel(self, text="", text_color=p["warning"],
-                                fg_color=p["warning_surface"], corner_radius=8,
+        self.due = ctk.CTkLabel(self, text="", height=0, text_color=p["warning"],
+                                fg_color="transparent", corner_radius=8,
                                 anchor="w", justify="left", wraplength=1400)
         self.due.pack(fill="x", padx=22, pady=(0, 9))
 
@@ -2654,12 +2655,14 @@ class TrackerDialog(ctk.CTkToplevel):
         for key, (value, stages) in self.stat_values.items():
             value.configure(text=str(sum(1 for e in self.app.track.values() if e["status"] in stages)))
         due = self.app.track_due()
-        self.due.configure(text=("  ⏰  " + "   ·   ".join(t for _, t in due[:4]) +
-                                 (f"   (+{len(due) - 4} till)" if len(due) > 4 else "")) if due else "")
-        if not due:
-            self.due.pack_forget()
-        elif not self.due.winfo_manager():
-            self.due.pack(fill="x", padx=22, pady=(0, 9), before=self.due.master.winfo_children()[-2])
+        if due:
+            self.due.configure(
+                text="  ⏰  " + "   ·   ".join(t for _, t in due[:4]) +
+                     (f"   (+{len(due) - 4} till)" if len(due) > 4 else ""),
+                fg_color=p["warning_surface"], height=34,
+            )
+        else:
+            self.due.configure(text="", fg_color="transparent", height=0)
 
     def card(self, parent, e):
         p = self.ui
@@ -2791,23 +2794,21 @@ class RadarDialog(ctk.CTkToplevel):
         ctk.CTkLabel(shell, text=f"Historik från {oldest}. Statistiken bygger på annonser som dina sökningar har fångat upp.",
                      text_color=p["quiet"], font=ctk.CTkFont(size=10)).pack(anchor="w", pady=(0, 12))
 
-        self.section(shell, "Annonser per dag · senaste 14 dagarna")
-        self.bars(shell, [(f"{d:%d/%m}", by_day.get(d.isoformat(), 0)) for d in days])
+        self.bars(self.section(shell, "Annonser per dag · senaste 14 dagarna"),
+                  [(f"{d:%d/%m}", by_day.get(d.isoformat(), 0)) for d in days])
 
-        self.section(shell, "Per källa · 14 dagar")
-        self.rows(shell, sources.most_common(8), p["accent"])
-        self.section(shell, "Mest annonserande arbetsgivare · 14 dagar")
-        self.rows(shell, employers.most_common(10), "#c02676")
-        self.section(shell, "Vanligaste orter · 14 dagar")
-        self.rows(shell, places.most_common(10), "#0e7490")
-        self.section(shell, "Vanligaste ord i rubriker · 7 dagar")
-        self.rows(shell, wr.most_common(12), "#8b5cf6")
+        self.rows(self.section(shell, "Per källa · 14 dagar"), sources.most_common(8), p["accent"])
+        self.rows(self.section(shell, "Mest annonserande arbetsgivare · 14 dagar"),
+                  employers.most_common(10), "#c02676")
+        self.rows(self.section(shell, "Vanligaste orter · 14 dagar"), places.most_common(10), "#0e7490")
+        self.rows(self.section(shell, "Vanligaste ord i rubriker · 7 dagar"),
+                  wr.most_common(12), "#8b5cf6")
         self.section(shell, "Stigande ord jämfört med veckan innan")
         if len(prev) >= 30 and len(recent) >= 30:
             rising = sorted(((w, round(100 * (n / len(recent)) /
                             max(0.3, (wp.get(w, 0) / len(prev))) - 100))
                              for w, n in wr.items() if n >= 3), key=lambda x: -x[1])[:8]
-            self.rows(shell, [(f"{w}  (+{pct} %)", max(pct, 1))
+            self.rows(self.section(shell, " "), [(f"{w}  (+{pct} %)", max(pct, 1))
                               for w, pct in rising if pct > 0], p["success"])
         else:
             ctk.CTkLabel(shell, text="För lite data för jämförelse ännu. Kör sökningar över flera dagar så dyker trender upp här.",
@@ -2822,20 +2823,18 @@ class RadarDialog(ctk.CTkToplevel):
         card = ctk.CTkFrame(parent, fg_color=p["surface"], corner_radius=11,
                             border_width=1, border_color=p["border"])
         card.pack(fill="x", pady=6)
-        ctk.CTkLabel(card, text=T(text).upper(),
-                     font=ctk.CTkFont(size=10, weight="bold"),
-                     text_color=p["quiet"]).pack(anchor="w", padx=14, pady=(12, 4))
+        if text.strip():
+            ctk.CTkLabel(card, text=T(text).upper(),
+                         font=ctk.CTkFont(size=10, weight="bold"),
+                         text_color=p["quiet"]).pack(anchor="w", padx=14, pady=(12, 4))
         content = ctk.CTkFrame(card, fg_color="transparent")
         content.pack(fill="x", padx=12, pady=(0, 12))
         return content
 
     def bars(self, parent, data, h=190):
         p = self.ui
-        card = ctk.CTkFrame(parent, fg_color=p["surface"], corner_radius=11,
-                            border_width=1, border_color=p["border"])
-        card.pack(fill="x", pady=6)
-        canvas = TkCanvas(card, height=h, bg=p["surface"], highlightthickness=0)
-        canvas.pack(fill="x", expand=True, padx=12, pady=10)
+        canvas = TkCanvas(parent, height=h, bg=p["surface_alt"], highlightthickness=0)
+        canvas.pack(fill="x", expand=True)
 
         def draw(event=None):
             width = max(420, canvas.winfo_width())
