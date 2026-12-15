@@ -2094,9 +2094,10 @@ class DetailDialog(ctk.CTkToplevel):
         ctk.CTkLabel(top, text=T(age_text(j)), text_color=p["muted"],
                      font=ctk.CTkFont(size=11)).pack(side="left", padx=10)
         if j.get("new"):
-            ctk.CTkLabel(top, text=T("NY"), text_color=p["success"],
-                         fg_color=p["success_surface"], corner_radius=6,
-                         font=ctk.CTkFont(size=10, weight="bold"), padx=8, pady=4).pack(side="right")
+            new_badge = ctk.CTkFrame(top, fg_color=p["success_surface"], corner_radius=6)
+            new_badge.pack(side="right")
+            ctk.CTkLabel(new_badge, text=T("NY"), text_color=p["success"],
+                         font=ctk.CTkFont(size=10, weight="bold")).pack(padx=8, pady=4)
         ctk.CTkLabel(hero, text=j["title"], font=ctk.CTkFont(size=22, weight="bold"),
                      text_color=p["text"], wraplength=950, justify="left").pack(anchor="w", padx=18)
         company_line = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
