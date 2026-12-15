@@ -3094,6 +3094,9 @@ def selftest():
         except Exception as e:
             res.append((f"{name} ({type(e).__name__}: {e})", False))
     jb = lambda **k: job(k.pop("title", "x"), k.pop("company", ""), k.pop("place", ""), None, "u", "X", **k)
+    t("UI-paletter", lambda: (lambda dark, light: set(dark) == set(light) and
+        dark["canvas"] != light["canvas"] and all(k in dark for k in ("accent", "surface", "danger", "success")))(
+        palette_for("dark"), palette_for("light")))
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
     t("titelmatchning", lambda: matches(jb(title="Senior HR Generalist"), "HR-generalist") and not matches(jb(title="Kock"), "Rekryterare"))
     t("rekryter-stam", lambda: matches(jb(title="Rekryteringsansvarig"), "Rekryterare"))
@@ -3119,7 +3122,7 @@ def selftest():
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
-    t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
+    t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det", "🔎 Sök jobb", "ARBETSYTA")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
