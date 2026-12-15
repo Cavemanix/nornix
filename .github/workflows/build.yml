@@ -1,8 +1,6 @@
-# Lägg filen som .github/workflows/build.yml i ditt GitHub-repo (ersätt den gamla).
-# Starta bygget under fliken Actions: välj "Bygg Nornix" och tryck "Run workflow" – inget behöver fyllas i.
-# Versionsnumret läses från APP_VERSION i nornix.py. Resultatet hamnar på releasen "Nornix <version>" (taggen v<version>)
-# och blir den som nedladdningsknappen och uppdateringskollen i appen använder.
-# Skapar du i stället en egen release med en tagg (t.ex. 1.1) byggs filen på just den releasen.
+# Windows-only release workflow for Nornix.
+# macOS packaging is intentionally paused for 1.4 and is kept out of this release pipeline.
+# The version is read from APP_VERSION in nornix.py.
 name: Bygg Nornix
 on:
   push:
@@ -51,49 +49,3 @@ jobs:
         with:
           name: Nornix-Setup
           path: installer/Nornix-Setup.exe
-
-  build-macos:
-    needs: build
-    runs-on: ${{ matrix.runner }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - runner: macos-15
-            asset: Nornix-macOS-AppleSilicon.zip
-          - runner: macos-15-intel
-            asset: Nornix-macOS-Intel.zip
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - name: Read version from nornix.py
-        id: ver
-        shell: bash
-        run: |
-          version=$(grep -m1 '^APP_VERSION' nornix.py | cut -d '"' -f 2)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Install build dependencies
-        run: python -m pip install --upgrade pip pyinstaller customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
-      - name: Check Python syntax
-        run: python -m py_compile nornix.py nornix_security.py nornix_storage.py
-      - name: Build macOS application
-        run: |
-          pyinstaller --noconfirm --clean --windowed --name Nornix --osx-bundle-identifier com.cavemanix.nornix --add-data "nornix.ico:." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
-      - name: Package application
-        run: |
-          mkdir -p installer
-          ditto -c -k --sequesterRsrc --keepParent dist/Nornix.app "installer/${{ matrix.asset }}"
-      - name: Create SHA-256 checksum
-        run: |
-          cd installer
-          shasum -a 256 "${{ matrix.asset }}" > "${{ matrix.asset }}.sha256"
-      - name: Upload macOS application to the release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
-          make_latest: false
-          files: |
-            installer/${{ matrix.asset }}
-            installer/${{ matrix.asset }}.sha256
