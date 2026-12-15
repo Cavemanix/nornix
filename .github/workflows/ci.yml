@@ -39,7 +39,7 @@ jobs:
       - name: Install dependencies
         run: python -m pip install --upgrade pip customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
       - name: Check Python syntax
-        run: python -m py_compile nornix.py nornix_security.py nornix_storage.py
+        run: python -m py_compile nornix.py nornix_security.py nornix_storage.py nornix_ui.py
       - name: Run self-tests
         run: python nornix.py --selftest
       - name: Install PyInstaller
