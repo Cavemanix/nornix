@@ -722,11 +722,11 @@ FAIR_USE = [
     "Du ansvarar själv för att följa varje sajts villkor. Om en sajt ber dig sluta, stäng av källan.",
 ]
 HELP_STEPS = [
-    ("Välj vad du söker", "Under fliken 🔎 Sök lägger du till jobbtitlar och väljer plats. Vill du bara se allt som är nytt på en plats slår du på “Sök generellt”."),
+    ("Välj vad du söker", "Under Sök jobb i sidomenyn lägger du till jobbtitlar och väljer plats. Vill du se alla nya jobb på en plats slår du på “Sök generellt”."),
     ("Tryck på Sök", "Nornix hämtar annonser från flera sajter samtidigt, oftast på en halv minut. Du kan avbryta när som helst."),
-    ("Läs och sortera", "Klicka på en annons titel (eller “Läs mer”) för hela texten. Över listan kan du filtrera och sortera. NY betyder att annonsen inte fanns förra gången du sökte."),
-    ("Håll koll på det du gillar", "⭐ följer en arbetsgivare, 📋 sparar annonsen i Mina ansökningar och “Dölj” tar bort annonser du inte vill se (Ctrl+Z ångrar)."),
-    ("Gör Nornix till din", "Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar."),
+    ("Läs och sortera", "Klicka på en annonstitel (eller “Läs mer”) för hela texten. Ovanför listan kan du filtrera och sortera. NY betyder att annonsen inte fanns förra gången du sökte."),
+    ("Håll koll på det du gillar", "⭐ följer en arbetsgivare, 📋 sparar annonsen i Ansökningar och “Dölj” tar bort annonser du inte vill se (Ctrl+Z ångrar)."),
+    ("Gör Nornix till din", "Under Verktyg kan du lägga in nyckelord eller importera CV, sätta hemort och anpassa matchningen."),
 ]
 
 BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
@@ -4024,7 +4024,7 @@ class App(ctk.CTk):
         elif j.get("km") is not None:
             chip(f"📍 {j['km']} km", "#374151")
         info = (T("🏛 Offentlig  ·  ") if j["public"] else "") + T(age_text(j)) + "  ·  " + (T(f"sökord: {j['query']}") if j["query"] else T("alla jobb"))
-        TkLabel(meta, text=info, bg=CARD, fg="#8b93a7", font=self.f_small).pack(side="left", padx=8)
+        TkLabel(meta, text=info, bg=CARD, fg=self.ui["quiet"], font=self.f_small).pack(side="left", padx=8)
         L.wrapped.append(t)
         if j["snippet"]:
             sn = TkLabel(c, text=j["snippet"][:200] + "…", bg=CARD, fg=self.ui["quiet"], font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
@@ -4032,13 +4032,13 @@ class App(ctk.CTk):
             L.wrapped.append(sn)
         btns = TkFrame(c, bg=CARD)
         btns.grid(row=0, column=1, rowspan=4, padx=(12, 0))
-        TkButton(btns, text="Läs mer", bg="#2563eb", fg="white", activebackground="#1d4ed8", activeforeground="white",
+        TkButton(btns, text="Läs mer", bg=self.ui["accent"], fg=self.ui["on_accent"], activebackground=self.ui["accent_hover"], activeforeground=self.ui["on_accent"],
                   bd=0, padx=12, pady=6, cursor="hand2", command=lambda: self.open_detail(j)).pack(fill="x")
-        TkButton(btns, text="Öppna annons", bg="#374151", fg="white", activebackground="#4b5563", activeforeground="white",
+        TkButton(btns, text="Öppna annons", bg=self.ui["surface_alt"], fg=self.ui["text"], activebackground=self.ui["surface_hover"], activeforeground=self.ui["text"],
                   bd=0, padx=12, pady=4, cursor="hand2", command=lambda u=j["url"]: webbrowser.open(u) if u else None).pack(fill="x", pady=(6, 0))
         row2 = TkFrame(btns, bg=CARD)
         row2.pack(fill="x", pady=(6, 0))
-        TkButton(row2, text="Dölj", bg="#2a2d38", fg="#9ca3af", activebackground="#4b5563", activeforeground="white",
+        TkButton(row2, text="Dölj", bg=self.ui["surface_hover"], fg=self.ui["muted"], activebackground=self.ui["border"], activeforeground=self.ui["text"],
                   bd=0, padx=10, pady=3, cursor="hand2", command=lambda: self.hide(j, c)).pack(side="left", fill="x", expand=True)
         star = None
         if j["company"]:
@@ -4152,8 +4152,11 @@ class App(ctk.CTk):
 
     def refresh_track_label(self):
         due = self.track_due()
-        self.track_btn.configure(text=f"📋 Mina ansökningar ({len(self.track)})" + (f"   ⏰ {len(due)}" if due else ""),
-                                 fg_color="#b45309" if due else "#374151")
+        self.track_btn.configure(
+            text=f"📋 Mina ansökningar ({len(self.track)})" + (f"   ⏰ {len(due)}" if due else ""),
+            fg_color=self.ui["warning_surface"] if due else "transparent",
+            text_color=self.ui["warning"] if due else self.ui["muted"],
+        )
 
     def announce_due(self):
         due = self.track_due()
@@ -4597,7 +4600,7 @@ class App(ctk.CTk):
         head = ctk.CTkFont(size=20, weight="bold")
         if kind == "start":
             ctk.CTkLabel(fr, text="Välkommen! Så här kommer du igång", font=head).pack(anchor="w", padx=24, pady=(22, 8))
-            for n, line in enumerate(("Välj jobbtitlar och plats i menyn till vänster (fliken Sök).", "Tryck på den blå Sök-knappen längst ner till vänster.",
+            for n, line in enumerate(("Välj jobbtitlar och plats under Sök jobb i sidomenyn.", "Tryck på Sök nya jobb längst ner i sidomenyn.",
                                       "Klicka på en annons för att läsa mer. ⭐ följer en arbetsgivare och 📋 sparar ansökan."), 1):
                 ctk.CTkLabel(fr, text=f"{n}.  " + T(line), text_color="#c3c9d9", wraplength=620, justify="left").pack(anchor="w", padx=24, pady=3)
             ctk.CTkButton(fr, text="❓ Så funkar det", fg_color="#374151", command=lambda: HelpDialog(self)).pack(anchor="w", padx=24, pady=(14, 22))
