@@ -575,6 +575,15 @@ _LIGHT_COLORS = {
     "#c3c9d9": "#334155",
     "#e5e7eb": "#1f2937",
     "#f1f5f9": "#0f172a",
+    "#4ade80": "#15803d",
+    "#fbbf24": "#a16207",
+    "#f87171": "#be123c",
+    "#facc15": "#a16207",
+    "#60a5fa": "#2563eb",
+    "#16a34a": "#166534",
+    "#b45309": "#92400e",
+    "#b91c1c": "#991b1b",
+    "#ca8a04": "#a16207",
 }
 _THEME_KEYS = {
     "fg_color", "bg_color", "text_color", "hover_color", "border_color",
@@ -3232,8 +3241,14 @@ def selftest():
         previous = APPEARANCE_MODE
         try:
             APPEARANCE_MODE = "light"
-            converted = _theme_kwargs({"text_color": "#c3c9d9", "fg_color": "#14161c"})
-            return converted == {"text_color": "#334155", "fg_color": "#edf1f7"}
+            converted = _theme_kwargs({
+                "text_color": "#c3c9d9", "fg_color": "#14161c",
+                "warning": "#fbbf24", "success": "#4ade80", "danger": "#f87171",
+            })
+            return converted == {
+                "text_color": "#334155", "fg_color": "#edf1f7",
+                "warning": "#a16207", "success": "#15803d", "danger": "#be123c",
+            }
         finally:
             APPEARANCE_MODE = previous
     t("Light mode maps legacy widget colours", light_theme_mapping)
