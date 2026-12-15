@@ -1,8 +1,7 @@
-# Lägg filen som .github/workflows/build.yml i ditt GitHub-repo (ersätt den gamla).
-# Starta bygget under fliken Actions: välj "Bygg Nornix" och tryck "Run workflow" – inget behöver fyllas i.
-# Versionsnumret läses från APP_VERSION i nornix.py. Resultatet hamnar på releasen "Nornix <version>" (taggen v<version>)
-# och blir den som nedladdningsknappen och uppdateringskollen i appen använder.
-# Skapar du i stället en egen release med en tagg (t.ex. 1.1) byggs filen på just den releasen.
+# Windows-only build workflow for Nornix 1.4.
+# Manual runs build an installer artifact for testing without publishing a release.
+# Publishing happens only when a version tag is pushed. macOS packaging is paused.
+# The version is read from APP_VERSION in nornix.py.
 name: Bygg Nornix
 on:
   push:
@@ -14,8 +13,8 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Installera byggverktyg
@@ -39,6 +38,7 @@ jobs:
           $hash = (Get-FileHash installer\Nornix-Setup.exe -Algorithm SHA256).Hash.ToLower()
           "$hash  Nornix-Setup.exe" | Set-Content -Path installer\Nornix-Setup.exe.sha256 -Encoding ascii
       - name: Lägg installationsprogrammet på en release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('v{0}', steps.ver.outputs.version) }}
@@ -50,4 +50,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Nornix-Setup
-          path: installer/Nornix-Setup.exe
+          path: |
+            installer/Nornix-Setup.exe
+            installer/Nornix-Setup.exe.sha256

@@ -1,13 +1,18 @@
-"""Secure storage for Nornix secrets using the Windows Credential Manager.
+"""Secure storage for Nornix secrets using native desktop credential stores.
 
-The module deliberately has no GUI or application dependencies so it can be
-used by both the source build and the PyInstaller executable.
+Windows uses Credential Manager, macOS uses the login Keychain, and other
+platforms return False so the app can use its documented local fallback.
+The module deliberately has no GUI or application dependencies.
 """
 import ctypes
 import sys
+import subprocess
+import shlex
 from ctypes import wintypes
 
+# Keep the service/account pair stable so upgrades can find existing credentials.
 _TARGET = "Nornix/JoobleApiKey"
+_ACCOUNT = "Nornix"
 _CRED_TYPE_GENERIC = 1
 _CRED_PERSIST_LOCAL_MACHINE = 2
 _ERROR_NOT_FOUND = 1168
@@ -36,9 +41,24 @@ def _advapi32():
     return ctypes.WinDLL("Advapi32.dll", use_last_error=True)
 
 
+def _mac_security(*args, input_text=None):
+    """Call the built-in macOS Keychain utility without invoking a shell."""
+    return subprocess.run(
+        ["/usr/bin/security", *args],
+        input=input_text,
+        capture_output=True,
+        text=True,
+        timeout=10,
+        check=False,
+    )
+
+
 def read_credential():
     """Return the saved Jooble key, or an empty string when unavailable."""
     try:
+        if sys.platform == "darwin":
+            result = _mac_security("find-generic-password", "-a", _ACCOUNT, "-s", _TARGET, "-w")
+            return result.stdout.rstrip("\r\n") if result.returncode == 0 else ""
         api = _advapi32()
         if api is None:
             return ""
@@ -65,10 +85,23 @@ def read_credential():
 
 
 def write_credential(value):
-    """Save a secret in Windows Credential Manager. Never writes plaintext files."""
-    if not sys.platform.startswith("win") or not isinstance(value, str) or not value:
+    """Save a secret in the native credential store. Never writes plaintext files on supported platforms."""
+    if not isinstance(value, str) or not value:
         return False
     try:
+        if sys.platform == "darwin":
+            # Use security's interactive mode so the API key is not exposed in
+            # process arguments. Keys with newlines/non-ASCII cannot safely be
+            # round-tripped by the security CLI's text output.
+            if (len(value) > 5000 or not value.isascii()
+                    or any(ord(char) < 32 or ord(char) > 126 for char in value)):
+                return False
+            command = "add-generic-password -U -a " + shlex.quote(_ACCOUNT)
+            command += " -s " + shlex.quote(_TARGET) + " -w " + shlex.quote(value)
+            result = _mac_security("-i", input_text=command + "\n")
+            return result.returncode == 0
+        if not sys.platform.startswith("win"):
+            return False
         raw = value.encode("utf-16-le")
         if len(raw) > 5120:
             return False
@@ -98,6 +131,11 @@ def write_credential(value):
 def delete_credential():
     """Delete the saved key. Missing credentials count as an already-clean state."""
     try:
+        if sys.platform == "darwin":
+            result = _mac_security("delete-generic-password", "-a", _ACCOUNT, "-s", _TARGET)
+            if result.returncode == 0:
+                return True
+            return "could not be found" in result.stderr.lower() or "item not found" in result.stderr.lower()
         api = _advapi32()
         if api is None:
             return False

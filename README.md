@@ -33,7 +33,7 @@ With customizable search profiles, personalized job matching, advanced filters a
 
 ## Features
 
-- **Multi-source job search** – Gather job listings from multiple sources in one place, including Arbetsförmedlingen and public employers.
+- **Multi-source job search** – Gather job listings from multiple sources in one place, including Arbetsförmedlingen, JobAd Links and public employers.
 - **Personalized job matching** – Use custom keywords and CV-based keyword extraction to identify relevant opportunities.
 - **Advanced filtering** – Narrow down results based on location, employment type, working hours, remote work and other preferences.
 - **Nationwide coverage** – Search across all 21 Swedish counties and 290 municipalities.
@@ -42,10 +42,12 @@ With customizable search profiles, personalized job matching, advanced filters a
 - **Distance and commute information** – Find opportunities based on geographical distance and estimated public transport travel times.
 - **Market insights** – Explore job market statistics and discover trends across employers, locations and job categories.
 - **Bilingual interface** – Switch between Swedish and English.
+- **Light and dark appearance** – Choose the interface style that suits your environment.
+- **Collapsible filters** – Hide the filter and sorting toolbar when you want more room for results.
 
 ## Installation
 
-Nornix is available as a standalone Windows installer.
+Nornix 1.4 is currently distributed as a standalone Windows installer.
 
 **System requirements:**
 - Windows 10 or Windows 11
@@ -54,7 +56,7 @@ Nornix is available as a standalone Windows installer.
 
 ### Step 1 – Download
 
-Visit the [official Nornix website](https://cavemanix.github.io/nornix/) and download the latest Windows installer.
+Visit the [official Nornix website](https://cavemanix.github.io/nornix/) and download the latest Windows installer, or visit the [GitHub Releases page](https://github.com/Cavemanix/nornix/releases).
 
 ### Step 2 – Install
 
@@ -81,9 +83,10 @@ Privacy is an important part of Nornix.
 - No account or registration is required.
 - No advertisements or subscriptions.
 
-Your data is stored in:
+Your data is stored locally:
 
-`%LOCALAPPDATA%\Nornix`
+- Windows installer: `%LOCALAPPDATA%\Nornix`
+- When running from source: the Nornix project folder.
 
 Uninstalling the application does not automatically delete your saved data.
 
@@ -91,7 +94,7 @@ Uninstalling the application does not automatically delete your saved data.
 
 Nornix uses different methods to retrieve job listings, depending on the availability of public APIs.
 
-- **Open APIs:** Arbetsförmedlingen listings are retrieved through its publicly available API.
+- **Open APIs:** Arbetsförmedlingen listings are retrieved through its publicly available API. JobAd Links adds metadata and original-ad links from several participating job platforms; the API is CC0 and requires no key.
 - **Public websites:** Some sources do not offer open APIs. Nornix uses cautious retrieval practices, caches responses and pauses when a website requests it to stop.
 - **Experimental sources:** LinkedIn, Indeed and Jooble are disabled by default due to their restrictions on automated access.
 
@@ -101,9 +104,9 @@ Nornix is an independent project and is not affiliated with Arbetsförmedlingen,
 
 ## Other Platforms
 
-The official installer currently supports Windows 10 and 11.
+The native macOS distribution is paused for Nornix 1.4. Mac-specific development work is retained in the codebase, but no official macOS package is currently published or supported for this release.
 
-Mac and Linux users can run Nornix from its source code using Python.
+Linux users can run Nornix from its source code using Python.
 
 ## Links
 

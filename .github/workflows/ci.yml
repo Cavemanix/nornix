@@ -1,10 +1,11 @@
-# Kontrollerar kärnlogiken på varje push och pull request.
+# Kontrollerar kärnlogiken vid push till main och för pull requests.
 name: Nornix CI
 on:
   push:
-    branches: ["**"]
+    branches: ["main"]
   pull_request:
-    branches: ["main", "improvements/stability-security"]
+    branches: ["main"]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -14,8 +15,8 @@ jobs:
   test:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Uppgradera pip
@@ -26,3 +27,104 @@ jobs:
         run: python -m py_compile nornix.py nornix_security.py nornix_storage.py
       - name: Kör självtest
         run: python nornix.py --selftest
+
+  macos:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
+      - name: Check Python syntax
+        run: python -m py_compile nornix.py nornix_security.py nornix_storage.py
+      - name: Run self-tests
+        run: python nornix.py --selftest
+      - name: Install PyInstaller
+        run: python -m pip install pyinstaller
+      - name: Build macOS application bundle
+        run: pyinstaller --noconfirm --clean --windowed --name Nornix --osx-bundle-identifier com.cavemanix.nornix --add-data "nornix.ico:." --collect-all customtkinter --collect-all curl_cffi --collect-all lxml --collect-all pypdf --hidden-import nornix_security --hidden-import nornix_storage nornix.py
+      - name: Verify macOS application bundle
+        run: test -d dist/Nornix.app
+
+  jobadlinks-api:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Smoke-test JobAd Links API and query parameters
+        run: |
+          python - <<'PY'
+          from datetime import datetime, timedelta, timezone
+          import json
+          from urllib.parse import urlencode, urlparse
+          from urllib.request import Request, urlopen
+
+          cutoff = (datetime.now(timezone.utc) - timedelta(days=14)).strftime("%Y-%m-%dT%H:%M:%S")
+          params = {
+              "q": "administratör",
+              "limit": 1,
+              "offset": 0,
+              "sort": "pubdate-desc",
+              "published-after": cutoff,
+          }
+          url = "https://links.api.jobtechdev.se/joblinks?" + urlencode(params)
+          request = Request(url, headers={
+              "User-Agent": "Nornix-CI/1.0",
+              "Accept": "application/json",
+          })
+          with urlopen(request, timeout=20) as response:
+              print("HTTP status:", response.status)
+              data = json.load(response)
+
+          if not isinstance(data, dict):
+              raise SystemExit("Unexpected JobAd Links response: root is not an object")
+          hits = data.get("hits") or data.get("joblinks") or data.get("results") or []
+          if isinstance(hits, dict):
+              hits = hits.get("hits") or hits.get("items") or []
+          if not isinstance(hits, list):
+              raise SystemExit("Unexpected JobAd Links response: hit collection is not a list")
+          print("Response keys:", sorted(data.keys()))
+          total = data.get("total")
+          print("Total:", total.get("value") if isinstance(total, dict) else total)
+          print("Hit count:", len(hits))
+          if not hits:
+              raise SystemExit("JobAd Links smoke test returned no ads for the 14-day admin query")
+
+          sample = hits[0]
+          if not isinstance(sample, dict):
+              raise SystemExit("Unexpected JobAd Links hit format")
+          for wrapper in ("_source", "ad", "job_ad"):
+              if isinstance(sample.get(wrapper), dict):
+                  sample = sample[wrapper]
+          print("First hit keys:", sorted(sample.keys()))
+          if not (sample.get("headline") or sample.get("title") or sample.get("job_title")):
+              raise SystemExit("JobAd Links hit has no headline/title")
+
+          original_url = ""
+          for key in ("webpage_url", "original_url", "source_url", "ad_url", "url", "link"):
+              value = sample.get(key)
+              if isinstance(value, dict):
+                  value = value.get("url") or value.get("href") or value.get("link")
+              if isinstance(value, str) and urlparse(value.strip()).scheme in ("http", "https") and urlparse(value.strip()).netloc:
+                  original_url = value.strip()
+                  break
+          if not original_url:
+              links = sample.get("source_links") or sample.get("links") or sample.get("sources") or []
+              if isinstance(links, dict):
+                  links = [links] if any(key in links for key in ("url", "href", "link", "webpage_url")) else list(links.values())
+              if not isinstance(links, (list, tuple)):
+                  links = [links]
+              for link in links:
+                  candidate = (link.get("url") or link.get("href") or link.get("link") or link.get("webpage_url")
+                               if isinstance(link, dict) else link)
+                  if isinstance(candidate, str):
+                      parsed = urlparse(candidate.strip())
+                      if parsed.scheme in ("http", "https") and parsed.netloc:
+                          original_url = candidate.strip()
+                          break
+          if not original_url:
+              raise SystemExit("JobAd Links hit has no valid original HTTP(S) URL")
+          print("Original listing URL validated:", urlparse(original_url).netloc)
+          PY

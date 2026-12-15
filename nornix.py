@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 Nornix – hitta nya jobbannonser från hela Sverige på ett ställe.
-Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, LinkedIn, Ledigajobb,
-Indeed och Jooble. Plats väljs bland alla 21 län och 290 kommuner.
+Söker nya annonser (24 h – 7 dygn) på Arbetsförmedlingen, JobAd Links,
+Ledigajobb, offentliga arbetsgivare och fler kompletterande källor. Plats väljs bland alla 21 län och 290 kommuner.
 Fel och krascher sparas i felrapport.txt i samma mapp som den här filen.
 """
 import sys, os, re, csv, json, subprocess, traceback, platform, queue, threading, time, webbrowser, zipfile, html, zlib, hashlib
@@ -17,8 +17,13 @@ from functools import lru_cache
 from importlib import import_module
 from urllib.parse import quote, quote_plus, urljoin, urlparse
 
-if getattr(sys, "frozen", False):  # installerad .exe: Program Files är skrivskyddat, så data hamnar i användarens mapp
-    APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Nornix")
+if getattr(sys, "frozen", False):  # installerade appar ska spara data i användarens skrivbara datamapp
+    if sys.platform == "darwin":
+        APP_DIR = os.path.join(os.path.expanduser("~/Library/Application Support"), "Nornix")
+    elif sys.platform.startswith("win"):
+        APP_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "Nornix")
+    else:
+        APP_DIR = os.path.join(os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share"), "Nornix")
     os.makedirs(APP_DIR, exist_ok=True)
 else:
     APP_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -46,7 +51,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.3"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.4"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -59,6 +64,11 @@ def _early_setting(key, default=None):
             return json.load(f).get(key, default)
     except Exception:
         return default
+
+
+APPEARANCE_MODE = _early_setting("appearance_mode", "dark")
+if APPEARANCE_MODE not in ("dark", "light"):
+    APPEARANCE_MODE = "dark"
 
 
 def _system_lang():
@@ -97,6 +107,13 @@ EN = {
     "📋 Mina ansökningar ({})": "📋 My applications ({})", "📋 Mina ansökningar ({})   ⏰ {}": "📋 My applications ({})   ⏰ {}",
     "📊 Marknadsradar": "📊 Market radar", "Listor": "Lists", "🙈 Dolda annonser…": "🙈 Hidden ads…", "Spara lista som CSV": "Save list as CSV",
     "Språk": "Language", "Sökning": "Searching", "Avstånd": "Distance", "Underhåll": "Maintenance",
+    "Utseende": "Appearance", "Välj färgtema": "Choose colour theme", "Mörkt": "Dark", "Ljust": "Light",
+    "Appen startar om för att byta tema. Fortsätta?": "The app will restart to change the theme. Continue?",
+    "Visa filter och sortering ▾": "Show filters and sorting ▾", "Dölj filter": "Hide filters",
+    "Appen startar om när du byter tema.": "The app restarts when you change the theme.",
+    "JobAd Links visar en kort förhandsvisning. Öppna originalannonsen för hela annonstexten.": "JobAd Links shows a shortened preview. Open the original listing to read the full description.",
+    "JobAd Links": "JobAd Links", "✅ Officiellt öppet API": "✅ Official open API",
+    "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen.": "JobAd Links retrieves brief job details from the Swedish Public Employment Service's open partner API. It adds around 30% more unique listings than Platsbanken, is updated daily and links back to the original listing.",
     "Sök automatiskt när appen startar": "Search automatically when the app starts",
     "Visa restid med kollektivtrafik (experimentell)": "Show public transport travel time (experimental)",
     "Visar restid i stället för fågelväg. Hämtas från en gratis öppen tjänst och kan vara långsam eller ofullständig.":
@@ -105,9 +122,12 @@ EN = {
     "Distansjobb visas även om de ligger utanför vald plats.": "Remote jobs are shown even if they are outside the chosen location.",
     "Jooble API-nyckel (valfritt)": "Jooble API key (optional)", "Klistra in nyckel…": "Paste key…",
     "Nyckeln sparas i Windows Autentiseringshanteraren.": "The key is stored in Windows Credential Manager.",
+    "Nyckeln sparas i macOS-nyckelringen.": "The key is stored in the macOS Keychain.",
     "Nyckeln sparas lokalt i inställningsfilen på denna plattform.": "The key is stored locally in the settings file on this platform.",
     "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs.": "Could not save the API key in Windows Credential Manager. It will only be available until the app closes.",
     "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren.": "Could not remove the API key from Windows Credential Manager.",
+    "Kunde inte spara API-nyckeln i macOS-nyckelringen. Den används tills programmet stängs.": "Could not save the API key in the macOS Keychain. It will only be available until the app closes.",
+    "Kunde inte ta bort API-nyckeln från macOS-nyckelringen.": "Could not remove the API key from the macOS Keychain.",
     "➕ Egna jobbsidor…": "➕ My own job pages…", "Öppna felrapport": "Open error report", "🩺 Diagnosfil": "🩺 Diagnostics file",
     "💾 Säkerhetskopia…": "💾 Back up…", "♻ Återställ…": "♻ Restore…",
     "F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj": "F5 searches · Ctrl+F filters · Ctrl+Z undoes hide",
@@ -512,11 +532,87 @@ except Exception as e:
     print("Något gick fel vid start. Se felrapport.txt")
     raise
 
+_LIGHT_COLORS = {
+    "#0f1116": "#f5f7fb",
+    "#14161c": "#edf1f7",
+    "#1a1d26": "#ffffff",
+    "#1f2430": "#e8edf5",
+    "#2a2d38": "#e2e8f0",
+    "#2b3240": "#d5dde8",
+    "#2b2f3a": "#cbd5e1",
+    "#374151": "#475569",
+    "#4b5563": "#64748b",
+    "#6b7390": "#64748b",
+    "#8b93a7": "#64748b",
+    "#9ca3af": "#475569",
+    "#c3c9d9": "#334155",
+    "#e5e7eb": "#1f2937",
+    "#f1f5f9": "#0f172a",
+}
+_THEME_KEYS = {
+    "fg_color", "bg_color", "text_color", "hover_color", "border_color",
+    "button_color", "button_hover_color", "scrollbar_button_color",
+    "scrollbar_button_hover_color", "progress_color", "background",
+    "foreground", "activebackground", "activeforeground", "highlightbackground",
+    "highlightcolor", "insertbackground", "selectbackground", "selectforeground",
+    "readonlybackground", "selectcolor", "bg", "fg",
+}
+
+
+def _theme_value(value):
+    if APPEARANCE_MODE != "light":
+        return value
+    if isinstance(value, tuple):
+        return tuple(_theme_value(v) for v in value)
+    if isinstance(value, list):
+        return [_theme_value(v) for v in value]
+    if isinstance(value, str):
+        return _LIGHT_COLORS.get(value.lower(), value)
+    return value
+
+
+def _theme_kwargs(options):
+    for key in _THEME_KEYS:
+        if key in options:
+            value = options[key]
+            if APPEARANCE_MODE == "light" and key in ("activeforeground", "selectforeground") and isinstance(value, str) and value.lower() in ("#fff", "#ffffff"):
+                options[key] = "#1f2937"
+            else:
+                options[key] = _theme_value(value)
+    return options
+
+
 def _tk_kw(k):
     for key in ("text", "placeholder_text", "title"):
         if isinstance(k.get(key), str):
             k[key] = T(k[key])
-    return k
+    return _theme_kwargs(k)
+
+
+def _themed(cls):
+    class Themed(cls):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **_theme_kwargs(kwargs))
+
+        def configure(self, *args, **kwargs):
+            if args and isinstance(args[0], dict):
+                args = (_theme_kwargs(dict(args[0])), *args[1:])
+            return super().configure(*args, **_theme_kwargs(kwargs))
+    Themed.__name__ = cls.__name__
+    return Themed
+
+
+def _themed_tk(cls):
+    class ThemedTk(cls):
+        def __init__(self, *args, **kwargs):
+            super().__init__(*args, **_theme_kwargs(kwargs))
+
+        def configure(self, *args, **kwargs):
+            if args and isinstance(args[0], dict):
+                args = (_theme_kwargs(dict(args[0])), *args[1:])
+            return super().configure(*args, **_theme_kwargs(kwargs))
+    ThemedTk.__name__ = cls.__name__
+    return ThemedTk
 
 
 def _translating(cls):
@@ -541,8 +637,16 @@ def _title_tr(cls):
 
 for _n in ("CTkLabel", "CTkButton", "CTkCheckBox", "CTkSwitch", "CTkRadioButton", "CTkEntry", "CTkInputDialog"):
     setattr(ctk, _n, _translating(getattr(ctk, _n)))
+for _n in ("CTkFrame", "CTkScrollableFrame", "CTkTabview", "CTkOptionMenu",
+           "CTkProgressBar", "CTkSegmentedButton", "CTkScrollbar", "CTkTextbox"):
+    if hasattr(ctk, _n):
+        setattr(ctk, _n, _themed(getattr(ctk, _n)))
 ctk.CTk, ctk.CTkToplevel = _title_tr(ctk.CTk), _title_tr(ctk.CTkToplevel)
-TkLabel, TkButton = _translating(tk.Label), _translating(tk.Button)
+TkLabel, TkButton = _themed_tk(_translating(tk.Label)), _themed_tk(_translating(tk.Button))
+TkFrame = _themed_tk(tk.Frame)
+TkCanvas = _themed_tk(tk.Canvas)
+TkText = _themed_tk(tk.Text)
+TkCheckbutton = _themed_tk(tk.Checkbutton)
 
 try:  # meddelanderutor översätts också
     for _f in ("askyesno", "showinfo", "showerror"):
@@ -583,8 +687,8 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
-MAIN_SOURCES = ["Arbetsförmedlingen", "Offentliga jobb", "Ledigajobb"]  # visas från början
+SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
+MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb"]  # visas från början
 EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
 SOURCE_WARN = {
@@ -594,6 +698,7 @@ SOURCE_WARN = {
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
+    ("JobAd Links", "✅ Officiellt öppet API", "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen."),
     ("Offentliga jobb", "✅ Öppet API + sida", "Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
@@ -620,7 +725,7 @@ HELP_STEPS = [
     ("Gör Nornix till din", "Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar."),
 ]
 
-BADGE = {"Arbetsförmedlingen": "#2563eb", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
+BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
          "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -990,6 +1095,118 @@ def search_af(q, a, public_only=False):
     return out
 
 
+def _jobadlink_text(value):
+    if isinstance(value, dict):
+        for key in ("name", "label", "preferred_label", "value", "text", "city", "municipality", "region"):
+            if value.get(key) not in (None, ""):
+                return _jobadlink_text(value[key])
+        return ""
+    if isinstance(value, (list, tuple)):
+        return ", ".join(x for x in (_jobadlink_text(v) for v in value) if x)
+    return " ".join(str(value).split()) if value is not None else ""
+
+
+def jobadlink_job(item):
+    """Normaliserar en länkad annons utan att anta att externa fält innehåller full annonstext."""
+    if not isinstance(item, dict):
+        return None
+    data = item.get("_source") if isinstance(item.get("_source"), dict) else item
+    data = data.get("ad") if isinstance(data.get("ad"), dict) else data.get("job_ad") if isinstance(data.get("job_ad"), dict) else data
+    title = _jobadlink_text(data.get("headline") or data.get("title") or data.get("job_title"))
+    employer = data.get("employer") or data.get("company") or data.get("employer_name") or ""
+    company = _jobadlink_text(employer)
+    address = data.get("workplace_address") or data.get("location") or data.get("address") or {}
+    place = _jobadlink_text(address)
+    if isinstance(address, dict):
+        place = _jobadlink_text(address.get("municipality") or address.get("city") or address.get("region") or address.get("country") or address)
+    date_value = data.get("publication_date") or data.get("published_at") or data.get("published") or data.get("date_posted")
+    if isinstance(date_value, (int, float)):
+        date = dt.datetime.fromtimestamp(date_value / 1000 if date_value > 10_000_000_000 else date_value)
+    else:
+        date = any_date(date_value)
+    description = data.get("description") or data.get("summary") or data.get("snippet") or ""
+    if isinstance(description, dict):
+        description = description.get("text") or description.get("value") or ""
+    description = BeautifulSoup(str(description), "html.parser").get_text(" ", strip=True)
+    url = (data.get("webpage_url") or data.get("original_url") or data.get("source_url")
+           or data.get("ad_url") or data.get("url") or data.get("link") or "")
+    if isinstance(url, dict):
+        url = url.get("url") or url.get("href") or url.get("link") or ""
+    parsed_url = urlparse(str(url).strip())
+    if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
+        url = ""
+    if not url:
+        links = data.get("source_links") or data.get("links") or data.get("sources") or []
+        if isinstance(links, dict):
+            if any(key in links for key in ("url", "href", "link", "webpage_url")):
+                links = [links]
+            else:
+                links = list(links.values())
+        if not isinstance(links, (list, tuple)):
+            links = [links]
+        for link in links:
+            candidate = (link.get("url") or link.get("href") or link.get("link") or link.get("webpage_url")
+                         if isinstance(link, dict) else link)
+            if not isinstance(candidate, str):
+                continue
+            candidate = candidate.strip()
+            parsed_candidate = urlparse(candidate)
+            if parsed_candidate.scheme.lower() in ("http", "https") and parsed_candidate.netloc:
+                url = candidate
+                break
+    url = str(url).strip()
+    if not title or not url:
+        return None
+    parsed_url = urlparse(url)
+    if parsed_url.scheme.lower() not in ("http", "https") or not parsed_url.netloc:
+        return None
+    return job(title, company, place, date, url, "JobAd Links", description[:220],
+               date_only=True, det={"text": description[:8000]} if description else {})
+
+
+def jobadlinks_fetch(q, a):
+    """Söker i JobAd Links; resultatet är metadata och länkar till originalannonserna."""
+    base = "https://links.api.jobtechdev.se/joblinks"
+    locations = a.get("locs") or []
+    # När ett fåtal orter är valda läggs orten till i fritexten. Det gör att
+    # de första 300 träffarna inte domineras av andra delar av landet.
+    queries = [f"{q} {loc.split(',')[0]}".strip() for loc in locations] if locations else [q]
+    out, seen = [], set()
+    for query in dict.fromkeys(queries):
+        for offset in (0, 100, 200):
+            params = {"offset": offset, "limit": 100, "sort": "pubdate-desc"}
+            if query:
+                params["q"] = query
+            cutoff = a.get("cutoff")
+            if cutoff:
+                params["published-after"] = cutoff.strftime("%Y-%m-%dT%H:%M:%S")
+            r = fetch(base, params=params)
+            check(r, "JobAd Links")
+            data = r.json()
+            hits = data.get("hits") or data.get("results") or data.get("joblinks") or []
+            if isinstance(hits, dict):
+                hits = hits.get("hits") or hits.get("items") or []
+            if not isinstance(hits, list):
+                raise RuntimeError("JobAd Links: oväntat svarsformat")
+            for hit in hits:
+                item = jobadlink_job(hit)
+                if item and item["url"] not in seen:
+                    seen.add(item["url"])
+                    out.append(item)
+            total = data.get("total")
+            total = total.get("value") if isinstance(total, dict) else total
+            if not hits or len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
+                break
+            time.sleep(0.15)
+    return out
+
+
+def search_jobadlinks(q, a):
+    locations = tuple(sorted(a.get("locs") or []))
+    return cached(("jobadlinks", norm(q), a["hours"], locations),
+                  lambda: jobadlinks_fetch(q, a), ttl=900)
+
+
 def li_fetch(q, hours, loc):
     out = []
     url = "https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
@@ -1209,11 +1426,12 @@ def search_jooble(q, a):
     return out
 
 
-FUNCS = {"Arbetsförmedlingen": search_af, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
+FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
          "LinkedIn": search_linkedin, "Indeed": search_indeed, "Jooble": search_jooble}
-WORKERS = {"Arbetsförmedlingen": 4, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
+WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
 BROWSER_URL = {  # för sajter som blockerar: öppna samma sökning i din egen webbläsare
     "Arbetsförmedlingen": lambda t, a: f"https://arbetsformedlingen.se/platsbanken/annonser?q={quote_plus(t)}",
+    "JobAd Links": lambda t, a: "https://links.api.jobtechdev.se/",
     "Offentliga jobb": lambda t, a: "https://ledigajobb.se/offentliga-jobb/1?cat=Public",
     "Ledigajobb": lambda t, a: f"https://ledigajobb.se/pr/{quote(slugify(t))}-jobb" if t else "https://ledigajobb.se/lediga-jobb",
     "LinkedIn": lambda t, a: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(t)}&location=Sweden&f_TPR=r{a['hours'] * 3600}&sortBy=DD",
@@ -1635,17 +1853,17 @@ BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
 BG, CARD = "#0f1116", "#1a1d26"
 
 
-class FastList(tk.Frame):
+class FastList(TkFrame):
     """Canvas + vanliga tk-widgets: många gånger snabbare än customtkinters scrollbara ram."""
 
     def __init__(self, master):
         super().__init__(master, bg=BG)
-        self.canvas = tk.Canvas(self, bg=BG, highlightthickness=0, yscrollincrement=24)
+        self.canvas = TkCanvas(self, bg=BG, highlightthickness=0, yscrollincrement=24)
         self.sb = ctk.CTkScrollbar(self, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.sb.set)
         self.sb.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.inner = tk.Frame(self.canvas, bg=BG)
+        self.inner = TkFrame(self.canvas, bg=BG)
         self.win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", self.on_resize)
@@ -1709,9 +1927,9 @@ class LocDialog(ctk.CTkToplevel):
             ctk.CTkCheckBox(hf, text=lan, variable=self.lanvars[lan], command=lambda l=lan: self.lan_click(l)).pack(side="left", padx=4, pady=6)
             lbl = ctk.CTkLabel(hf, text="", text_color="#8b93a7")
             lbl.pack(side="right", padx=10)
-            kf = tk.Frame(self.body, bg="#14161c")
+            kf = TkFrame(self.body, bg="#14161c")
             for k in ks:  # vanliga tk-kryssrutor: 290 st skapas på en bråkdel av en sekund
-                self.boxes[k] = tk.Checkbutton(kf, text=k, variable=self.vars[k], command=lambda l=lan: self.sync(l),
+                self.boxes[k] = TkCheckbutton(kf, text=k, variable=self.vars[k], command=lambda l=lan: self.sync(l),
                                                bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
                                                activeforeground="#fff", anchor="w", width=22, bd=0, highlightthickness=0)
             self.rows[lan] = (hf, btn, lbl, kf)
@@ -1922,12 +2140,14 @@ class DetailDialog(ctk.CTkToplevel):
                 ctk.CTkButton(b2, text=label, fg_color="#374151", command=lambda u=url: webbrowser.open(u)).pack(side="left", padx=6)
         wrap = ctk.CTkFrame(self, fg_color="transparent")
         wrap.pack(fill="both", expand=True, padx=20, pady=(0, 18))
-        box = tk.Text(wrap, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
+        box = TkText(wrap, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=14, pady=12, font=("Segoe UI", 11))
         sb = ctk.CTkScrollbar(wrap, command=box.yview)
         box.configure(yscrollcommand=sb.set)
         sb.pack(side="right", fill="y")
         box.pack(side="left", fill="both", expand=True)
         text = det.get("text") or ((j["snippet"] + "\n\n") if j["snippet"] else "") + f"Hela annonstexten finns hos {j['source']} – tryck på “Öppna annons”."
+        if j["source"] == "JobAd Links":
+            text = (text.rstrip() + "\n\n" if text.strip() else "") + T("JobAd Links visar en kort förhandsvisning. Öppna originalannonsen för hela annonstexten.")
         box.insert("1.0", text)
         box.tag_configure("hit", background="#854d0e", foreground="#ffffff")
         box.tag_configure("bad", background="#7f1d1d", foreground="#ffffff")
@@ -2266,7 +2486,7 @@ class RadarDialog(ctk.CTkToplevel):
         ctk.CTkLabel(parent, text=T(text).upper(), font=ctk.CTkFont(size=11, weight="bold"), text_color="#6b7390").pack(anchor="w", padx=8, pady=(16, 4))
 
     def bars(self, parent, data, w=820, h=190):
-        cv = tk.Canvas(parent, width=w, height=h, bg="#14161c", highlightthickness=0)
+        cv = TkCanvas(parent, width=w, height=h, bg="#14161c", highlightthickness=0)
         cv.pack(anchor="w", padx=8)
         mx = max((v for _, v in data), default=0) or 1
         bw = (w - 40) / len(data)
@@ -2526,6 +2746,12 @@ def selftest():
     t("översättning", lambda: U(T("Alla källor")) == "Alla källor" and T("Idag") in ("Idag", "Today"))
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
+    t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
+        jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
+    t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
+        jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
+    t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
+        jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
@@ -2664,12 +2890,12 @@ class CVDialog(ctk.CTkToplevel):
 
         def group(title, words, on):
             ctk.CTkLabel(self.body, text=title, font=ctk.CTkFont(size=13, weight="bold")).pack(anchor="w", padx=8, pady=(10, 2))
-            fr = tk.Frame(self.body, bg="#14161c")
+            fr = TkFrame(self.body, bg="#14161c")
             fr.pack(fill="x", padx=8)
             for i, w in enumerate(words):
                 v = tk.BooleanVar(value=on)
                 self.vars[w] = v
-                tk.Checkbutton(fr, text=w, variable=v, bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
+                TkCheckbutton(fr, text=w, variable=v, bg="#14161c", fg="#e5e7eb", selectcolor="#2b2f3a", activebackground="#14161c",
                                activeforeground="#fff", anchor="w", width=24, bd=0, highlightthickness=0).grid(row=i // 3, column=i % 3, sticky="w")
         group("Kompetenser som finns i ditt CV", skills or ["(inga kända kompetenser hittades)"][:0], True)
         group("Vanliga ord i ditt CV (välj själv)", common, False)
@@ -2816,7 +3042,7 @@ class UpdateDialog(ctk.CTkToplevel):
         self.geometry("560x520")
         ctk.CTkLabel(self, text=f"Nornix {info['version']} finns!", font=ctk.CTkFont(size=22, weight="bold")).pack(anchor="w", padx=24, pady=(22, 2))
         ctk.CTkLabel(self, text=f"Du har version {APP_VERSION}.", text_color="#8b93a7").pack(anchor="w", padx=24)
-        box = tk.Text(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
+        box = TkText(self, wrap="word", bg="#14161c", fg="#e5e7eb", relief="flat", padx=12, pady=10, height=11, font=("Segoe UI", 10))
         box.pack(fill="both", expand=True, padx=24, pady=14)
         box.insert("1.0", info["notes"] or T("Det finns inga nyhetsanteckningar för den här versionen."))
         box.configure(state="disabled")
@@ -2837,16 +3063,18 @@ class UpdateDialog(ctk.CTkToplevel):
         bring_front(self)
 
     def go(self):
-        if getattr(sys, "frozen", False):
+        if getattr(sys, "frozen", False) and sys.platform.startswith("win"):
             self.main.configure(state="disabled")
             self.bar.pack(fill="x", padx=24)
             self.app.install_update(self.info, self)
         else:
+            # macOS-distributionen är en .app-zip; lämna användaren på releasen
+            # så att hen kan hämta och ersätta appen manuellt.
             webbrowser.open(self.info["asset"] if sys.platform.startswith("win") else self.info["page"])
 
 
 # ───────────────────────── Huvudfönster ─────────────────────────
-ctk.set_appearance_mode("dark")
+ctk.set_appearance_mode(APPEARANCE_MODE)
 ctk.set_default_color_theme("blue")
 PAGE = 60  # färre widgets vid första visningen ger snabbare och jämnare list-rendering
 
@@ -2860,16 +3088,17 @@ class App(ctk.CTk):
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1020, 680)
+        self.minsize(900, 600)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
         self.src_lbl, self.unknown_hidden, self.searched = {}, 0, False
         self.title_vars, self.source_vars = {}, {}
         self.settings = load_json(SETTINGS_FILE, {})
-        # Migrate legacy plaintext keys once; keep the old value if Windows rejects the write.
+        self.appearance_mode = APPEARANCE_MODE
+        # Migrate legacy plaintext keys into the native credential store when possible.
         legacy_key = self.settings.get("jooble_key", "")
-        if sys.platform.startswith("win") and legacy_key and not read_credential():
+        if (sys.platform.startswith("win") or sys.platform == "darwin") and legacy_key and not read_credential():
             if write_credential(legacy_key):
                 self.settings.pop("jooble_key", None)
                 save_json(SETTINGS_FILE, self.settings)
@@ -2898,7 +3127,8 @@ class App(ctk.CTk):
         self.refresh_loc()
         self.protocol("WM_DELETE_WINDOW", self.on_close)
         self.bind("<F5>", lambda e: None if self.searching else self.start())
-        self.bind("<Control-f>", lambda e: self.fq_entry.focus_set())
+        self.bind("<Control-f>", lambda e: self.focus_filter_entry())
+        self.bind("<Control-Shift-F>", lambda e: self.toggle_toolbar())
         self.bind("<Control-z>", lambda e: self.undo_hide() if self.focus_get() is not getattr(self.fq_entry, "_entry", None) else None)
         self.bind("<Escape>", lambda e: self.fq.set(""))
         self.refresh_status()
@@ -2921,28 +3151,40 @@ class App(ctk.CTk):
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
              "contact": self.contact, "auto": self.auto.get(), "transit": self.use_transit.get(), "remote_any": self.remote_any.get(),
              "update_check": self.update_auto.get(), "last_update_check": self.last_update_check, "skipped_version": self.skipped_version,
-             "more_filters": self.filters_open, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
+             "more_filters": self.filters_open, "hide_toolbar": not self.toolbar_open,
+              "appearance_mode": self.appearance_mode, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
         api_key = self.key.get().strip() if hasattr(self, "key") else ""
         key_warning = False
-        key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
-        if sys.platform.startswith("win"):
+        credential_platform = sys.platform.startswith("win") or sys.platform == "darwin"
+        if sys.platform == "darwin":
+            key_warning_text = "Kunde inte spara API-nyckeln i macOS-nyckelringen. Den används tills programmet stängs."
+            key_delete_warning_text = "Kunde inte ta bort API-nyckeln från macOS-nyckelringen."
+        else:
+            key_warning_text = "Kunde inte spara API-nyckeln i Windows Autentiseringshanteraren. Den används tills programmet stängs."
+            key_delete_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
+        if credential_platform:
             if api_key:
                 key_warning = not write_credential(api_key)
                 if not key_warning:
                     self._credential_key_loaded = api_key
+                    s.pop("jooble_key", None)
                 elif self.settings.get("jooble_key"):
-                    # Preserve a pre-existing legacy key if Credential Manager is unavailable.
+                    # Preserve an existing legacy key if the native store is unavailable.
                     s["jooble_key"] = self.settings["jooble_key"]
             elif getattr(self, "_credential_key_loaded", ""):
                 if delete_credential():
                     self._credential_key_loaded = ""
+                    s.pop("jooble_key", None)
                 else:
                     key_warning = True
-                    key_warning_text = "Kunde inte ta bort API-nyckeln från Windows Autentiseringshanteraren."
+                    key_warning_text = key_delete_warning_text
+            else:
+                # The user may be clearing a legacy plaintext setting.
+                s.pop("jooble_key", None)
         else:
-            # Keep source-code use on non-Windows platforms compatible.
+            # Keep source-code use on other platforms compatible.
             s["jooble_key"] = api_key
         self.settings = s
         if not save_json(SETTINGS_FILE, s):
@@ -3064,6 +3306,12 @@ class App(ctk.CTk):
         self.lang = LANG
         self.lang_var = tk.StringVar(value="English" if LANG == "en" else "Svenska")
         ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language).pack(fill="x", padx=8)
+        self.section(s3, "Utseende")
+        self.appearance_var = tk.StringVar(value=T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
+        ctk.CTkOptionMenu(s3, values=[T("Mörkt"), T("Ljust")], variable=self.appearance_var,
+                          command=self.change_appearance).pack(fill="x", padx=8)
+        ctk.CTkLabel(s3, text="Appen startar om när du byter tema.", text_color="#8b93a7",
+                     font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 8))
         self.section(s3, "Sökning")
         self.auto = tk.BooleanVar(value=st.get("auto", False))
         ctk.CTkSwitch(s3, text="Sök automatiskt när appen startar", variable=self.auto).pack(anchor="w", padx=8, pady=(0, 8))
@@ -3086,6 +3334,7 @@ class App(ctk.CTk):
         if saved_key:
             self.key.insert(0, saved_key)
         key_storage_note = ("Nyckeln sparas i Windows Autentiseringshanteraren." if sys.platform.startswith("win")
+                            else "Nyckeln sparas i macOS-nyckelringen." if sys.platform == "darwin"
                             else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
         ctk.CTkLabel(s3, text=T(key_storage_note), text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
@@ -3149,6 +3398,18 @@ class App(ctk.CTk):
         self.more_btn.pack(side="left", padx=(0, 6))
         self.count = ctk.CTkLabel(tb, text="", text_color="#8b93a7")
         self.count.pack(side="right")
+        self.hide_toolbar_btn = ctk.CTkButton(tb, text="Dölj filter", width=90, fg_color="transparent",
+                                              border_width=1, text_color="#8b93a7", command=self.toggle_toolbar)
+        self.hide_toolbar_btn.pack(side="right", padx=(0, 8))
+        self.collapsed_toolbar = ctk.CTkFrame(main, fg_color="transparent")
+        self.collapsed_toolbar.grid(row=3, column=0, sticky="ew", pady=(0, 8))
+        self.show_toolbar_btn = ctk.CTkButton(self.collapsed_toolbar, text="Visa filter och sortering ▾",
+                                              width=210, fg_color="#374151", command=self.toggle_toolbar)
+        self.show_toolbar_btn.pack(side="left")
+        self.collapsed_count = ctk.CTkLabel(self.collapsed_toolbar, text="", text_color="#8b93a7")
+        self.collapsed_count.pack(side="right")
+        self.collapsed_toolbar.grid_remove()
+        self.tb = tb
         tb2 = ctk.CTkFrame(main, fg_color="transparent")
         tb2.grid(row=4, column=0, sticky="ew", pady=(0, 8))
         flt = st.get("filters", {})
@@ -3172,6 +3433,7 @@ class App(ctk.CTk):
         ctk.CTkButton(tb3, text="Återställ filter", width=130, fg_color="transparent", border_width=1, text_color="#8b93a7", command=self.reset_filters).pack(side="right")
         self.tb2, self.tb3 = tb2, tb3
         self.filters_open = bool(st.get("more_filters", False)) or self.advanced_active() > 0
+        self.toolbar_open = not bool(st.get("hide_toolbar", False))
         self.apply_filter_bar()
         self.list = FastList(main)
         self.list.grid(row=6, column=0, sticky="nsew")
@@ -3203,6 +3465,17 @@ class App(ctk.CTk):
             self.lang_var.set("English" if self.lang == "en" else "Svenska")
             return
         self.lang = new
+        self.save_settings()
+        self.restart()
+
+    def change_appearance(self, label):
+        new_mode = "light" if U(label) == "Ljust" else "dark"
+        if new_mode == self.appearance_mode:
+            return
+        if not messagebox.askyesno(T("Utseende"), T("Appen startar om för att byta tema. Fortsätta?")):
+            self.appearance_var.set(T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
+            return
+        self.appearance_mode = new_mode
         self.save_settings()
         self.restart()
 
@@ -3613,7 +3886,9 @@ class App(ctk.CTk):
         self.shown = 0
         self.card_refs = []
         self.list.clear()
-        self.count.configure(text=(T(f"{len(self.vis)} av {len(self.jobs)} visas") + (T(f" · {self.unknown_hidden} utan uppgift dolda") if self.unknown_hidden else "") + (T(f" · {self.excl_hidden} uteslutna dolda") if self.excl_hidden else "")) if self.jobs else "")
+        count_text = (T(f"{len(self.vis)} av {len(self.jobs)} visas") + (T(f" · {self.unknown_hidden} utan uppgift dolda") if self.unknown_hidden else "") + (T(f" · {self.excl_hidden} uteslutna dolda") if self.excl_hidden else "")) if self.jobs else ""
+        self.count.configure(text=count_text)
+        self.collapsed_count.configure(text=count_text)
         self.update_filter_label()
         if not self.vis:
             if not self.searching:
@@ -3642,17 +3917,17 @@ class App(ctk.CTk):
     def make_card(self, j):
         L = self.list
         fav = bool(j.get("fav"))
-        c = tk.Frame(L.inner, bg=CARD, padx=16, pady=12,
+        c = TkFrame(L.inner, bg=CARD, padx=16, pady=12,
                      highlightthickness=2 if fav else 1,
                      highlightbackground="#ca8a04" if fav else "#2b3240")
         c.pack(fill="x", padx=8, pady=5)
         c.grid_columnconfigure(0, weight=1)
-        t = tk.Label(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
+        t = TkLabel(c, text=j["title"], font=self.f_title, bg=CARD, fg="#f1f5f9", anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
         t.grid(row=0, column=0, sticky="w")
         t.bind("<Button-1>", lambda e: self.open_detail(j))
         who = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
-        tk.Label(c, text=who, font=self.f_body, bg=CARD, fg="#c3c9d9", anchor="w").grid(row=1, column=0, sticky="w")
-        meta = tk.Frame(c, bg=CARD)
+        TkLabel(c, text=who, font=self.f_body, bg=CARD, fg="#c3c9d9", anchor="w").grid(row=1, column=0, sticky="w")
+        meta = TkFrame(c, bg=CARD)
         meta.grid(row=2, column=0, sticky="w", pady=(5, 0))
 
         def chip(text, bg):
@@ -3687,28 +3962,28 @@ class App(ctk.CTk):
         elif j.get("km") is not None:
             chip(f"📍 {j['km']} km", "#374151")
         info = (T("🏛 Offentlig  ·  ") if j["public"] else "") + T(age_text(j)) + "  ·  " + (T(f"sökord: {j['query']}") if j["query"] else T("alla jobb"))
-        tk.Label(meta, text=info, bg=CARD, fg="#8b93a7", font=self.f_small).pack(side="left", padx=8)
+        TkLabel(meta, text=info, bg=CARD, fg="#8b93a7", font=self.f_small).pack(side="left", padx=8)
         L.wrapped.append(t)
         if j["snippet"]:
-            sn = tk.Label(c, text=j["snippet"][:200] + "…", bg=CARD, fg="#8b93a7", font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
+            sn = TkLabel(c, text=j["snippet"][:200] + "…", bg=CARD, fg="#8b93a7", font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
             sn.grid(row=3, column=0, sticky="w", pady=(4, 0))
             L.wrapped.append(sn)
-        btns = tk.Frame(c, bg=CARD)
+        btns = TkFrame(c, bg=CARD)
         btns.grid(row=0, column=1, rowspan=4, padx=(12, 0))
         TkButton(btns, text="Läs mer", bg="#2563eb", fg="white", activebackground="#1d4ed8", activeforeground="white",
                   bd=0, padx=12, pady=6, cursor="hand2", command=lambda: self.open_detail(j)).pack(fill="x")
         TkButton(btns, text="Öppna annons", bg="#374151", fg="white", activebackground="#4b5563", activeforeground="white",
                   bd=0, padx=12, pady=4, cursor="hand2", command=lambda u=j["url"]: webbrowser.open(u) if u else None).pack(fill="x", pady=(6, 0))
-        row2 = tk.Frame(btns, bg=CARD)
+        row2 = TkFrame(btns, bg=CARD)
         row2.pack(fill="x", pady=(6, 0))
         TkButton(row2, text="Dölj", bg="#2a2d38", fg="#9ca3af", activebackground="#4b5563", activeforeground="white",
                   bd=0, padx=10, pady=3, cursor="hand2", command=lambda: self.hide(j, c)).pack(side="left", fill="x", expand=True)
         star = None
         if j["company"]:
-            star = tk.Button(row2, text="★" if fav else "☆", bg="#2a2d38", fg="#facc15", activebackground="#4b5563", activeforeground="#facc15",
+            star = TkButton(row2, text="★" if fav else "☆", bg="#2a2d38", fg="#facc15", activebackground="#4b5563", activeforeground="#facc15",
                              bd=0, padx=8, pady=3, cursor="hand2", command=lambda: self.toggle_follow(j["company"]))
             star.pack(side="left", padx=(4, 0))
-        trk = tk.Button(row2, text="✔" if tr else "📋", bg="#2a2d38", fg="#e5e7eb", activebackground="#4b5563", activeforeground="white",
+        trk = TkButton(row2, text="✔" if tr else "📋", bg="#2a2d38", fg="#e5e7eb", activebackground="#4b5563", activeforeground="white",
                         bd=0, padx=8, pady=3, cursor="hand2")
         trk.configure(command=lambda: self.track_from_card(j, trk))
         trk.pack(side="left", padx=(4, 0))
@@ -3750,7 +4025,7 @@ class App(ctk.CTk):
                 if r["star"] is not None:
                     r["star"].configure(text="★" if fav else "☆")
                 if fav and r["chip"] is None:
-                    r["chip"] = tk.Label(r["meta"], text=" ⭐ följer ", bg="#a16207", fg="white", font=self.f_badge)
+                    r["chip"] = TkLabel(r["meta"], text=" ⭐ följer ", bg="#a16207", fg="white", font=self.f_badge)
                     r["chip"].pack(side="left", padx=(6, 0))
                 elif not fav and r["chip"] is not None:
                     r["chip"].destroy()
@@ -4206,6 +4481,15 @@ class App(ctk.CTk):
         self.more_btn.configure(text="Färre filter ▴" if self.filters_open else (f"Fler filter ▾ ({n})" if n else "Fler filter ▾"))
 
     def apply_filter_bar(self):
+        if not self.toolbar_open:
+            self.tb.grid_remove()
+            self.tb2.grid_remove()
+            self.tb3.grid_remove()
+            self.collapsed_toolbar.grid()
+            self.update_filter_label()
+            return
+        self.collapsed_toolbar.grid_remove()
+        self.tb.grid()
         if self.filters_open:
             self.tb2.grid()
             self.tb3.grid()
@@ -4213,6 +4497,16 @@ class App(ctk.CTk):
             self.tb2.grid_remove()
             self.tb3.grid_remove()
         self.update_filter_label()
+
+    def toggle_toolbar(self):
+        self.toolbar_open = not self.toolbar_open
+        self.apply_filter_bar()
+        self.save_settings()
+
+    def focus_filter_entry(self):
+        if not self.toolbar_open:
+            self.toggle_toolbar()
+        self.after(60, self.fq_entry.focus_set)
 
     def toggle_filters(self):
         self.filters_open = not self.filters_open
@@ -4424,7 +4718,7 @@ class App(ctk.CTk):
             if t not in p["titles"]:
                 v.set(False)
         for s, v in self.source_vars.items():
-            v.set(p["sources"].get(s, False))
+            v.set(p["sources"].get(s, s in MAIN_SOURCES))
         self.hours.set(p.get("hours", "48"))
         self.general.set(p.get("general", False))
         self.strict.set(p.get("strict", True))
