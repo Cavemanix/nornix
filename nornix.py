@@ -3203,6 +3203,16 @@ def selftest():
     t("UI-paletter", lambda: (lambda dark, light: set(dark) == set(light) and
         dark["canvas"] != light["canvas"] and all(k in dark for k in ("accent", "surface", "danger", "success")))(
         palette_for("dark"), palette_for("light")))
+    def light_theme_mapping():
+        global APPEARANCE_MODE
+        previous = APPEARANCE_MODE
+        try:
+            APPEARANCE_MODE = "light"
+            converted = _theme_kwargs({"text_color": "#c3c9d9", "fg_color": "#14161c"})
+            return converted == {"text_color": "#334155", "fg_color": "#edf1f7"}
+        finally:
+            APPEARANCE_MODE = previous
+    t("Light mode maps legacy widget colours", light_theme_mapping)
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
     t("titelmatchning", lambda: matches(jb(title="Senior HR Generalist"), "HR-generalist") and not matches(jb(title="Kock"), "Rekryterare"))
     t("rekryter-stam", lambda: matches(jb(title="Rekryteringsansvarig"), "Rekryterare"))
