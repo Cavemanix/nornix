@@ -92,6 +92,7 @@ EN = {
     "🔎 Sök": "🔎 Search", "🧰 Verktyg": "🧰 Tools", "⚙ Inställningar": "⚙ Settings",
     "🔎 Sök jobb": "🔎 Search jobs", "📋 Ansökningar": "📋 Applications", "📊 Marknadsradar": "📊 Market radar",
     "ARBETSYTA": "WORKSPACE", "ANPASSA": "PERSONALIZE",
+    "Nya möjligheter, samlade.": "New opportunities, organized.",
     "Sökprofil": "Search profile", "💾 Spara som…": "💾 Save as…", "(ingen profil)": "(no profile)",
     "Sök generellt (alla jobb)": "Search broadly (all jobs)",
     "Ignorerar titlarna – visar alla nya annonser på vald plats": "Ignores the titles – shows all new ads in the chosen area",
@@ -3293,6 +3294,18 @@ class App(ctk.CTk):
         self.set_sidebar_page("search")
         s1, s2, s3 = panes
 
+        def panel_button(parent, text, command, **kwargs):
+            options = {
+                "height": 34,
+                "corner_radius": 8,
+                "fg_color": self.ui["surface_alt"],
+                "hover_color": self.ui["surface_hover"],
+                "text_color": self.ui["text"],
+                "font": ctk.CTkFont(size=12, weight="bold"),
+            }
+            options.update(kwargs)
+            return ctk.CTkButton(parent, text=text, command=command, **options)
+
         # ---------- fliken Sök
         self.section(s1, "Sökprofil")
         self.profile = tk.StringVar(value=st.get("profile") if st.get("profile") in st.get("profiles", {}) else T(PROFILE_NONE))
@@ -3300,8 +3313,8 @@ class App(ctk.CTk):
         self.profile_menu.pack(fill="x", padx=8)
         pr = ctk.CTkFrame(s1, fg_color="transparent")
         pr.pack(fill="x", padx=8, pady=6)
-        ctk.CTkButton(pr, text="💾 Spara som…", width=130, fg_color="#374151", command=self.save_profile).pack(side="left")
-        ctk.CTkButton(pr, text="🗑", width=40, fg_color="#374151", command=self.delete_profile).pack(side="left", padx=6)
+        panel_button(pr, "💾 Spara som…", self.save_profile, width=130).pack(side="left")
+        panel_button(pr, "🗑", self.delete_profile, width=40).pack(side="left", padx=6)
         self.general = tk.BooleanVar(value=st.get("general", False))
         ctk.CTkSwitch(s1, text="Sök generellt (alla jobb)", variable=self.general).pack(anchor="w", padx=8, pady=(10, 0))
         ctk.CTkLabel(s1, text="Ignorerar titlarna – visar alla nya annonser på vald plats", text_color="#8b93a7",
@@ -3320,7 +3333,7 @@ class App(ctk.CTk):
         self.section(s1, "Plats")
         self.loc_label = ctk.CTkLabel(s1, text="", wraplength=250, justify="left", text_color="#c3c9d9")
         self.loc_label.pack(anchor="w", padx=10)
-        ctk.CTkButton(s1, text="📍 Välj län & kommuner…", fg_color="#374151", command=lambda: LocDialog(self)).pack(fill="x", padx=8, pady=6)
+        panel_button(s1, "📍 Välj län & kommuner…", lambda: LocDialog(self)).pack(fill="x", padx=8, pady=6)
         self.section(s1, "Webbplatser")
         self.adv_open = False
         self.adv_src = ctk.CTkFrame(s1, fg_color="transparent")  # extra källor – dolda tills man vill se dem
@@ -3348,15 +3361,15 @@ class App(ctk.CTk):
         self.section(s2, "Min matchning")
         self.my_label = ctk.CTkLabel(s2, text="", text_color="#c3c9d9", justify="left", wraplength=250)
         self.my_label.pack(anchor="w", padx=10)
-        ctk.CTkButton(s2, text="🎯 Matchning & arbetsgivare…", fg_color="#374151", command=self.open_my).pack(fill="x", padx=8, pady=(6, 0))
-        ctk.CTkButton(s2, text="📄 Importera CV…", fg_color="#374151", command=lambda: CVDialog(self)).pack(fill="x", padx=8, pady=6)
+        panel_button(s2, "🎯 Matchning & arbetsgivare…", self.open_my).pack(fill="x", padx=8, pady=(6, 0))
+        panel_button(s2, "📄 Importera CV…", lambda: CVDialog(self)).pack(fill="x", padx=8, pady=6)
         self.section(s2, "Hemort & avstånd")
         self.home_label = ctk.CTkLabel(s2, text="", text_color="#c3c9d9")
         self.home_label.pack(anchor="w", padx=10)
-        ctk.CTkButton(s2, text="🏠 Sätt hemort…", fg_color="#374151", command=self.set_home).pack(fill="x", padx=8, pady=6)
+        panel_button(s2, "🏠 Sätt hemort…", self.set_home).pack(fill="x", padx=8, pady=6)
         self.section(s2, "Listor")
-        ctk.CTkButton(s2, text="Spara lista som CSV", fg_color="#374151", command=self.export).pack(fill="x", padx=8, pady=(0, 6))
-        ctk.CTkButton(s2, text="🙈 Dolda annonser…", fg_color="#374151", command=lambda: HiddenDialog(self)).pack(fill="x", padx=8)
+        panel_button(s2, "Spara lista som CSV", self.export).pack(fill="x", padx=8, pady=(0, 6))
+        panel_button(s2, "🙈 Dolda annonser…", lambda: HiddenDialog(self)).pack(fill="x", padx=8)
 
         # ---------- fliken Inställningar
         self.section(s3, "Språk")
@@ -3396,17 +3409,17 @@ class App(ctk.CTk):
         ctk.CTkLabel(s3, text=T(key_storage_note), text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
         self.section(s3, "Underhåll")
-        ctk.CTkButton(s3, text="➕ Egna jobbsidor…", fg_color="#374151", command=lambda: CustomDialog(self)).pack(fill="x", padx=8, pady=3)
+        panel_button(s3, "➕ Egna jobbsidor…", lambda: CustomDialog(self)).pack(fill="x", padx=8, pady=3)
         for label, cmd in (("Öppna felrapport", self.open_log), ("🩺 Diagnosfil", self.make_diagnostics),
                            ("💾 Säkerhetskopia…", self.backup), ("♻ Återställ…", self.restore)):
-            ctk.CTkButton(s3, text=label, fg_color="transparent", border_width=1, text_color="#8b93a7", command=cmd).pack(fill="x", padx=8, pady=3)
+            panel_button(s3, label, cmd, fg_color="transparent", border_width=1, text_color=self.ui["muted"]).pack(fill="x", padx=8, pady=3)
         self.section(s3, "Hjälp")
-        ctk.CTkButton(s3, text="❓ Så funkar det", fg_color="#374151", command=lambda: HelpDialog(self)).pack(fill="x", padx=8, pady=3)
-        ctk.CTkButton(s3, text="ℹ Källor och rättvis användning", fg_color="#374151", command=lambda: SourcesInfoDialog(self)).pack(fill="x", padx=8, pady=3)
+        panel_button(s3, "❓ Så funkar det", lambda: HelpDialog(self)).pack(fill="x", padx=8, pady=3)
+        panel_button(s3, "ℹ Källor och rättvis användning", lambda: SourcesInfoDialog(self)).pack(fill="x", padx=8, pady=3)
         self.section(s3, "Uppdateringar")
         self.update_auto = tk.BooleanVar(value=st.get("update_check", True))
         ctk.CTkSwitch(s3, text="Sök efter uppdateringar automatiskt", variable=self.update_auto).pack(anchor="w", padx=8, pady=(0, 6))
-        ctk.CTkButton(s3, text="Sök efter uppdatering nu", fg_color="#374151", command=lambda: self.check_updates(manual=True)).pack(fill="x", padx=8, pady=3)
+        panel_button(s3, "Sök efter uppdatering nu", lambda: self.check_updates(manual=True)).pack(fill="x", padx=8, pady=3)
         ctk.CTkLabel(s3, text=f"Nornix {APP_VERSION}", font=ctk.CTkFont(size=12, weight="bold")).pack(anchor="w", padx=10, pady=(16, 0))
         ctk.CTkLabel(s3, text=f"Skapad av {AUTHOR}", text_color="#8b93a7").pack(anchor="w", padx=10)
         ctk.CTkButton(s3, text="🌐 Webbplats och källkod", fg_color="transparent", text_color="#60a5fa", anchor="w",
