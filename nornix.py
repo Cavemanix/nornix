@@ -4105,10 +4105,12 @@ class App(ctk.CTk):
         self.status.configure(text=f"⚠ Ett fel inträffade – se felrapport.txt ({exc})", text_color="#f87171")
 
     def section(self, parent, text):
+        """Consistent low-noise section label for the sidebar panels."""
         ctk.CTkLabel(
-            parent, text=T(text), font=ctk.CTkFont(size=12, weight="bold"),
-            text_color=self.ui["muted"]
-        ).pack(anchor="w", padx=14, pady=(18, 7))
+            parent, text=T(text).upper(),
+            font=ctk.CTkFont(size=10, weight="bold"),
+            text_color=self.ui["quiet"],
+        ).pack(anchor="w", padx=12, pady=(15, 5))
 
     def set_sidebar_page(self, page):
         """Show one of the persistent Search, Tools or Settings side panels."""
