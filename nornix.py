@@ -2485,13 +2485,15 @@ class MyDialog(ctk.CTkToplevel):
             fl = ctk.CTkFrame(suggestions, fg_color="transparent")
             fl.pack(fill="x", padx=8, pady=(0, 10))
             for i, (name, n) in enumerate(top):
-                btn = ctk.CTkButton(fl, text=f"{name[:28]}  ·  {n}", height=30,
-                                    corner_radius=7, fg_color=p["surface_alt"],
-                                    hover_color=p["surface_hover"], text_color=p["text"],
-                                    font=ctk.CTkFont(size=11),
-                                    command=lambda name=name: self.add_follow(name))
-                btn.grid(row=i // 3, column=i % 3, padx=4, pady=4, sticky="ew")
-            for col in range(3):
+                btn = ctk.CTkButton(
+                    fl, text=f"{name}  ·  {n}", height=36,
+                    corner_radius=8, fg_color=p["surface_alt"],
+                    hover_color=p["surface_hover"], text_color=p["text"],
+                    font=ctk.CTkFont(size=12),
+                    command=lambda name=name: self.add_follow(name),
+                )
+                btn.grid(row=i // 2, column=i % 2, padx=5, pady=5, sticky="ew")
+            for col in range(2):
                 fl.grid_columnconfigure(col, weight=1)
 
         footer = ctk.CTkFrame(self, fg_color=p["sidebar"], corner_radius=0,
@@ -3649,8 +3651,12 @@ class HiddenDialog(ctk.CTkToplevel):
                                border_width=1, border_color=p["border"])
             row.pack(fill="x", padx=5, pady=4)
             text = (info.get("t") or u) + (f"  ·  {info['c']}" if info.get("c") else "")
-            ctk.CTkLabel(row, text=text[:110], anchor="w", justify="left",
-                         wraplength=590, text_color=p["text"]).pack(side="left", fill="x", expand=True, padx=12, pady=10)
+            hidden_label = ctk.CTkLabel(
+                row, text=text, anchor="w", justify="left",
+                wraplength=560, text_color=p["text"], font=ctk.CTkFont(size=12),
+            )
+            hidden_label.pack(side="left", fill="x", expand=True, padx=12, pady=10)
+            self.app.bind_wrap(hidden_label, row, inset=126, minimum=220)
             ctk.CTkButton(row, text="Ångra", width=76, height=30,
                           fg_color=p["surface_alt"], hover_color=p["surface_hover"],
                           text_color=p["text"], command=lambda u=u: self.one(u)).pack(side="right", padx=10)
