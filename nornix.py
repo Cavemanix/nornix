@@ -4661,14 +4661,16 @@ class App(ctk.CTk):
             self.last_titles, self.last_args = titles, a
         self.searching = True
         self.cancel.clear()
-        self.btn.configure(text="Avbryt sökning", fg_color="#b91c1c", hover_color="#991b1b")
+        self.btn.configure(text="Avbryt sökning", fg_color=self.ui["danger"], hover_color=self.ui["danger"])
         self.token += 1
         if not probe:
             self.list.clear()
             self.notice.grid_remove()
             self.header.configure(text="Söker…")
             self.count.configure(text="")
-        self.status.configure(text="", text_color="#8b93a7")
+        self.status.configure(text="", text_color=self.ui["muted"])
+        self.bar.set(0)
+        self.bar.grid()
         threading.Thread(target=self.worker, args=(titles, sources, a), daemon=True).start()
 
     def worker(self, titles, sources, a):
@@ -4791,8 +4793,9 @@ class App(ctk.CTk):
                     self.show(*rest)
                 elif kind == "probed":
                     self.searching = False
-                    self.btn.configure(text="Sök nya jobb", fg_color=("#3B8ED0", "#1F6AA5"), hover_color=("#36719F", "#144870"))
+                    self.btn.configure(text="Sök nya jobb", fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
                     self.bar.set(1)
+                    self.bar.grid_remove()
                     self.refresh_status()
                     self.status.configure(text="Källtest klart – status visas under Webbplatser (tryck på en rad för detaljer).", text_color="#4ade80")
                 elif kind == "update":
@@ -4851,8 +4854,9 @@ class App(ctk.CTk):
         self.refresh_status()
         self.apply_distances()
         self.jobs = jobs
-        self.btn.configure(text="Sök nya jobb", fg_color=("#3B8ED0", "#1F6AA5"), hover_color=("#36719F", "#144870"))
+        self.btn.configure(text="Sök nya jobb", fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
         self.bar.set(1)
+        self.bar.grid_remove()
         n_new = sum(1 for j in jobs if j.get("new"))
         self.header.configure(text=T(f"{len(jobs)} annonser hittades" if jobs else "Inga annonser hittades")
                               + T(f"  ·  {n_new} nya sedan förra sökningen" if n_new else ""))
