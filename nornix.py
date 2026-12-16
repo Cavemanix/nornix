@@ -5881,27 +5881,39 @@ class App(ctk.CTk):
             ctk.CTkLabel(
                 card, text="Välkommen till Nornix",
                 font=heading, text_color=p["text"], bg_color=p["surface_alt"],
-            ).pack(anchor="w", pady=(0, 7))
+            ).pack(anchor="w", pady=(0, 5))
             ctk.CTkLabel(
                 card, text="Välj vad du vill hitta så samlar Nornix relevanta annonser på ett ställe.",
                 text_color=p["muted"], font=ctk.CTkFont(size=12),
                 bg_color=p["surface_alt"],
-            ).pack(anchor="w", pady=(0, 10))
-            for number, line in enumerate((
+            ).pack(anchor="w", pady=(0, 12))
+            steps = ctk.CTkFrame(card, fg_color="transparent")
+            steps.pack(fill="x")
+            for column, line in enumerate((
                 "Välj jobbtitlar och område i sökpanelen till vänster.",
-                "Välj vilka jobbkällor och vilken tidsperiod du vill använda.",
+                "Välj jobbkällor och tidsperiod för sökningen.",
                 "Tryck på Sök nya jobb för att hämta annonser.",
-            ), 1):
+            )):
+                steps.grid_columnconfigure(column, weight=1, uniform="welcome")
+                step = ctk.CTkFrame(
+                    steps, fg_color=p["surface"], corner_radius=9,
+                    border_width=1, border_color=p["border"],
+                )
+                step.grid(row=0, column=column, sticky="nsew",
+                          padx=(0 if column == 0 else 5, 5 if column < 2 else 0))
                 ctk.CTkLabel(
-                    card, text=f"{number:02d}   {T(line)}",
-                    text_color=p["muted"], font=ctk.CTkFont(size=12),
-                    bg_color=p["surface_alt"],
-                ).pack(anchor="w", pady=4)
+                    step, text=f"{column + 1:02d}",
+                    text_color=p["accent_text"], font=ctk.CTkFont(size=11, weight="bold"),
+                ).pack(anchor="w", padx=12, pady=(10, 4))
+                ctk.CTkLabel(
+                    step, text=T(line), text_color=p["muted"],
+                    font=ctk.CTkFont(size=11), wraplength=250, justify="left",
+                ).pack(anchor="w", padx=12, pady=(0, 11))
             ctk.CTkButton(
-                card, text="❓ Så funkar det", fg_color=p["surface"],
+                card, text="❓ Så funkar det", height=32, fg_color=p["surface"],
                 hover_color=p["surface_hover"], text_color=p["text"],
                 command=lambda: HelpDialog(self),
-            ).pack(anchor="w", pady=(14, 0))
+            ).pack(anchor="w", pady=(11, 0))
         elif kind == "none":
             ctk.CTkLabel(
                 card, text="Inga annonser hittades",
