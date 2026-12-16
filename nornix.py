@@ -3509,6 +3509,13 @@ def selftest():
     t("UI-paletter", lambda: (lambda dark, light: set(dark) == set(light) and
         dark["canvas"] != light["canvas"] and all(k in dark for k in ("accent", "accent_text", "surface", "danger", "success")))(
         palette_for("dark"), palette_for("light")))
+    def pillow_available():
+        image_module = import_module("PIL.Image")
+        draw_module = import_module("PIL.ImageDraw")
+        image = image_module.new("RGBA", (2, 2), (0, 0, 0, 0))
+        draw_module.Draw(image).point((0, 0), fill=(255, 255, 255, 255))
+        return image.getpixel((0, 0)) == (255, 255, 255, 255)
+    t("Pillow för navigeringsikoner", pillow_available)
     def light_theme_mapping():
         global APPEARANCE_MODE
         previous = APPEARANCE_MODE
