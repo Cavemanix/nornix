@@ -113,10 +113,10 @@ EN = {
     "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "MARKNADSÖVERSIKT": "MARKET OVERVIEW",
     "Välkommen till Nornix": "Welcome to Nornix",
-    "Börja med att öppna Sökinställningar och skapa din sökprofil.": "Open Search settings to create your search profile.",
-    "Öppna Sökinställningar i toppmenyn.": "Open Search settings in the top navigation.",
-    "Välj jobbtitlar, område och vilka källor du vill använda.": "Choose job titles, location and the sources you want to use.",
-    "Starta sökningen från panelen eller med Sök nu.": "Start the search from the panel or with Search now.",
+    "Välj vad du vill hitta så samlar Nornix relevanta annonser på ett ställe.": "Choose what you are looking for and Nornix will gather relevant listings in one place.",
+    "Välj jobbtitlar och område i sökpanelen till vänster.": "Choose job titles and a location in the search panel on the left.",
+    "Välj vilka jobbkällor och vilken tidsperiod du vill använda.": "Choose which job sources and time period to use.",
+    "Tryck på Sök nya jobb för att hämta annonser.": "Press Search for new jobs to retrieve listings.",
     "Prova att bredda sökningen eller ändra några filter.": "Try broadening the search or changing a few filters.",
     "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
@@ -151,6 +151,9 @@ EN = {
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
     "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
+    "Personliga verktyg och genvägar för din jobbsökning.": "Personal tools and shortcuts for your job search.",
+    "Styr hur Nornix fungerar och ser ut på den här datorn.": "Control how Nornix works and looks on this computer.",
+    "Lägg till arbetsgivares publika karriärsidor och testa vilka som går att läsa.": "Add employers' public career pages and test which ones can be read.",
     "Min matchning": "My matching",
     "{} önskade · {} viktiga · {} uteslutna\n{} följda arbetsgivare": "{} wanted · {} important · {} excluded\n{} followed employers",
     "🎯 Matchning & arbetsgivare…": "🎯 Matching & employers…", "📄 Importera CV…": "📄 Import CV…",
@@ -4091,7 +4094,8 @@ class App(ctk.CTk):
              "match": self.match_cfg, "follow": self.follow, "home": self.home, "custom": self.custom_sources,
              "contact": self.contact, "auto": self.auto.get(), "transit": self.use_transit.get(), "remote_any": self.remote_any.get(),
              "update_check": self.update_auto.get(), "last_update_check": self.last_update_check, "skipped_version": self.skipped_version,
-             "more_filters": self.filters_open, "hide_toolbar": not self.toolbar_open,
+             "more_filters": self.filters_open, "filters_expanded_v2": self.filters_open,
+             "hide_toolbar": not self.toolbar_open,
               "appearance_mode": self.appearance_mode, "lang": self.lang, "welcomed": self.settings.get("welcomed", False),
              "geometry": (g if isinstance(g := self.geometry(), str) else ""),
              "profiles": self.settings.get("profiles", {}), "profile": self.profile.get()}
@@ -4416,12 +4420,12 @@ class App(ctk.CTk):
 
         # ---------- Verktyg: matchning och plats
         self.section(s2, "Min matchning")
-        self.my_label = ctk.CTkLabel(s2, text="", text_color=p["muted"], justify="left", wraplength=278)
+        self.my_label = ctk.CTkLabel(s2, text="", text_color=p["muted"], justify="left", wraplength=650)
         self.my_label.pack(anchor="w", padx=10)
         panel_button(s2, "🎯 Matchning & arbetsgivare…", self.open_my).pack(fill="x", padx=8, pady=(6, 0))
         panel_button(s2, "📄 Importera CV…", lambda: CVDialog(self)).pack(fill="x", padx=8, pady=6)
         self.section(s2, "Hemort & avstånd")
-        self.home_label = ctk.CTkLabel(s2, text="", text_color=p["muted"])
+        self.home_label = ctk.CTkLabel(s2, text="", text_color=p["muted"], wraplength=650, justify="left")
         self.home_label.pack(anchor="w", padx=10)
         panel_button(s2, "🏠 Sätt hemort…", self.set_home).pack(fill="x", padx=8, pady=6)
         self.section(s2r, "Listor")
@@ -4475,9 +4479,12 @@ class App(ctk.CTk):
                      font=ctk.CTkFont(size=11), wraplength=278, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
         s3 = settings_bottom
         self.section(s3, "Underhåll")
+        maintenance_actions = ctk.CTkFrame(s3, fg_color="transparent")
+        maintenance_actions.pack(fill="x", padx=8, pady=(0, 10))
         for label, command in (("Öppna felrapport", self.open_log), ("🩺 Diagnosfil", self.make_diagnostics),
                                ("💾 Säkerhetskopia…", self.backup), ("♻ Återställ…", self.restore)):
-            panel_button(s3, label, command, fg_color="transparent", border_width=1, text_color=p["muted"]).pack(side="left", padx=8, pady=(0, 12))
+            panel_button(s3, label, command, fg_color="transparent", border_width=1,
+                         text_color=p["muted"]).pack(side="left", padx=(0, 8), pady=2)
         self.section(s3, "Uppdateringar")
         self.update_auto = tk.BooleanVar(value=st.get("update_check", True))
         ctk.CTkSwitch(s3, text="Sök efter uppdateringar automatiskt", variable=self.update_auto).pack(anchor="w", padx=8, pady=(0, 6))
@@ -5843,6 +5850,7 @@ class App(ctk.CTk):
     def toggle_filters(self):
         self.filters_open = not self.filters_open
         self.apply_filter_bar()
+        self.save_settings()
 
     def reset_filters(self):
         for var, opts in ((self.fdead, DEAD_OPTS), (self.femp, EMP_OPTS), (self.fhrs, HRS_OPTS), (self.fmatch, MATCH_OPTS),
@@ -5875,14 +5883,14 @@ class App(ctk.CTk):
                 font=heading, text_color=p["text"], bg_color=p["surface_alt"],
             ).pack(anchor="w", pady=(0, 7))
             ctk.CTkLabel(
-                card, text="Börja med att öppna Sökinställningar och skapa din sökprofil.",
+                card, text="Välj vad du vill hitta så samlar Nornix relevanta annonser på ett ställe.",
                 text_color=p["muted"], font=ctk.CTkFont(size=12),
                 bg_color=p["surface_alt"],
-            ).pack(anchor="w", pady=(0, 12))
+            ).pack(anchor="w", pady=(0, 10))
             for number, line in enumerate((
-                "Öppna Sökinställningar i toppmenyn.",
-                "Välj jobbtitlar, område och vilka källor du vill använda.",
-                "Starta sökningen från panelen eller med Sök nu.",
+                "Välj jobbtitlar och område i sökpanelen till vänster.",
+                "Välj vilka jobbkällor och vilken tidsperiod du vill använda.",
+                "Tryck på Sök nya jobb för att hämta annonser.",
             ), 1):
                 ctk.CTkLabel(
                     card, text=f"{number:02d}   {T(line)}",
