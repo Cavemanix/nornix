@@ -2808,38 +2808,60 @@ class TrackerDialog(ctk.CTkToplevel):
 
 
 class RadarDialog(ctk.CTkToplevel):
-    """Marknadsradar med sammanhållen statistik och responsiva diagram."""
+    """A calm, animated market overview built from the user's collected job history."""
 
     def __init__(self, app):
         super().__init__(app)
         self.app, self.ui = app, app.ui
-        p = self.ui
         self.title("Marknadsradar")
-        self.geometry("1120x900")
+        self.geometry("1120x880")
         self.minsize(860, 680)
-        self.configure(fg_color=p["canvas"])
+        self.configure(fg_color=self.ui["canvas"])
+        self._radar_angle = 0
+        self._radar_after = None
+        self._chart_progress = 0.0
+        self._chart_data = []
 
+        p = self.ui
         shell = ctk.CTkScrollableFrame(self, fg_color="transparent", corner_radius=0)
-        shell.pack(fill="both", expand=True, padx=22, pady=18)
-        ctk.CTkLabel(shell, text="Marknadsradar",
-                     font=ctk.CTkFont(size=24, weight="bold"),
+        shell.pack(fill="both", expand=True, padx=26, pady=22)
+
+        header = ctk.CTkFrame(shell, fg_color="transparent")
+        header.pack(fill="x", pady=(0, 18))
+        title_area = ctk.CTkFrame(header, fg_color="transparent")
+        title_area.pack(side="left", fill="x", expand=True)
+        ctk.CTkLabel(title_area, text="Marknadsradar",
+                     font=ctk.CTkFont(size=27, weight="bold"),
                      text_color=p["text"]).pack(anchor="w")
-        ctk.CTkLabel(shell, text="Följ utvecklingen i de annonser som dina sökningar har samlat in.",
-                     text_color=p["muted"], font=ctk.CTkFont(size=12)).pack(anchor="w", pady=(3, 14))
+        ctk.CTkLabel(title_area,
+                     text="En överblick över arbetsmarknaden som dina sökningar fångar upp.",
+                     font=ctk.CTkFont(size=12), text_color=p["muted"]).pack(anchor="w", pady=(5, 0))
+        radar_wrap = ctk.CTkFrame(header, fg_color=p["surface"], corner_radius=16,
+                                  border_width=1, border_color=p["border"], width=112, height=112)
+        radar_wrap.pack(side="right", padx=(18, 0))
+        radar_wrap.pack_propagate(False)
+        self.radar_canvas = TkCanvas(radar_wrap, width=108, height=108,
+                                     bg=p["surface"], highlightthickness=0, bd=0)
+        self.radar_canvas.pack(expand=True, fill="both")
 
         hist, today = app.hist, dt.date.today()
         if not hist:
-            empty = ctk.CTkFrame(shell, fg_color=p["surface"], corner_radius=12,
+            self._section(shell, "Din marknad börjar här")
+            empty = ctk.CTkFrame(shell, fg_color=p["surface"], corner_radius=14,
                                  border_width=1, border_color=p["border"])
-            empty.pack(fill="x", pady=10)
+            empty.pack(fill="x", pady=(0, 12))
             ctk.CTkLabel(empty, text="Ingen historik ännu",
-                         font=ctk.CTkFont(size=16, weight="bold"),
-                         text_color=p["text"]).pack(anchor="w", padx=18, pady=(18, 4))
-            ctk.CTkLabel(empty, text="Kör några sökningar så börjar radarn samla annonser, källor, arbetsgivare och titeltrender.",
-                         text_color=p["muted"], wraplength=780, justify="left").pack(anchor="w", padx=18, pady=(0, 18))
-            self.lift()
-            self.focus()
-            bring_front(self)
+                         font=ctk.CTkFont(size=17, weight="bold"),
+                         text_color=p["text"]).pack(anchor="w", padx=20, pady=(20, 5))
+            ctk.CTkLabel(
+                empty,
+                text="När du söker efter jobb samlar Nornix statistik över annonser, arbetsgivare, orter och ord i rubriker. "
+                     "Efter några sökningar börjar den här vyn visa mönster och förändringar.",
+                text_color=p["muted"], wraplength=780, justify="left",
+                font=ctk.CTkFont(size=12)
+            ).pack(anchor="w", padx=20, pady=(0, 20))
+            self._start_radar()
+            self._bring_forward()
             return
 
         oldest = min(v[0] for v in hist.values())
@@ -2847,116 +2869,224 @@ class RadarDialog(ctk.CTkToplevel):
         by_day = Counter(v[0] for v in hist.values())
         lim14 = (today - dt.timedelta(days=13)).isoformat()
         lim7 = (today - dt.timedelta(days=6)).isoformat()
-        previous_start = lim14
         last14 = [v for v in hist.values() if v[0] >= lim14]
         recent = [v for v in hist.values() if v[0] >= lim7]
-        prev = [v for v in hist.values() if previous_start <= v[0] < lim7]
+        prev = [v for v in hist.values() if lim14 <= v[0] < lim7]
         sources = Counter(v[3] for v in last14)
         employers = Counter(v[1] for v in last14 if v[1])
         places = Counter((v[4] or "").split(",")[0].strip() for v in last14 if v[4])
-        words = lambda rows: Counter(w for v in rows for w in set(re.findall(
-            r"[a-zåäö][a-zåäö\-]{2,}", v[2].lower())) if w not in STOP)
+        words = lambda rows: Counter(
+            w for v in rows for w in set(re.findall(r"[a-zåäö][a-zåäö\-]{2,}", v[2].lower()))
+            if w not in STOP
+        )
         wr, wp = words(recent), words(prev)
 
         summary = ctk.CTkFrame(shell, fg_color="transparent")
-        summary.pack(fill="x", pady=(0, 12))
+        summary.pack(fill="x", pady=(0, 16))
         metrics = (
-            (f"{len(hist):,}".replace(",", " "), "ANNONSER I HISTORIKEN", p["accent_text"]),
-            (f"{len(last14):,}".replace(",", " "), "SENASTE 14 DAGARNA", p["success"]),
-            (str(len(sources)), "AKTIVA KÄLLOR", "#8b5cf6"),
+            (f"{len(hist):,}".replace(",", " "), "Totalt i historiken", "accent_text"),
+            (f"{len(last14):,}".replace(",", " "), "Senaste 14 dagarna", "success"),
+            (str(len(sources)), "Aktiva källor", "muted"),
         )
-        for i, (value, label, color) in enumerate(metrics):
-            card = ctk.CTkFrame(summary, fg_color=p["surface"], corner_radius=11,
+        for i, (value, label, tone) in enumerate(metrics):
+            card = ctk.CTkFrame(summary, fg_color=p["surface"], corner_radius=12,
                                 border_width=1, border_color=p["border"])
-            card.grid(row=0, column=i, sticky="ew", padx=4)
+            card.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else 8, 0))
             summary.grid_columnconfigure(i, weight=1)
-            ctk.CTkLabel(card, text=label, text_color=p["quiet"],
-                         font=ctk.CTkFont(size=9, weight="bold")).pack(anchor="w", padx=14, pady=(11, 2))
-            ctk.CTkLabel(card, text=value, text_color=color,
-                         font=ctk.CTkFont(size=23, weight="bold")).pack(anchor="w", padx=14, pady=(0, 10))
+            ctk.CTkLabel(card, text=label, text_color=p["muted"],
+                         font=ctk.CTkFont(size=11)).pack(anchor="w", padx=17, pady=(13, 3))
+            ctk.CTkLabel(card, text=value, text_color=p[tone],
+                         font=ctk.CTkFont(size=25, weight="bold")).pack(anchor="w", padx=17, pady=(0, 13))
 
-        ctk.CTkLabel(shell, text=f"Historik från {oldest}. Statistiken bygger på annonser som dina sökningar har fångat upp.",
-                     text_color=p["quiet"], font=ctk.CTkFont(size=10)).pack(anchor="w", pady=(0, 12))
+        ctk.CTkLabel(
+            shell, text=f"Insamling sedan {oldest}  ·  Baserat på annonser som dina sökningar har hittat",
+            text_color=p["quiet"], font=ctk.CTkFont(size=10)
+        ).pack(anchor="w", pady=(0, 8))
 
-        self.bars(self.section(shell, "Annonser per dag · senaste 14 dagarna"),
-                  [(f"{d:%d/%m}", by_day.get(d.isoformat(), 0)) for d in days])
+        activity = self._panel(shell, "Annonsaktivitet", "Antal annonser per dag · senaste 14 dagarna")
+        self._chart_data = [(f"{d:%d/%m}", by_day.get(d.isoformat(), 0)) for d in days]
+        self.chart = TkCanvas(activity, height=226, bg=p["surface"], highlightthickness=0, bd=0)
+        self.chart.pack(fill="x", expand=True, padx=4, pady=(0, 4))
+        self.chart.bind("<Configure>", lambda _e: self._draw_chart())
 
-        self.rows(self.section(shell, "Per källa · 14 dagar"), sources.most_common(8), p["accent"])
-        self.rows(self.section(shell, "Mest annonserande arbetsgivare · 14 dagar"),
-                  employers.most_common(10), "#c02676")
-        self.rows(self.section(shell, "Vanligaste orter · 14 dagar"), places.most_common(10), "#0e7490")
-        self.rows(self.section(shell, "Vanligaste ord i rubriker · 7 dagar"),
-                  wr.most_common(12), "#8b5cf6")
-        trend_panel = self.section(shell, "Stigande ord jämfört med veckan innan")
+        lower = ctk.CTkFrame(shell, fg_color="transparent")
+        lower.pack(fill="x", pady=(12, 0))
+        lower.grid_columnconfigure((0, 1), weight=1, uniform="radar")
+        self._rows_panel(lower, 0, 0, "Jobbkällor", sources.most_common(7))
+        self._rows_panel(lower, 0, 1, "Arbetsgivare med flest annonser", employers.most_common(8))
+        self._rows_panel(lower, 1, 0, "Vanligaste orter", places.most_common(8))
+        self._rows_panel(lower, 1, 1, "Ord som återkommer i rubriker", wr.most_common(8))
+
+        trend = self._panel(shell, "Förändringar", "Ord som ökar jämfört med föregående vecka")
         if len(prev) >= 30 and len(recent) >= 30:
-            rising = sorted(((w, round(100 * (n / len(recent)) /
-                            max(0.3, (wp.get(w, 0) / len(prev))) - 100))
-                             for w, n in wr.items() if n >= 3), key=lambda x: -x[1])[:8]
-            self.rows(trend_panel, [(f"{w}  (+{pct} %)", max(pct, 1))
-                                    for w, pct in rising if pct > 0], p["success"])
+            rising = sorted(
+                ((w, round(100 * (n / len(recent)) /
+                 max(0.3, (wp.get(w, 0) / len(prev))) - 100))
+                 for w, n in wr.items() if n >= 3),
+                key=lambda x: -x[1]
+            )[:8]
+            rising = [(w, pct) for w, pct in rising if pct > 0]
+            if rising:
+                self._rank_rows(trend, [(f"{w}  ·  +{pct} %", pct) for w, pct in rising])
+            else:
+                ctk.CTkLabel(trend, text="Inga tydliga ökningar just nu.",
+                             text_color=p["muted"]).pack(anchor="w", padx=8, pady=8)
         else:
-            ctk.CTkLabel(trend_panel, text="För lite data för jämförelse ännu. Kör sökningar över flera dagar så dyker trender upp här.",
-                         text_color=p["muted"], wraplength=780,
-                         justify="left").pack(anchor="w", padx=4, pady=4)
-        self.lift()
-        self.focus()
-        bring_front(self)
+            ctk.CTkLabel(
+                trend,
+                text="Det behövs fler annonser över flera dagar för att jämföra veckorna på ett meningsfullt sätt.",
+                text_color=p["muted"], wraplength=760, justify="left"
+            ).pack(anchor="w", padx=8, pady=8)
 
-    def section(self, parent, text):
+        self._start_radar()
+        self._animate_chart()
+        self._bring_forward()
+
+    def _section(self, parent, title):
+        ctk.CTkLabel(parent, text=title, font=ctk.CTkFont(size=15, weight="bold"),
+                     text_color=self.ui["text"]).pack(anchor="w", pady=(6, 8))
+
+    def _panel(self, parent, title, subtitle=None):
         p = self.ui
-        card = ctk.CTkFrame(parent, fg_color=p["surface"], corner_radius=11,
+        card = ctk.CTkFrame(parent, fg_color=p["surface"], corner_radius=13,
                             border_width=1, border_color=p["border"])
         card.pack(fill="x", pady=6)
-        if text.strip():
-            ctk.CTkLabel(card, text=T(text).upper(),
-                         font=ctk.CTkFont(size=10, weight="bold"),
-                         text_color=p["quiet"]).pack(anchor="w", padx=14, pady=(12, 4))
-        content = ctk.CTkFrame(card, fg_color="transparent")
-        content.pack(fill="x", padx=12, pady=(0, 12))
-        return content
+        self._section(card, title)
+        # Reposition title padding consistently inside the panel.
+        for child in card.winfo_children():
+            if isinstance(child, ctk.CTkLabel):
+                child.pack_configure(padx=16, pady=(14, 2))
+                break
+        if subtitle:
+            ctk.CTkLabel(card, text=subtitle, text_color=p["quiet"],
+                         font=ctk.CTkFont(size=10)).pack(anchor="w", padx=16, pady=(0, 6))
+        body = ctk.CTkFrame(card, fg_color="transparent")
+        body.pack(fill="x", padx=12, pady=(0, 12))
+        return body
 
-    def bars(self, parent, data, h=190):
-        p = self.ui
-        canvas = TkCanvas(parent, height=h, bg=p["surface_alt"], highlightthickness=0)
-        canvas.pack(fill="x", expand=True)
+    def _rows_panel(self, parent, row, column, title, items):
+        panel = ctk.CTkFrame(parent, fg_color=self.ui["surface"], corner_radius=13,
+                             border_width=1, border_color=self.ui["border"])
+        panel.grid(row=row, column=column, sticky="nsew",
+                   padx=(0, 6) if column == 0 else (6, 0), pady=6)
+        ctk.CTkLabel(panel, text=title, text_color=self.ui["text"],
+                     font=ctk.CTkFont(size=14, weight="bold")).pack(anchor="w", padx=16, pady=(14, 10))
+        body = ctk.CTkFrame(panel, fg_color="transparent")
+        body.pack(fill="x", padx=12, pady=(0, 12))
+        self._rank_rows(body, items)
 
-        def draw(event=None):
-            width = max(420, canvas.winfo_width())
-            canvas.delete("all")
-            maximum = max((value for _, value in data), default=0) or 1
-            count = max(1, len(data))
-            slot = (width - 36) / count
-            for i, (label, value) in enumerate(data):
-                x0 = 18 + i * slot + 4
-                x1 = 18 + (i + 1) * slot - 4
-                base = h - 30
-                top = base - (h - 68) * value / maximum
-                canvas.create_rectangle(x0, top, x1, base, fill=p["accent"], outline="")
-                canvas.create_text((x0 + x1) / 2, max(10, top - 9), text=str(value),
-                                   fill=p["text"], font=("Segoe UI", 9))
-                canvas.create_text((x0 + x1) / 2, h - 13, text=label,
-                                   fill=p["quiet"], font=("Segoe UI", 8))
-        canvas.bind("<Configure>", draw)
-        self.after(40, lambda: draw())
-
-    def rows(self, parent, items, color):
+    def _rank_rows(self, parent, items):
         p = self.ui
         if not items:
             ctk.CTkLabel(parent, text="Ingen data för perioden.",
-                         text_color=p["quiet"]).pack(anchor="w", padx=4, pady=3)
+                         text_color=p["quiet"], font=ctk.CTkFont(size=11)).pack(anchor="w", padx=4, pady=5)
             return
-        maximum = max(value for _, value in items) or 1
+        maximum = max((value for _, value in items), default=1) or 1
         for name, value in items:
             row = ctk.CTkFrame(parent, fg_color="transparent")
-            row.pack(fill="x", pady=3)
-            ctk.CTkLabel(row, text=name[:42], width=230, anchor="w",
+            row.pack(fill="x", pady=4)
+            ctk.CTkLabel(row, text=str(name)[:38], width=168, anchor="w",
                          text_color=p["text"], font=ctk.CTkFont(size=11)).pack(side="left")
-            bar = ctk.CTkProgressBar(row, height=9, progress_color=color,
-                                     fg_color=p["surface_alt"])
+            bar = ctk.CTkProgressBar(row, height=7, progress_color=p["accent"],
+                                     fg_color=p["surface_alt"], corner_radius=4)
             bar.set(value / maximum)
-            bar.pack(side="left", fill="x", expand=True, padx=12)
-            ctk.CTkLabel(row, text=str(value), width=48, anchor="e",
+            bar.pack(side="left", fill="x", expand=True, padx=(8, 10))
+            ctk.CTkLabel(row, text=str(value), width=34, anchor="e",
                          text_color=p["muted"], font=ctk.CTkFont(size=10)).pack(side="right")
+
+    def _draw_chart(self):
+        if not hasattr(self, "chart") or not self.chart.winfo_exists():
+            return
+        p = self.ui
+        canvas = self.chart
+        width = max(480, canvas.winfo_width())
+        height = max(190, canvas.winfo_height())
+        canvas.delete("all")
+        data = self._chart_data
+        maximum = max((value for _, value in data), default=0) or 1
+        left, right, top, base = 26, width - 18, 24, height - 38
+        plot_h = base - top
+        for step in range(4):
+            y = top + plot_h * step / 3
+            canvas.create_line(left, y, right, y, fill=p["border"], dash=(2, 4))
+        count = max(1, len(data))
+        slot = (right - left) / count
+        progress = self._chart_progress
+        for i, (label, value) in enumerate(data):
+            delay = i * 0.035
+            local = max(0.0, min(1.0, (progress - delay) / 0.72))
+            eased = 1 - (1 - local) ** 3
+            x0 = left + i * slot + slot * 0.22
+            x1 = left + (i + 1) * slot - slot * 0.22
+            bar_h = plot_h * (value / maximum) * eased
+            y0 = base - bar_h
+            if value:
+                canvas.create_rectangle(x0, y0, x1, base, fill=p["accent"], outline="")
+            if progress >= 0.78:
+                canvas.create_text((x0 + x1) / 2, max(top - 5, y0 - 10),
+                                   text=str(value), fill=p["muted"], font=("Segoe UI", 8))
+            canvas.create_text((x0 + x1) / 2, height - 16, text=label,
+                               fill=p["quiet"], font=("Segoe UI", 8))
+
+    def _animate_chart(self):
+        if not hasattr(self, "chart") or not self.chart.winfo_exists():
+            return
+        self._chart_progress = min(1.0, self._chart_progress + 0.055)
+        self._draw_chart()
+        if self._chart_progress < 1.0:
+            self.after(30, self._animate_chart)
+
+    def _draw_radar(self):
+        if not self.winfo_exists() or not self.radar_canvas.winfo_exists():
+            return
+        import math
+        p = self.ui
+        canvas = self.radar_canvas
+        width = max(80, canvas.winfo_width())
+        height = max(80, canvas.winfo_height())
+        canvas.delete("all")
+        cx, cy = width / 2, height / 2
+        radius = min(width, height) * 0.39
+        for scale in (1.0, 0.66, 0.33):
+            r = radius * scale
+            canvas.create_oval(cx-r, cy-r, cx+r, cy+r, outline=p["border"], width=1)
+        canvas.create_line(cx-radius, cy, cx+radius, cy, fill=p["border"])
+        canvas.create_line(cx, cy-radius, cx, cy+radius, fill=p["border"])
+        angle = math.radians(self._radar_angle)
+        ex, ey = cx + radius * math.cos(angle), cy - radius * math.sin(angle)
+        canvas.create_line(cx, cy, ex, ey, fill=p["accent"], width=2)
+        dot_x, dot_y = cx + radius * 0.58, cy - radius * 0.58
+        canvas.create_oval(dot_x-2.5, dot_y-2.5, dot_x+2.5, dot_y+2.5,
+                           fill=p["success"], outline="")
+        canvas.create_oval(cx-3, cy-3, cx+3, cy+3, fill=p["accent"], outline="")
+
+    def _start_radar(self):
+        self._draw_radar()
+        self._radar_after = self.after(55, self._tick_radar)
+        self.radar_canvas.bind("<Configure>", lambda _e: self._draw_radar())
+        self.bind("<Destroy>", self._stop_radar, add="+")
+
+    def _tick_radar(self):
+        if not self.winfo_exists():
+            return
+        self._radar_angle = (self._radar_angle - 3) % 360
+        self._draw_radar()
+        self._radar_after = self.after(55, self._tick_radar)
+
+    def _stop_radar(self, event=None):
+        if event is not None and event.widget is not self:
+            return
+        if self._radar_after:
+            try:
+                self.after_cancel(self._radar_after)
+            except Exception:
+                pass
+            self._radar_after = None
+
+    def _bring_forward(self):
+        self.lift()
+        self.focus()
+        bring_front(self)
 
 
 class CustomDialog(ctk.CTkToplevel):
