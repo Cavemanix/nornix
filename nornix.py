@@ -166,6 +166,7 @@ EN = {
     "Redo.": "Ready.", "Filtrera listan: titel, arbetsgivare, ort…": "Filter the list: title, employer, place…",
     "Bara nya": "New only", "⭐ Bara mina arbetsgivare": "⭐ My employers only",
     # --- filter- och sorteringsval (används också för att översätta tillbaka)
+    "Visa jobbkällor": "Show job sources", "Dölj jobbkällor": "Hide job sources",
     "Alla källor": "All sources", "🏛 Offentliga": "🏛 Public sector",
     "Nyast först": "Newest first", "Bäst match": "Best match", "Favoriter först": "Favourites first", "Närmast": "Nearest",
     "Sista ansökningsdag": "Application deadline", "Arbetsgivare": "Employer", "Titel": "Title",
