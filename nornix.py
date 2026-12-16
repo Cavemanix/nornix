@@ -4326,7 +4326,7 @@ class App(ctk.CTk):
         rail.grid_rowconfigure(1, weight=1)
 
         brand = ctk.CTkFrame(rail, fg_color="transparent")
-        brand.grid(row=0, column=0, sticky="ew", padx=12, pady=(18, 24))
+        brand.grid(row=0, column=0, sticky="ew", padx=12, pady=(14, 14))
         brand.grid_columnconfigure(1, weight=1)
         mark = ctk.CTkFrame(
             brand, width=46, height=46, corner_radius=14,
@@ -4339,7 +4339,7 @@ class App(ctk.CTk):
             text_color=p["on_accent"],
         ).place(relx=0.5, rely=0.5, anchor="center")
         ctk.CTkLabel(
-            brand, text="Nornix", font=ctk.CTkFont(size=19, weight="bold"),
+            brand, text="Nornix", font=ctk.CTkFont(size=17, weight="bold"),
             text_color=p["text"],
         ).grid(row=0, column=1, sticky="sw", padx=(10, 0), pady=(2, 0))
         ctk.CTkLabel(
@@ -4385,7 +4385,7 @@ class App(ctk.CTk):
                     draw.line((x1, y1, x2, y2), fill=colour, width=6)
                 draw.ellipse((13, 13, 51, 51), outline=colour, width=5)
                 draw.ellipse((25, 25, 39, 39), outline=colour, width=4)
-            return ctk.CTkImage(light_image=image, dark_image=image, size=(29, 29))
+            return ctk.CTkImage(light_image=image, dark_image=image, size=(23, 23))
 
         self.nav_icon_images = []
 
@@ -4395,14 +4395,14 @@ class App(ctk.CTk):
             warning_icon = make_nav_icon(key, p["warning"])
             self.nav_icon_images.extend((normal_icon, active_icon, warning_icon))
             button = ctk.CTkButton(
-                parent, text=T(label), image=normal_icon, compound="top",
-                width=144, height=88, corner_radius=14,
+                parent, text=T(label), image=normal_icon, compound="left",
+                width=140, height=58, corner_radius=10,
                 fg_color=p["surface"], hover_color=p["surface_hover"],
                 border_width=1, border_color=p["border"], border_spacing=6,
-                text_color=p["muted"], font=ctk.CTkFont(size=14, weight="bold"),
+                text_color=p["muted"], font=ctk.CTkFont(size=13, weight="bold"),
                 command=command,
             )
-            button.pack(fill="x", padx=10, pady=5)
+            button.pack(fill="x", padx=10, pady=3)
             self.nav_items[key] = {
                 "button": button, "page": page,
                 "icon_normal": normal_icon, "icon_active": active_icon,
@@ -4423,22 +4423,22 @@ class App(ctk.CTk):
         self.track_btn = nav_button(rail_nav, "saved", "Sparat", self.open_track)
         self.nav_radar = nav_button(rail_nav, "radar", "Radar", lambda: RadarDialog(self))
         separator = ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0)
-        separator.pack(fill="x", padx=16, pady=(12, 10))
+        separator.pack(fill="x", padx=16, pady=(9, 8))
         ctk.CTkLabel(
             rail_nav, text=T("Organisera"), anchor="w",
-            font=ctk.CTkFont(size=12, weight="bold"), text_color=p["quiet"],
-        ).pack(fill="x", padx=17, pady=(0, 7))
+            font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
+        ).pack(fill="x", padx=17, pady=(0, 5))
         self.nav_tools = nav_button(rail_nav, "tools", "Verktyg",
                                     lambda: self.set_sidebar_page("tools"), "tools")
-
-        rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
-        rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
+        ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0).pack(
+            fill="x", padx=16, pady=(8, 8)
+        )
         ctk.CTkLabel(
-            rail_footer, text=T("Preferenser"), anchor="w",
-            font=ctk.CTkFont(size=12, weight="bold"), text_color=p["quiet"],
-        ).pack(fill="x", padx=17, pady=(0, 7))
+            rail_nav, text=T("Preferenser"), anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
+        ).pack(fill="x", padx=17, pady=(0, 5))
         self.nav_settings = nav_button(
-            rail_footer, "settings", "Inställningar",
+            rail_nav, "settings", "Inställningar",
             lambda: self.set_sidebar_page("settings"), "settings",
         )
         # ---------- Workspace header: context on the left, one primary action on the right.
@@ -4611,15 +4611,15 @@ class App(ctk.CTk):
         self.bind_wrap(general_help, left, inset=48, minimum=190)
         self.section(s1, "Jobbtitlar")
         self.titles_box = ctk.CTkFrame(s1, fg_color="transparent")
-        self.titles_box.pack(fill="x", padx=4)
+        self.titles_box.pack(fill="x", padx=4, pady=(0, 2))
         for t, checked in st.get("titles", {}).items():
             self.add_title(t, checked)
         row = ctk.CTkFrame(s1, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=6)
-        self.custom = ctk.CTkEntry(row, placeholder_text="Lägg till egen titel…", fg_color=p["surface_alt"], border_color=p["border"], text_color=p["text"], placeholder_text_color=p["quiet"])
+        self.custom = ctk.CTkEntry(row, height=36, placeholder_text="Lägg till egen titel…", fg_color=p["surface_alt"], border_color=p["border"], text_color=p["text"], placeholder_text_color=p["quiet"])
         self.custom.pack(side="left", fill="x", expand=True)
         self.custom.bind("<Return>", lambda e: self.add_custom())
-        ctk.CTkButton(row, text="+", width=34, command=self.add_custom).pack(side="left", padx=(6, 0))
+        ctk.CTkButton(row, text="+", width=34, height=36, command=self.add_custom).pack(side="left", padx=(6, 0))
         self.section(s1, "Plats")
         self.loc_label = ctk.CTkLabel(
             s1, text="", wraplength=278, justify="left", text_color=p["muted"],
@@ -4959,9 +4959,10 @@ class App(ctk.CTk):
             return
         v = tk.BooleanVar(value=checked)
         self.title_vars[t] = v
-        row = ctk.CTkFrame(self.titles_box, fg_color="transparent")
-        row.pack(fill="x")
-        ctk.CTkCheckBox(row, text=t, variable=v).pack(side="left", padx=4, pady=3)
+        row = ctk.CTkFrame(self.titles_box, fg_color="transparent", height=30)
+        row.pack(fill="x", pady=1)
+        row.pack_propagate(False)
+        ctk.CTkCheckBox(row, text=t, variable=v, height=26).pack(side="left", padx=4, pady=1)
         ctk.CTkButton(row, text="×", width=26, height=22, fg_color="transparent", hover_color="#7f1d1d", text_color="#8b93a7",
                       command=lambda: self.remove_title(t, row)).pack(side="right")
 
