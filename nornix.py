@@ -4769,17 +4769,21 @@ class App(ctk.CTk):
         sub.grid_columnconfigure(0, weight=1)
         self.status = ctk.CTkLabel(
             sub, text=T("Redo. Välj titlar och plats i panelen till vänster."),
-            text_color=p["muted"], anchor="w", justify="left", wraplength=1100,
+            text_color=p["muted"], anchor="w", justify="left", wraplength=900,
+            font=ctk.CTkFont(size=12),
         )
-        self.status.grid(row=0, column=0, sticky="w")
+        self.status.grid(row=0, column=0, sticky="ew")
+        self.bind_wrap(self.status, sub, inset=28, minimum=180)
         self.bar = ctk.CTkProgressBar(sub, progress_color=p["accent"], fg_color=p["surface_alt"])
         self.bar.set(0)
         self.bar.grid(row=1, column=0, sticky="ew", pady=(8, 0))
         self.bar.grid_remove()
         self.digest = ctk.CTkLabel(
-            sub, text="", anchor="w", text_color=p["quiet"], wraplength=1100, justify="left",
+            sub, text="", anchor="w", text_color=p["quiet"], wraplength=900,
+            justify="left", font=ctk.CTkFont(size=12),
         )
-        self.digest.grid(row=2, column=0, sticky="w", pady=(4, 0))
+        self.digest.grid(row=2, column=0, sticky="ew", pady=(4, 0))
+        self.bind_wrap(self.digest, sub, inset=28, minimum=180)
 
         self.notice = ctk.CTkFrame(
             content, corner_radius=10, fg_color=p["surface_alt"],
@@ -4888,9 +4892,11 @@ class App(ctk.CTk):
         )
         self.dist_menu.pack(side="left")
         self.home_info = ctk.CTkLabel(
-            tb3, text="", text_color=p["quiet"], wraplength=250, justify="left",
+            tb3, text="", text_color=p["muted"], wraplength=250,
+            justify="left", font=ctk.CTkFont(size=12),
         )
         self.home_info.pack(side="left", fill="x", expand=True, padx=12)
+        self.bind_wrap(self.home_info, tb3, inset=430, minimum=160)
         ctk.CTkButton(
             tb3, text="Återställ filter", width=112, height=32,
             fg_color="transparent", border_width=1,
@@ -5644,9 +5650,6 @@ class App(ctk.CTk):
 
     def refresh_track_label(self):
         due = self.track_due()
-        label = f"▤\n{T('Sparat')}\n{len(self.track)}"
-        if due:
-            label = f"▤\n{T('Sparat')}\n{len(due)} !"
         if hasattr(self, "nav_items") and "saved" in self.nav_items:
             self.nav_items["saved"]["button"].configure(
                 text=f"{T('Sparat')} · {len(self.track)}" + (f"  {len(due)}!" if due else "")
