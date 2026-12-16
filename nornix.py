@@ -4151,7 +4151,7 @@ class App(ctk.CTk):
         ).pack(anchor="w", padx=12, pady=(15, 5))
 
     def set_sidebar_page(self, page):
-        """Switch the contextual control panel without disturbing the results workspace."""
+        """Switch the contextual utility drawer and bring it into view."""
         if page not in self.sidebar_pages:
             return
         self.sidebar_pages[page].tkraise()
@@ -4169,6 +4169,23 @@ class App(ctk.CTk):
                 "settings": "Inställningar",
             }[page]))
         self.current_sidebar_page = page
+        self.toggle_search_panel(True)
+
+    def toggle_search_panel(self, visible=None):
+        """Show settings only on demand; let results own the full workspace otherwise."""
+        if not hasattr(self, "search_panel") or not hasattr(self, "main_workspace"):
+            return
+        if visible is None:
+            visible = not self._search_panel_open
+        self._search_panel_open = bool(visible)
+        if self._search_panel_open:
+            self.search_panel.grid()
+            self.main_workspace.grid_configure(column=1, columnspan=1, padx=(0, 24))
+            self.work_area.grid_columnconfigure(0, weight=0, minsize=370)
+        else:
+            self.search_panel.grid_remove()
+            self.main_workspace.grid_configure(column=0, columnspan=2, padx=24)
+            self.work_area.grid_columnconfigure(0, weight=0, minsize=0)
 
     def build(self):
         st = self.settings
@@ -4234,7 +4251,7 @@ class App(ctk.CTk):
         work_area.grid_rowconfigure(0, weight=1)
 
         left = ctk.CTkFrame(
-            work_area, width=352, corner_radius=16, fg_color=p["surface"],
+            work_area, width=370, corner_radius=16, fg_color=p["surface"],
             border_width=1, border_color=p["border"],
         )
         left.grid(row=0, column=0, sticky="nsew", padx=(24, 20), pady=20)
@@ -4244,15 +4261,22 @@ class App(ctk.CTk):
 
         panel_head = ctk.CTkFrame(left, fg_color="transparent")
         panel_head.grid(row=0, column=0, sticky="ew", padx=18, pady=(17, 7))
+        panel_head.grid_columnconfigure(0, weight=1)
         self.panel_title = ctk.CTkLabel(
             panel_head, text=T("Sökinställningar"),
             font=ctk.CTkFont(size=16, weight="bold"), text_color=p["text"],
         )
-        self.panel_title.pack(anchor="w")
+        self.panel_title.grid(row=0, column=0, sticky="w")
+        self.panel_close_btn = ctk.CTkButton(
+            panel_head, text="×", width=30, height=28, corner_radius=8,
+            fg_color="transparent", hover_color=p["surface_hover"],
+            text_color=p["muted"], command=lambda: self.toggle_search_panel(False),
+        )
+        self.panel_close_btn.grid(row=0, column=1, sticky="e")
         ctk.CTkLabel(
             panel_head, text=T("Anpassa vad Nornix ska leta efter."),
             font=ctk.CTkFont(size=10), text_color=p["quiet"],
-        ).pack(anchor="w", pady=(3, 0))
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(3, 0))
 
         control_area = ctk.CTkFrame(left, fg_color="transparent")
         control_area.grid(row=1, column=0, sticky="nsew", padx=7, pady=(0, 4))
@@ -4439,6 +4463,10 @@ class App(ctk.CTk):
             border_width=1, border_color=p["border"],
         )
         main.grid(row=0, column=1, sticky="nsew", padx=(0, 24), pady=20)
+        self.search_panel = left
+        self.main_workspace = main
+        self.work_area = work_area
+        self._search_panel_open = True
         content = ctk.CTkFrame(main, fg_color="transparent")
         content.pack(fill="both", expand=True, padx=24, pady=21)
         content.grid_columnconfigure(0, weight=1)
@@ -4596,6 +4624,9 @@ class App(ctk.CTk):
 
         self.list = FastList(content, background=p["surface"])
         self.list.grid(row=7, column=0, sticky="nsew")
+
+        # Results are the landing view. Configuration is available on demand.
+        self.toggle_search_panel(False)
 
     def add_title(self, t, checked=True):
         if t in self.title_vars:
