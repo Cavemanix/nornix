@@ -4279,10 +4279,20 @@ class App(ctk.CTk):
             options.update(kwargs)
             return ctk.CTkButton(parent, text=text, command=command, **options)
 
+        menu_style = {
+            "fg_color": p["surface_alt"],
+            "button_color": p["surface"],
+            "button_hover_color": p["surface_hover"],
+            "text_color": p["text"],
+            "dropdown_fg_color": p["surface"],
+            "dropdown_hover_color": p["surface_hover"],
+            "dropdown_text_color": p["text"],
+        }
+
         # ---------- fliken Sök
         self.section(s1, "Sökprofil")
         self.profile = tk.StringVar(value=st.get("profile") if st.get("profile") in st.get("profiles", {}) else T(PROFILE_NONE))
-        self.profile_menu = ctk.CTkOptionMenu(s1, values=self.profile_names(), variable=self.profile, command=self.on_profile)
+        self.profile_menu = ctk.CTkOptionMenu(s1, values=self.profile_names(), variable=self.profile, command=self.on_profile, **menu_style)
         self.profile_menu.pack(fill="x", padx=8)
         pr = ctk.CTkFrame(s1, fg_color="transparent")
         pr.pack(fill="x", padx=8, pady=6)
@@ -4299,7 +4309,7 @@ class App(ctk.CTk):
             self.add_title(t, checked)
         row = ctk.CTkFrame(s1, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=6)
-        self.custom = ctk.CTkEntry(row, placeholder_text="Lägg till egen titel…")
+        self.custom = ctk.CTkEntry(row, placeholder_text="Lägg till egen titel…", fg_color=p["surface_alt"], border_color=p["border"], text_color=p["text"], placeholder_text_color=p["quiet"])
         self.custom.pack(side="left", fill="x", expand=True)
         self.custom.bind("<Return>", lambda e: self.add_custom())
         ctk.CTkButton(row, text="+", width=34, command=self.add_custom).pack(side="left", padx=(6, 0))
@@ -4335,7 +4345,10 @@ class App(ctk.CTk):
                       command=lambda: self.start(probe=True)).pack(fill="x", padx=8, pady=(4, 0))
         self.section(s1, "Filter")
         self.hours = tk.StringVar(value=st.get("hours", "48"))
-        ctk.CTkSegmentedButton(s1, values=["24", "48", "72", "168"], variable=self.hours).pack(fill="x", padx=8)
+        ctk.CTkSegmentedButton(s1, values=["24", "48", "72", "168"], variable=self.hours,
+                               selected_color=p["accent"], selected_hover_color=p["accent_hover"],
+                               unselected_color=p["surface_alt"], unselected_hover_color=p["surface_hover"],
+                               text_color=p["text"]).pack(fill="x", padx=8)
         ctk.CTkLabel(s1, text="Senaste antal timmar (168 = 7 dygn)", text_color=p["quiet"], font=ctk.CTkFont(size=11)).pack(anchor="w", padx=10, pady=(2, 8))
         self.strict = tk.BooleanVar(value=st.get("strict", True))
         ctk.CTkCheckBox(s1, text="Titeln måste matcha annonsen", variable=self.strict).pack(anchor="w", padx=8, pady=3)
@@ -4360,11 +4373,11 @@ class App(ctk.CTk):
         self.section(s3, "Språk")
         self.lang = LANG
         self.lang_var = tk.StringVar(value="English" if LANG == "en" else "Svenska")
-        ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language).pack(fill="x", padx=8)
+        ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language, **menu_style).pack(fill="x", padx=8)
         self.section(s3, "Utseende")
         self.appearance_var = tk.StringVar(value=T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
         ctk.CTkOptionMenu(s3, values=[T("Mörkt"), T("Ljust")], variable=self.appearance_var,
-                          command=self.change_appearance).pack(fill="x", padx=8)
+                          command=self.change_appearance, **menu_style).pack(fill="x", padx=8)
         ctk.CTkLabel(s3, text="Appen startar om när du byter tema.", text_color=p["quiet"],
                      font=ctk.CTkFont(size=11), wraplength=278, justify="left").pack(anchor="w", padx=10, pady=(3, 8))
         self.section(s3, "Sökning")
@@ -4382,7 +4395,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(s3, text="Restider: Transitous (transitous.org/sources) · OpenStreetMap", text_color=p["quiet"], font=ctk.CTkFont(size=10),
                      wraplength=278, justify="left").pack(anchor="w", padx=10, pady=(2, 0))
         self.section(s3, "Jooble API-nyckel (valfritt)")
-        self.key = ctk.CTkEntry(s3, show="•", placeholder_text="Klistra in nyckel…")
+        self.key = ctk.CTkEntry(s3, show="•", placeholder_text="Klistra in nyckel…", fg_color=p["surface_alt"], border_color=p["border"], text_color=p["text"], placeholder_text_color=p["quiet"])
         self.key.pack(fill="x", padx=8)
         self._credential_key_loaded = read_credential()
         saved_key = self._credential_key_loaded or st.get("jooble_key", "")
@@ -4475,17 +4488,21 @@ class App(ctk.CTk):
         self.fq_entry = ctk.CTkEntry(
             tb, textvariable=self.fq, placeholder_text=T("Filtrera resultat…"),
             width=180, height=38, corner_radius=9,
+            fg_color=p["surface_alt"], border_color=p["border"],
+            text_color=p["text"], placeholder_text_color=p["quiet"],
         )
         self.fq_entry.pack(side="left", fill="x", expand=True)
         self.fsrc = tk.StringVar(value=T("Alla källor"))
         ctk.CTkOptionMenu(
             tb, values=[T("Alla källor")] + [T(source) for source in SOURCES] + [T("🏛 Offentliga")],
             variable=self.fsrc, width=140, height=38, command=lambda _: self.render(),
+            **menu_style,
         ).pack(side="left", padx=(10, 0))
         self.fsort = tk.StringVar(value=T("Nyast först"))
         ctk.CTkOptionMenu(
             tb, values=[T(value) for value in SORT_OPTS], variable=self.fsort,
             width=150, height=38, command=lambda _: self.render(),
+            **menu_style,
         ).pack(side="left", padx=(10, 0))
         self.fnew = tk.BooleanVar()
         ctk.CTkSwitch(tb, text="Bara nya", variable=self.fnew, command=self.render).pack(side="left", padx=(14, 4))
@@ -4538,6 +4555,7 @@ class App(ctk.CTk):
             ctk.CTkOptionMenu(
                 tb2, values=[T(value) for value in values], variable=variable,
                 width=width, command=lambda _: self.render(),
+                **menu_style,
             ).grid(row=0, column=column, sticky="w", padx=(0, 8))
         self.ffav = tk.BooleanVar()
         ctk.CTkSwitch(
@@ -4551,12 +4569,14 @@ class App(ctk.CTk):
         ctk.CTkOptionMenu(
             tb3, values=[T(value) for value in WORK_OPTS], variable=self.fwork,
             width=165, command=lambda _: self.render(),
+            **menu_style,
         ).pack(side="left", padx=(0, 8))
         distance_options = DIST_MIN_OPTS if self.use_transit.get() else DIST_KM_OPTS
         self.fdist = tk.StringVar(value=T(pick("dist", distance_options)))
         self.dist_menu = ctk.CTkOptionMenu(
             tb3, values=[T(value) for value in distance_options],
             variable=self.fdist, width=145, command=lambda _: self.render(),
+            **menu_style,
         )
         self.dist_menu.pack(side="left")
         self.home_info = ctk.CTkLabel(
