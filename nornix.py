@@ -4117,7 +4117,7 @@ class App(ctk.CTk):
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1160, 740)
+        self.minsize(1240, 780)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
@@ -4149,8 +4149,8 @@ class App(ctk.CTk):
         self.selected = {k for k in self.settings.get("kommuner", []) if k in KOM2LAN}
         self.token, self.shown, self.more, self._deb = 0, 0, None, None
         self.f_title = ctk.CTkFont(size=16, weight="bold")
-        self.f_body, self.f_small = ctk.CTkFont(size=13), ctk.CTkFont(size=12)
-        self.f_badge = ctk.CTkFont(size=12, weight="bold")
+        self.f_body, self.f_small = ctk.CTkFont(size=14), ctk.CTkFont(size=13)
+        self.f_badge = ctk.CTkFont(size=13, weight="bold")
         self.report_callback_exception = self.on_tk_error
         self.build()
         self.refresh_loc()
@@ -4235,10 +4235,10 @@ class App(ctk.CTk):
     def section(self, parent, text):
         """A consistent, legible section label with enough separation to scan."""
         ctk.CTkLabel(
-            parent, text=T(text).upper(),
-            font=ctk.CTkFont(size=12, weight="bold"),
-            text_color=self.ui["quiet"],
-        ).pack(anchor="w", padx=14, pady=(18, 7))
+            parent, text=T(text),
+            font=ctk.CTkFont(size=13, weight="bold"),
+            text_color=self.ui["accent_text"],
+        ).pack(anchor="w", padx=14, pady=(20, 9))
 
     @staticmethod
     def bind_wrap(label, container, inset=32, minimum=180):
@@ -4301,14 +4301,14 @@ class App(ctk.CTk):
     def build(self):
         st = self.settings
         p = self.ui
-        self.grid_columnconfigure(0, weight=0, minsize=124)
+        self.grid_columnconfigure(0, weight=0, minsize=164)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
 
         # ---------- Slim application rail: navigation is persistent but quiet.
         rail = ctk.CTkFrame(
-            self, width=124, corner_radius=0, fg_color=p["sidebar"],
+            self, width=164, corner_radius=0, fg_color=p["sidebar"],
             border_width=0,
         )
         rail.grid(row=0, column=0, rowspan=2, sticky="nsw")
@@ -4317,17 +4317,26 @@ class App(ctk.CTk):
         rail.grid_rowconfigure(1, weight=1)
 
         brand = ctk.CTkFrame(rail, fg_color="transparent")
-        brand.grid(row=0, column=0, sticky="ew", padx=10, pady=(17, 22))
+        brand.grid(row=0, column=0, sticky="ew", padx=12, pady=(18, 24))
+        brand.grid_columnconfigure(1, weight=1)
         mark = ctk.CTkFrame(
-            brand, width=44, height=44, corner_radius=14,
+            brand, width=46, height=46, corner_radius=14,
             fg_color=p["accent"],
         )
-        mark.pack()
-        mark.pack_propagate(False)
+        mark.grid(row=0, column=0, rowspan=2, sticky="w")
+        mark.grid_propagate(False)
         ctk.CTkLabel(
-            mark, text="N", font=ctk.CTkFont(size=23, weight="bold"),
+            mark, text="N", font=ctk.CTkFont(size=24, weight="bold"),
             text_color=p["on_accent"],
-        ).pack(expand=True)
+        ).place(relx=0.5, rely=0.5, anchor="center")
+        ctk.CTkLabel(
+            brand, text="Nornix", font=ctk.CTkFont(size=19, weight="bold"),
+            text_color=p["text"],
+        ).grid(row=0, column=1, sticky="sw", padx=(10, 0), pady=(2, 0))
+        ctk.CTkLabel(
+            brand, text="JOBBÖVERSIKT", font=ctk.CTkFont(size=11, weight="bold"),
+            text_color=p["quiet"],
+        ).grid(row=1, column=1, sticky="nw", padx=(10, 0), pady=(2, 0))
 
         self.sidebar_page_buttons = {}
         self.nav_items = {}
@@ -4367,7 +4376,7 @@ class App(ctk.CTk):
                     draw.line((x1, y1, x2, y2), fill=colour, width=6)
                 draw.ellipse((13, 13, 51, 51), outline=colour, width=5)
                 draw.ellipse((25, 25, 39, 39), outline=colour, width=4)
-            return ctk.CTkImage(light_image=image, dark_image=image, size=(24, 24))
+            return ctk.CTkImage(light_image=image, dark_image=image, size=(29, 29))
 
         self.nav_icon_images = []
 
@@ -4378,13 +4387,13 @@ class App(ctk.CTk):
             self.nav_icon_images.extend((normal_icon, active_icon, warning_icon))
             button = ctk.CTkButton(
                 parent, text=T(label), image=normal_icon, compound="top",
-                width=108, height=78, corner_radius=13,
+                width=144, height=88, corner_radius=14,
                 fg_color=p["surface"], hover_color=p["surface_hover"],
                 border_width=1, border_color=p["border"], border_spacing=6,
-                text_color=p["muted"], font=ctk.CTkFont(size=12, weight="bold"),
+                text_color=p["muted"], font=ctk.CTkFont(size=14, weight="bold"),
                 command=command,
             )
-            button.pack(fill="x", padx=8, pady=4)
+            button.pack(fill="x", padx=10, pady=5)
             self.nav_items[key] = {
                 "button": button, "page": page,
                 "icon_normal": normal_icon, "icon_active": active_icon,
@@ -4396,17 +4405,29 @@ class App(ctk.CTk):
 
         rail_nav = ctk.CTkFrame(rail, fg_color="transparent")
         rail_nav.grid(row=1, column=0, sticky="new")
+        ctk.CTkLabel(
+            rail_nav, text="ARBETSFLÖDE", anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
+        ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_search = nav_button(rail_nav, "search", "Sök",
                                      lambda: self.set_sidebar_page("search"), "search")
         self.track_btn = nav_button(rail_nav, "saved", "Sparat", self.open_track)
         self.nav_radar = nav_button(rail_nav, "radar", "Radar", lambda: RadarDialog(self))
         separator = ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0)
-        separator.pack(fill="x", padx=16, pady=(9, 7))
+        separator.pack(fill="x", padx=16, pady=(12, 10))
+        ctk.CTkLabel(
+            rail_nav, text="ORGANISERA", anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
+        ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_tools = nav_button(rail_nav, "tools", "Verktyg",
                                     lambda: self.set_sidebar_page("tools"), "tools")
 
         rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
         rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
+        ctk.CTkLabel(
+            rail_footer, text="PREFERENSER", anchor="w",
+            font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
+        ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_settings = nav_button(
             rail_footer, "settings", "Inställningar",
             lambda: self.set_sidebar_page("settings"), "settings",
@@ -4423,12 +4444,12 @@ class App(ctk.CTk):
         heading.grid(row=0, column=0, sticky="w", padx=25, pady=10)
         self.workspace_title = ctk.CTkLabel(
             heading, text=T("Sök jobb"),
-            font=ctk.CTkFont(size=19, weight="bold"), text_color=p["text"],
+            font=ctk.CTkFont(size=21, weight="bold"), text_color=p["text"],
         )
         self.workspace_title.pack(anchor="w")
         self.workspace_caption = ctk.CTkLabel(
             heading, text=T("Sök, filtrera och hitta relevanta möjligheter."),
-            font=ctk.CTkFont(size=12), text_color=p["muted"],
+            font=ctk.CTkFont(size=13), text_color=p["muted"],
         )
         self.workspace_caption.pack(anchor="w", pady=(2, 0))
         self.bind_wrap(self.workspace_caption, topbar, inset=220, minimum=170)
@@ -4436,7 +4457,7 @@ class App(ctk.CTk):
         self.nav_start = ctk.CTkButton(
             topbar, text=T("Sök nu"), command=self.search_now, height=38, width=142,
             corner_radius=10, fg_color=p["accent"], hover_color=p["accent_hover"],
-            text_color=p["on_accent"], font=ctk.CTkFont(size=12, weight="bold"),
+            text_color=p["on_accent"], font=ctk.CTkFont(size=13, weight="bold"),
         )
         self.nav_start.grid(row=0, column=1, sticky="e", padx=24, pady=14)
 
@@ -4463,7 +4484,7 @@ class App(ctk.CTk):
         self.search_page.grid_columnconfigure(1, weight=1)
         self.search_page.grid_rowconfigure(0, weight=1)
         left = ctk.CTkFrame(
-            self.search_page, width=348, corner_radius=14, fg_color=p["surface"],
+            self.search_page, width=372, corner_radius=16, fg_color=p["surface"],
             border_width=1, border_color=p["border"],
         )
         left.grid(row=0, column=0, sticky="nsew", padx=(20, 16), pady=18)
@@ -4475,12 +4496,12 @@ class App(ctk.CTk):
         panel_head.grid(row=0, column=0, sticky="ew", padx=17, pady=(15, 6))
         self.panel_title = ctk.CTkLabel(
             panel_head, text=T("Sökinställningar"),
-            font=ctk.CTkFont(size=17, weight="bold"), text_color=p["text"],
+            font=ctk.CTkFont(size=18, weight="bold"), text_color=p["text"],
         )
         self.panel_title.pack(anchor="w")
         panel_caption = ctk.CTkLabel(
             panel_head, text=T("Anpassa vad Nornix ska leta efter."),
-            font=ctk.CTkFont(size=12), text_color=p["muted"],
+            font=ctk.CTkFont(size=13), text_color=p["muted"],
         )
         panel_caption.pack(anchor="w", pady=(4, 0))
         self.bind_wrap(panel_caption, left, inset=46, minimum=190)
@@ -4501,7 +4522,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(tools_head, text=T("Verktyg"),
                      font=ctk.CTkFont(size=25, weight="bold"), text_color=p["text"]).pack(anchor="w")
         ctk.CTkLabel(tools_head, text=T("Personliga verktyg och genvägar för din jobbsökning."),
-                     font=ctk.CTkFont(size=12), text_color=p["muted"]).pack(anchor="w", pady=(4, 0))
+                     font=ctk.CTkFont(size=13), text_color=p["muted"]).pack(anchor="w", pady=(4, 0))
         tools_grid = ctk.CTkFrame(tools_scroll, fg_color="transparent")
         tools_grid.pack(fill="x", padx=8)
         tools_grid.grid_columnconfigure(0, weight=1, uniform="tools")
@@ -4520,7 +4541,7 @@ class App(ctk.CTk):
         ctk.CTkLabel(settings_head, text=T("Inställningar"),
                      font=ctk.CTkFont(size=25, weight="bold"), text_color=p["text"]).pack(anchor="w")
         ctk.CTkLabel(settings_head, text=T("Styr hur Nornix fungerar och ser ut på den här datorn."),
-                     font=ctk.CTkFont(size=12), text_color=p["muted"]).pack(anchor="w", pady=(4, 0))
+                     font=ctk.CTkFont(size=13), text_color=p["muted"]).pack(anchor="w", pady=(4, 0))
         settings_grid = ctk.CTkFrame(settings_scroll, fg_color="transparent")
         settings_grid.pack(fill="x", padx=8)
         settings_grid.grid_columnconfigure(0, weight=1, uniform="settings")
@@ -4538,12 +4559,12 @@ class App(ctk.CTk):
 
         def panel_button(parent, text, command, **kwargs):
             options = {
-                "height": 38,
+                "height": 44,
                 "corner_radius": 9,
                 "fg_color": p["surface_alt"],
                 "hover_color": p["surface_hover"],
                 "text_color": p["text"],
-                "font": ctk.CTkFont(size=13, weight="bold"),
+                "font": ctk.CTkFont(size=14, weight="bold"),
             }
             options.update(kwargs)
             return ctk.CTkButton(parent, text=text, command=command, **options)
@@ -4556,6 +4577,10 @@ class App(ctk.CTk):
             "dropdown_fg_color": p["surface"],
             "dropdown_hover_color": p["surface_hover"],
             "dropdown_text_color": p["text"],
+            "font": ctk.CTkFont(size=13),
+            "dropdown_font": ctk.CTkFont(size=13),
+            "height": 40,
+            "corner_radius": 9,
         }
 
         # ---------- fliken Sök
@@ -4571,7 +4596,7 @@ class App(ctk.CTk):
         ctk.CTkSwitch(s1, text="Sök generellt (alla jobb)", variable=self.general).pack(anchor="w", padx=8, pady=(10, 0))
         general_help = ctk.CTkLabel(
             s1, text="Ignorerar titlarna – visar alla nya annonser på vald plats",
-            text_color=p["muted"], font=ctk.CTkFont(size=12),
+            text_color=p["muted"], font=ctk.CTkFont(size=13),
             wraplength=278, justify="left",
         )
         general_help.pack(anchor="w", padx=10)
@@ -4590,7 +4615,7 @@ class App(ctk.CTk):
         self.section(s1, "Plats")
         self.loc_label = ctk.CTkLabel(
             s1, text="", wraplength=278, justify="left", text_color=p["muted"],
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=13),
         )
         self.loc_label.pack(anchor="w", padx=10)
         self.bind_wrap(self.loc_label, left, inset=48, minimum=190)
@@ -4627,7 +4652,7 @@ class App(ctk.CTk):
                                selected_color=p["accent"], selected_hover_color=p["accent_hover"],
                                unselected_color=p["surface_alt"], unselected_hover_color=p["surface_hover"],
                                text_color=p["text"]).pack(fill="x", padx=8)
-        ctk.CTkLabel(s1, text="Senaste antal timmar (168 = 7 dygn)", text_color=p["quiet"], font=ctk.CTkFont(size=12)).pack(anchor="w", padx=10, pady=(2, 8))
+        ctk.CTkLabel(s1, text="Senaste antal timmar (168 = 7 dygn)", text_color=p["quiet"], font=ctk.CTkFont(size=13)).pack(anchor="w", padx=10, pady=(2, 8))
         self.strict = tk.BooleanVar(value=st.get("strict", True))
         ctk.CTkCheckBox(s1, text="Titeln måste matcha annonsen", variable=self.strict).pack(anchor="w", padx=8, pady=3)
         self.undated = tk.BooleanVar(value=st.get("undated", True))
@@ -4658,7 +4683,7 @@ class App(ctk.CTk):
         source_help = ctk.CTkLabel(
             s2r, text=T("Lägg till arbetsgivares publika karriärsidor och testa vilka som går att läsa."),
             text_color=p["muted"], wraplength=560, justify="left",
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=13),
         )
         source_help.pack(anchor="w", padx=14, pady=(0, 9))
         self.bind_wrap(source_help, s2r, inset=46, minimum=200)
@@ -4678,7 +4703,7 @@ class App(ctk.CTk):
                           command=self.change_appearance, **menu_style).pack(fill="x", padx=8)
         theme_help = ctk.CTkLabel(
             s3, text="Appen startar om när du byter tema.",
-            text_color=p["muted"], font=ctk.CTkFont(size=12),
+            text_color=p["muted"], font=ctk.CTkFont(size=13),
             wraplength=480, justify="left",
         )
         theme_help.pack(anchor="w", padx=14, pady=(4, 10))
@@ -4690,7 +4715,7 @@ class App(ctk.CTk):
         ctk.CTkSwitch(s3, text="Ta med distansjobb var som helst i landet", variable=self.remote_any).pack(anchor="w", padx=8)
         remote_help = ctk.CTkLabel(
             s3, text="Distansjobb visas även om de ligger utanför vald plats.",
-            text_color=p["muted"], font=ctk.CTkFont(size=12),
+            text_color=p["muted"], font=ctk.CTkFont(size=13),
             wraplength=480, justify="left",
         )
         remote_help.pack(anchor="w", padx=14, pady=(0, 8))
@@ -4701,14 +4726,14 @@ class App(ctk.CTk):
         ctk.CTkSwitch(s3, text="Visa restid med kollektivtrafik (experimentell)", variable=self.use_transit, command=self.transit_toggle).pack(anchor="w", padx=8)
         transit_help = ctk.CTkLabel(
             s3, text="Visar restid i stället för fågelväg. Hämtas från en gratis öppen tjänst och kan vara långsam eller ofullständig.",
-            text_color=p["muted"], font=ctk.CTkFont(size=12),
+            text_color=p["muted"], font=ctk.CTkFont(size=13),
             wraplength=480, justify="left",
         )
         transit_help.pack(anchor="w", padx=14, pady=(0, 5))
         self.bind_wrap(transit_help, settings_right, inset=48, minimum=200)
         transit_source = ctk.CTkLabel(
             s3, text="Restider: Transitous (transitous.org/sources) · OpenStreetMap",
-            text_color=p["quiet"], font=ctk.CTkFont(size=12),
+            text_color=p["quiet"], font=ctk.CTkFont(size=13),
             wraplength=480, justify="left",
         )
         transit_source.pack(anchor="w", padx=14, pady=(2, 4))
@@ -4725,7 +4750,7 @@ class App(ctk.CTk):
                             else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
         key_help = ctk.CTkLabel(
             s3, text=T(key_storage_note), text_color=p["muted"],
-            font=ctk.CTkFont(size=12), wraplength=480, justify="left",
+            font=ctk.CTkFont(size=13), wraplength=480, justify="left",
         )
         key_help.pack(anchor="w", padx=14, pady=(4, 10))
         self.bind_wrap(key_help, settings_right, inset=48, minimum=200)
@@ -4742,11 +4767,11 @@ class App(ctk.CTk):
         ctk.CTkSwitch(s3, text="Sök efter uppdateringar automatiskt", variable=self.update_auto).pack(anchor="w", padx=8, pady=(0, 6))
         panel_button(s3, "Sök efter uppdatering nu", lambda: self.check_updates(manual=True)).pack(fill="x", padx=8, pady=3)
         ctk.CTkLabel(s3, text=f"Nornix {APP_VERSION}  ·  Skapad av {AUTHOR}",
-                     font=ctk.CTkFont(size=12), text_color=p["quiet"]).pack(side="left", padx=12, pady=(0, 12))
+                     font=ctk.CTkFont(size=13), text_color=p["quiet"]).pack(side="left", padx=12, pady=(0, 12))
         ctk.CTkButton(s3, text="🌐 Webbplats och källkod", fg_color="transparent", text_color=p["accent_text"], anchor="w",
                       command=lambda: webbrowser.open(SITE_URL)).pack(side="right", padx=12, pady=(0, 12))
         ctk.CTkLabel(s3, text="F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj",
-                     text_color=p["quiet"], font=ctk.CTkFont(size=11)).pack(anchor="w", padx=12, pady=(0, 12))
+                     text_color=p["quiet"], font=ctk.CTkFont(size=12)).pack(anchor="w", padx=12, pady=(0, 12))
 
         # Results remain visually separate from setup, with generous gutters.
         main = ctk.CTkFrame(
@@ -4760,7 +4785,7 @@ class App(ctk.CTk):
 
         self.header = ctk.CTkLabel(
             content, text=T("Sökresultat"),
-            font=ctk.CTkFont(size=16, weight="bold"), text_color=p["text"],
+            font=ctk.CTkFont(size=18, weight="bold"), text_color=p["text"],
         )
         self.header.grid(row=0, column=0, sticky="w")
         self.update_btn = ctk.CTkButton(
@@ -4776,7 +4801,7 @@ class App(ctk.CTk):
         self.status = ctk.CTkLabel(
             sub, text=T("Redo. Välj titlar och plats i panelen till vänster."),
             text_color=p["muted"], anchor="w", justify="left", wraplength=900,
-            font=ctk.CTkFont(size=12),
+            font=ctk.CTkFont(size=13),
         )
         self.status.grid(row=0, column=0, sticky="ew")
         self.bind_wrap(self.status, sub, inset=28, minimum=180)
@@ -4786,7 +4811,7 @@ class App(ctk.CTk):
         self.bar.grid_remove()
         self.digest = ctk.CTkLabel(
             sub, text="", anchor="w", text_color=p["quiet"], wraplength=900,
-            justify="left", font=ctk.CTkFont(size=12),
+            justify="left", font=ctk.CTkFont(size=13),
         )
         self.digest.grid(row=2, column=0, sticky="ew", pady=(4, 0))
         self.bind_wrap(self.digest, sub, inset=28, minimum=180)
@@ -4805,7 +4830,7 @@ class App(ctk.CTk):
         self.fq.trace_add("write", lambda *_: self.debounce())
         self.fq_entry = ctk.CTkEntry(
             tb, textvariable=self.fq, placeholder_text=T("Filtrera resultat…"),
-            width=180, height=38, corner_radius=9,
+            width=220, height=42, corner_radius=10,
             fg_color=p["surface_alt"], border_color=p["border"],
             text_color=p["text"], placeholder_text_color=p["quiet"],
         )
@@ -4828,7 +4853,7 @@ class App(ctk.CTk):
         toolbar_actions = ctk.CTkFrame(content, fg_color="transparent")
         toolbar_actions.grid(row=4, column=0, sticky="ew", pady=(0, 8))
         self.more_btn = ctk.CTkButton(
-            toolbar_actions, text="Fler filter ▾", width=116, height=32,
+            toolbar_actions, text="Fler filter ▾", width=132, height=38,
             corner_radius=8, fg_color=p["surface_alt"], hover_color=p["surface_hover"],
             text_color=p["text"], command=self.toggle_filters,
         )
@@ -4836,7 +4861,7 @@ class App(ctk.CTk):
         self.count = ctk.CTkLabel(toolbar_actions, text="", text_color=p["quiet"])
         self.count.pack(side="right")
         self.hide_toolbar_btn = ctk.CTkButton(
-            toolbar_actions, text="Dölj filter", width=94, height=32,
+            toolbar_actions, text="Dölj filter", width=108, height=38,
             corner_radius=8, fg_color="transparent", border_width=1,
             border_color=p["border"], text_color=p["muted"], command=self.toggle_toolbar,
         )
@@ -4844,7 +4869,7 @@ class App(ctk.CTk):
         self.collapsed_toolbar = ctk.CTkFrame(content, fg_color="transparent")
         self.collapsed_toolbar.grid(row=3, column=0, sticky="ew", pady=(0, 8))
         self.show_toolbar_btn = ctk.CTkButton(
-            self.collapsed_toolbar, text="Visa filter och sortering ▾", width=210,
+            self.collapsed_toolbar, text="Visa filter och sortering ▾", width=230,
             fg_color=p["surface_alt"], hover_color=p["surface_hover"],
             text_color=p["text"], command=self.toggle_toolbar,
         )
@@ -4899,7 +4924,7 @@ class App(ctk.CTk):
         self.dist_menu.pack(side="left")
         self.home_info = ctk.CTkLabel(
             tb3, text="", text_color=p["muted"], wraplength=250,
-            justify="left", font=ctk.CTkFont(size=12),
+            justify="left", font=ctk.CTkFont(size=13),
         )
         self.home_info.pack(side="left", fill="x", expand=True, padx=12)
         self.bind_wrap(self.home_info, tb3, inset=430, minimum=160)
