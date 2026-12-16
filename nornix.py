@@ -97,6 +97,8 @@ EN = {
     "ARBETSYTA": "WORKSPACE", "ANPASSA": "PERSONALIZE",
     "Nya möjligheter, samlade.": "New opportunities, organized.",
     "Välj arbetsområde": "Choose work area",
+    "Sökinställningar": "Search settings",
+    "Anpassa vad Nornix ska leta efter.": "Choose what Nornix should look for.",
     "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
     "{} kommuner valda": "{} municipalities selected",
     "ANNONSINFORMATION": "JOB DETAILS", "ANNONSTEXT": "JOB DESCRIPTION",
@@ -3991,7 +3993,7 @@ class App(ctk.CTk):
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1000, 650)
+        self.minsize(1120, 700)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
@@ -4114,7 +4116,7 @@ class App(ctk.CTk):
         ).pack(anchor="w", padx=12, pady=(15, 5))
 
     def set_sidebar_page(self, page):
-        """Show one of the persistent Search, Tools or Settings side panels."""
+        """Switch the contextual control panel without disturbing the results workspace."""
         if page not in self.sidebar_pages:
             return
         self.sidebar_pages[page].tkraise()
@@ -4125,6 +4127,12 @@ class App(ctk.CTk):
                 text_color=self.ui["accent_text"] if active else self.ui["muted"],
                 hover_color=self.ui["surface_hover"],
             )
+        if hasattr(self, "panel_title"):
+            self.panel_title.configure(text=T({
+                "search": "Sökinställningar",
+                "tools": "Verktyg",
+                "settings": "Inställningar",
+            }[page]))
         self.current_sidebar_page = page
 
     def build(self):
@@ -4171,7 +4179,6 @@ class App(ctk.CTk):
                 corner_radius=9, fg_color="transparent",
                 hover_color=p["surface_hover"], text_color=p["muted"],
                 font=ctk.CTkFont(size=12, weight="bold"),
-                border_spacing=12,
             )
             button.pack(side="left", padx=3)
             if page:
