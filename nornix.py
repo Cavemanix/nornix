@@ -4280,7 +4280,7 @@ class App(ctk.CTk):
         self.workspace_caption.pack(anchor="w", pady=(1, 0))
 
         self.nav_start = ctk.CTkButton(
-            topbar, text=T("Sök nu"), command=self.search_now, height=38, width=112,
+            topbar, text=T("Sök nu"), command=self.search_now, height=38, width=142,
             corner_radius=10, fg_color=p["accent"], hover_color=p["accent_hover"],
             text_color=p["on_accent"], font=ctk.CTkFont(size=12, weight="bold"),
         )
@@ -4545,14 +4545,6 @@ class App(ctk.CTk):
                       command=lambda: webbrowser.open(SITE_URL)).pack(side="right", padx=12, pady=(0, 12))
         ctk.CTkLabel(s3, text="F5 söker · Ctrl+F filtrerar · Ctrl+Z ångrar dölj",
                      text_color=p["quiet"], font=ctk.CTkFont(size=10)).pack(anchor="w", padx=12, pady=(0, 12))
-
-        self.btn = ctk.CTkButton(
-            left, text="Sök nya jobb", height=44, corner_radius=10,
-            font=ctk.CTkFont(size=14, weight="bold"), command=self.start,
-            fg_color=p["accent"], hover_color=p["accent_hover"],
-            text_color=p["on_accent"],
-        )
-        self.btn.grid(row=2, column=0, sticky="ew", padx=14, pady=(5, 14))
 
         # Results remain visually separate from setup, with generous gutters.
         main = ctk.CTkFrame(
@@ -4852,7 +4844,7 @@ class App(ctk.CTk):
             self.last_titles, self.last_args = titles, a
         self.searching = True
         self.cancel.clear()
-        self.btn.configure(text="Avbryt sökning", fg_color=self.ui["danger"], hover_color=self.ui["danger"])
+        self.nav_start.configure(text=T("Avbryt sökning"), fg_color=self.ui["danger"], hover_color=self.ui["danger"])
         self.token += 1
         if not probe:
             self.list.clear()
@@ -4984,7 +4976,7 @@ class App(ctk.CTk):
                     self.show(*rest)
                 elif kind == "probed":
                     self.searching = False
-                    self.btn.configure(text="Sök nya jobb", fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
+                    self.nav_start.configure(text=T("Sök nu"), fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
                     self.bar.set(1)
                     self.bar.grid_remove()
                     self.refresh_status()
@@ -5045,7 +5037,7 @@ class App(ctk.CTk):
         self.refresh_status()
         self.apply_distances()
         self.jobs = jobs
-        self.btn.configure(text="Sök nya jobb", fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
+        self.nav_start.configure(text=T("Sök nu"), fg_color=self.ui["accent"], hover_color=self.ui["accent_hover"])
         self.bar.set(1)
         self.bar.grid_remove()
         n_new = sum(1 for j in jobs if j.get("new"))
