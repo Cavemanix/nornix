@@ -151,6 +151,9 @@ EN = {
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
     "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Sökresultat": "Search results", "Sparat": "Saved", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
+    "Sök, filtrera och hitta relevanta möjligheter.": "Search, filter and discover relevant opportunities.",
+    "Dina verktyg för att organisera och förfina jobbsökningen.": "Tools to organise and refine your job search.",
+    "Anpassa hur Nornix fungerar på den här datorn.": "Customise how Nornix works on this computer.",
     "Personliga verktyg och genvägar för din jobbsökning.": "Personal tools and shortcuts for your job search.",
     "Styr hur Nornix fungerar och ser ut på den här datorn.": "Control how Nornix works and looks on this computer.",
     "Lägg till arbetsgivares publika karriärsidor och testa vilka som går att läsa.": "Add employers' public career pages and test which ones can be read.",
@@ -4225,7 +4228,6 @@ class App(ctk.CTk):
                 fg_color="transparent", hover_color=p["surface_hover"],
                 text_color=p["quiet"],
                 font=ctk.CTkFont(size=10, weight="bold"),
-                border_spacing=2,
             )
             button.pack(fill="x", padx=8, pady=4)
             if page:
@@ -5203,13 +5205,14 @@ class App(ctk.CTk):
         listing = self.list
         p = self.ui
         fav = bool(j.get("fav"))
-        card_bg = p["surface_alt"]
-        border = p["warning"] if fav else p["border"]
+        # Use a continuous, low-noise result list instead of a stack of outlined cards.
+        # Separators establish grouping; a subtle accent remains reserved for metadata.
+        card_bg = p["canvas"]
         card = TkFrame(
-            listing.inner, bg=card_bg, padx=16, pady=13,
-            highlightthickness=1, highlightbackground=border,
+            listing.inner, bg=card_bg, padx=18, pady=13,
+            highlightthickness=0,
         )
-        card.pack(fill="x", padx=5, pady=5)
+        card.pack(fill="x", padx=0, pady=0)
         card.grid_columnconfigure(0, weight=1)
 
         title = TkLabel(
@@ -5340,6 +5343,7 @@ class App(ctk.CTk):
         track_button.configure(command=lambda: self.track_from_card(j, track_button))
         track_button.pack(side="left", padx=(5, 0))
         self.card_refs.append({"j": j, "card": card, "meta": meta, "star": star, "chip": fav_chip})
+        TkFrame(listing.inner, bg=p["border"], height=1).pack(fill="x", padx=16, pady=0)
 
     # --- matchning & följda arbetsgivare
     def annotate(self, jobs):
@@ -5373,10 +5377,7 @@ class App(ctk.CTk):
         for r in self.card_refs:
             try:
                 fav = bool(r["j"].get("fav"))
-                r["card"].configure(
-                    highlightthickness=1,
-                    highlightbackground=self.ui["warning"] if fav else self.ui["border"],
-                )
+                r["card"].configure(highlightthickness=0)
                 if r["star"] is not None:
                     r["star"].configure(text="★" if fav else "☆")
                 if fav and r["chip"] is None:
@@ -5449,13 +5450,13 @@ class App(ctk.CTk):
 
     def refresh_track_label(self):
         due = self.track_due()
-        label = T("📋 Ansökningar") + f" ({len(self.track)})"
+        label = f"▤\n{T('Sparat')}\n{len(self.track)}"
         if due:
-            label += f"  ⏰ {len(due)}"
+            label = f"▤\n{T('Sparat')}\n{len(due)} !"
         self.track_btn.configure(
             text=label,
             fg_color=self.ui["warning_surface"] if due else "transparent",
-            text_color=self.ui["warning"] if due else self.ui["muted"],
+            text_color=self.ui["warning"] if due else self.ui["quiet"],
         )
 
     def announce_due(self):
