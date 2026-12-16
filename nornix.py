@@ -3283,7 +3283,7 @@ class CustomDialog(ctk.CTkToplevel):
         fr.pack(fill="x", padx=8, pady=(0, 10))
         for i, (name, url) in enumerate(SUGGESTED_EMPLOYERS):
             button = ctk.CTkButton(
-                fr, text=name, height=30, width=110, corner_radius=7,
+                fr, text=name, height=38, width=120, corner_radius=9,
                 fg_color=p["surface_alt"], hover_color=p["surface_hover"],
                 text_color=p["text"], font=ctk.CTkFont(size=12),
                 command=lambda name=name, url=url: self.add(name, url),
