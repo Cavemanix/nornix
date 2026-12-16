@@ -2213,8 +2213,12 @@ class DetailDialog(ctk.CTkToplevel):
             new_badge.pack(side="right")
             ctk.CTkLabel(new_badge, text=T("NY"), text_color=p["success"],
                          font=ctk.CTkFont(size=10, weight="bold")).pack(padx=8, pady=4)
-        ctk.CTkLabel(hero, text=j["title"], font=ctk.CTkFont(size=22, weight="bold"),
-                     text_color=p["text"], wraplength=730, justify="left").pack(anchor="w", padx=18)
+        detail_title = ctk.CTkLabel(
+            hero, text=j["title"], font=ctk.CTkFont(size=23, weight="bold"),
+            text_color=p["text"], wraplength=730, justify="left",
+        )
+        detail_title.pack(anchor="w", padx=18)
+        app.bind_wrap(detail_title, hero, inset=42, minimum=280)
         company_line = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
         ctk.CTkLabel(hero, text=company_line, text_color=p["muted"],
                      font=ctk.CTkFont(size=13)).pack(anchor="w", padx=18, pady=(5, 16))
@@ -2272,9 +2276,12 @@ class DetailDialog(ctk.CTkToplevel):
             ctk.CTkLabel(cell, text=T(key).upper(), text_color=p["quiet"],
                          font=ctk.CTkFont(size=9, weight="bold")).pack(anchor="w", padx=11, pady=(8, 2))
             value_color = p["danger"] if key == "Uteslutna ord" else p["text"]
-            ctk.CTkLabel(cell, text=value, text_color=value_color, anchor="w",
-                         justify="left", wraplength=340,
-                         font=ctk.CTkFont(size=12)).pack(anchor="w", padx=11, pady=(0, 9))
+            value_label = ctk.CTkLabel(
+                cell, text=value, text_color=value_color, anchor="w",
+                justify="left", wraplength=300, font=ctk.CTkFont(size=12),
+            )
+            value_label.pack(anchor="w", fill="x", padx=11, pady=(0, 9))
+            app.bind_wrap(value_label, cell, inset=32, minimum=140)
 
         apply = [x for x in (det.get("apply_url"), det.get("apply_email"), det.get("apply_info")) if x]
         if apply:
@@ -2282,8 +2289,13 @@ class DetailDialog(ctk.CTkToplevel):
             application.pack(fill="x", pady=(0, 10))
             ctk.CTkLabel(application, text=T("Ansökningsinformation"),
                          text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=12, pady=(8, 2))
-            ctk.CTkLabel(application, text="  ·  ".join(a[:100] for a in apply),
-                         text_color=p["muted"], wraplength=730, justify="left").pack(anchor="w", padx=12, pady=(0, 9))
+            apply_label = ctk.CTkLabel(
+                application, text="  ·  ".join(a[:100] for a in apply),
+                text_color=p["muted"], wraplength=680, justify="left",
+                font=ctk.CTkFont(size=12),
+            )
+            apply_label.pack(anchor="w", fill="x", padx=12, pady=(0, 9))
+            app.bind_wrap(apply_label, application, inset=34, minimum=220)
 
         actions = ctk.CTkFrame(info_scroll, fg_color="transparent")
         actions.pack(fill="x", pady=(0, 8))
@@ -2415,8 +2427,12 @@ class MyDialog(ctk.CTkToplevel):
             card.pack(fill="x", padx=8, pady=7)
             ctk.CTkLabel(card, text=title, font=ctk.CTkFont(size=13, weight="bold"),
                          text_color=p["text"]).pack(anchor="w", padx=13, pady=(11, 2))
-            ctk.CTkLabel(card, text=hint, text_color=p["muted"], font=ctk.CTkFont(size=11),
-                         wraplength=680, justify="left").pack(anchor="w", padx=13)
+            hint_label = ctk.CTkLabel(
+                card, text=hint, text_color=p["muted"], font=ctk.CTkFont(size=12),
+                wraplength=640, justify="left",
+            )
+            hint_label.pack(anchor="w", fill="x", padx=13)
+            app.bind_wrap(hint_label, card, inset=40, minimum=220)
             tb = ctk.CTkTextbox(card, height=height, corner_radius=8,
                                 fg_color=p["surface"], border_color=p["border"],
                                 text_color=p["text"])
@@ -2446,9 +2462,13 @@ class MyDialog(ctk.CTkToplevel):
         intro.pack(fill="x", padx=8, pady=7)
         ctk.CTkLabel(intro, text="Arbetsgivare jag följer",
                      font=ctk.CTkFont(size=13, weight="bold"), text_color=p["text"]).pack(anchor="w", padx=13, pady=(11, 2))
-        ctk.CTkLabel(intro, text="Ett namn per rad. Det räcker med en del av namnet. Deras annonser markeras med en stjärna och kan filtreras fram i sökresultaten.",
-                     text_color=p["muted"], font=ctk.CTkFont(size=11), wraplength=680,
-                     justify="left").pack(anchor="w", padx=13)
+        follow_hint = ctk.CTkLabel(
+            intro, text="Ett namn per rad. Det räcker med en del av namnet. Deras annonser markeras med en stjärna och kan filtreras fram i sökresultaten.",
+            text_color=p["muted"], font=ctk.CTkFont(size=12), wraplength=640,
+            justify="left",
+        )
+        follow_hint.pack(anchor="w", fill="x", padx=13)
+        app.bind_wrap(follow_hint, intro, inset=40, minimum=220)
         self.follow = ctk.CTkTextbox(intro, height=145, corner_radius=8,
                                      fg_color=p["surface"], border_color=p["border"],
                                      text_color=p["text"])
@@ -3205,16 +3225,18 @@ class CustomDialog(ctk.CTkToplevel):
         info = ctk.CTkFrame(self, fg_color=p["surface"], corner_radius=10,
                             border_width=1, border_color=p["border"])
         info.pack(fill="x", padx=22, pady=7)
-        ctk.CTkLabel(
+        source_intro = ctk.CTkLabel(
             info,
             text="En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. "
                  "Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio "
                  "och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen domän kan du skriva "
                  "till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd Testa för att "
                  "kontrollera vilka sidor som fungerar.",
-            text_color=p["muted"], wraplength=680, justify="left",
-            font=ctk.CTkFont(size=11),
-        ).pack(anchor="w", padx=14, pady=12)
+            text_color=p["muted"], wraplength=640, justify="left",
+            font=ctk.CTkFont(size=12),
+        )
+        source_intro.pack(anchor="w", fill="x", padx=14, pady=12)
+        app.bind_wrap(source_intro, info, inset=38, minimum=220)
 
         editor = ctk.CTkFrame(self, fg_color=p["surface"], corner_radius=10,
                               border_width=1, border_color=p["border"])
@@ -3249,10 +3271,13 @@ class CustomDialog(ctk.CTkToplevel):
         status.pack(fill="both", expand=True, padx=22, pady=7)
         ctk.CTkLabel(status, text="TESTRESULTAT",
                      text_color=p["quiet"], font=ctk.CTkFont(size=9, weight="bold")).pack(anchor="w", padx=12, pady=(9, 3))
-        self.out = ctk.CTkLabel(status, text="Testa dina sidor för att se vilka som kan läsas.",
-                                justify="left", anchor="nw", wraplength=680,
-                                text_color=p["muted"])
+        self.out = ctk.CTkLabel(
+            status, text="Testa dina sidor för att se vilka som kan läsas.",
+            justify="left", anchor="nw", wraplength=640, text_color=p["muted"],
+            font=ctk.CTkFont(size=12),
+        )
         self.out.pack(fill="both", expand=True, padx=12, pady=(0, 10))
+        app.bind_wrap(self.out, status, inset=36, minimum=220)
 
         footer = ctk.CTkFrame(self, fg_color=p["sidebar"], corner_radius=0,
                               border_width=1, border_color=p["border"])
@@ -3749,8 +3774,12 @@ class WelcomeDialog(ctk.CTkToplevel):
         ctk.CTkLabel(hero, text="Välkommen till Nornix",
                      font=ctk.CTkFont(size=24, weight="bold"),
                      text_color=p["text"]).pack(anchor="w", padx=16, pady=(16, 4))
-        ctk.CTkLabel(hero, text="Samla nya jobbannonser från flera källor och håll ordning på nästa steg.",
-                     text_color=p["muted"], wraplength=480, justify="left").pack(anchor="w", padx=16, pady=(0, 15))
+        welcome_intro = ctk.CTkLabel(
+            hero, text="Samla nya jobbannonser från flera källor och håll ordning på nästa steg.",
+            text_color=p["muted"], wraplength=460, justify="left", font=ctk.CTkFont(size=12),
+        )
+        welcome_intro.pack(anchor="w", fill="x", padx=16, pady=(0, 15))
+        app.bind_wrap(welcome_intro, hero, inset=42, minimum=220)
 
         language = ctk.CTkFrame(content, fg_color=p["surface"], corner_radius=10)
         language.pack(fill="x", padx=5, pady=6)
@@ -3768,9 +3797,13 @@ class WelcomeDialog(ctk.CTkToplevel):
         titles.pack(fill="x", padx=5, pady=6)
         ctk.CTkLabel(titles, text="VILKA JOBBTITLAR SÖKER DU?",
                      text_color=p["quiet"], font=ctk.CTkFont(size=9, weight="bold")).pack(anchor="w", padx=12, pady=(10, 2))
-        ctk.CTkLabel(titles, text="Skriv en titel per rad eller separera med komma, till exempel Projektledare, Ekonom.",
-                     text_color=p["muted"], wraplength=480, justify="left",
-                     font=ctk.CTkFont(size=11)).pack(anchor="w", padx=12)
+        title_help = ctk.CTkLabel(
+            titles, text="Skriv en titel per rad eller separera med komma, till exempel Projektledare, Ekonom.",
+            text_color=p["muted"], wraplength=460, justify="left",
+            font=ctk.CTkFont(size=12),
+        )
+        title_help.pack(anchor="w", fill="x", padx=12)
+        app.bind_wrap(title_help, titles, inset=36, minimum=220)
         self.box = ctk.CTkTextbox(titles, height=100, corner_radius=8,
                                   fg_color=p["surface_alt"], border_color=p["border"],
                                   text_color=p["text"])
@@ -3794,9 +3827,12 @@ class WelcomeDialog(ctk.CTkToplevel):
             "2. Tryck på Sök nya jobb längst ner i sidomenyn.",
             "3. Öppna en annons för mer information, följ arbetsgivare eller spara ansökan.",
         ):
-            ctk.CTkLabel(steps, text=line, text_color=p["muted"],
-                         wraplength=480, justify="left",
-                         font=ctk.CTkFont(size=11)).pack(anchor="w", padx=13, pady=3)
+            step_label = ctk.CTkLabel(
+                steps, text=line, text_color=p["muted"],
+                wraplength=460, justify="left", font=ctk.CTkFont(size=12),
+            )
+            step_label.pack(anchor="w", fill="x", padx=13, pady=3)
+            app.bind_wrap(step_label, steps, inset=36, minimum=220)
 
         footer = ctk.CTkFrame(self, fg_color=p["sidebar"], corner_radius=0,
                               border_width=1, border_color=p["border"])
@@ -3853,9 +3889,12 @@ class HelpDialog(ctk.CTkToplevel):
             marker.pack(side="left")
             ctk.CTkLabel(row, text=T(heading), font=ctk.CTkFont(size=13, weight="bold"),
                          text_color=p["text"]).pack(side="left", padx=9)
-            ctk.CTkLabel(card, text=T(body), text_color=p["muted"],
-                         wraplength=540, justify="left",
-                         font=ctk.CTkFont(size=11)).pack(anchor="w", padx=49, pady=(0, 13))
+            body_label = ctk.CTkLabel(
+                card, text=T(body), text_color=p["muted"],
+                wraplength=520, justify="left", font=ctk.CTkFont(size=12),
+            )
+            body_label.pack(anchor="w", fill="x", padx=49, pady=(0, 13))
+            app.bind_wrap(body_label, card, inset=76, minimum=220)
         ctk.CTkButton(sc, text="ℹ Källor och rättvis användning",
                       fg_color=p["surface_alt"], hover_color=p["surface_hover"],
                       text_color=p["text"],
@@ -3881,9 +3920,13 @@ class SourcesInfoDialog(ctk.CTkToplevel):
         ctk.CTkLabel(sc, text="Källor och rättvis användning",
                      font=ctk.CTkFont(size=23, weight="bold"),
                      text_color=p["text"]).pack(anchor="w", padx=5, pady=(2, 3))
-        ctk.CTkLabel(sc, text="Så hämtar Nornix annonser, vad varje källa tillför och vilka begränsningar som gäller.",
-                     text_color=p["muted"], wraplength=620, justify="left",
-                     font=ctk.CTkFont(size=11)).pack(anchor="w", padx=5, pady=(0, 12))
+        info_intro = ctk.CTkLabel(
+            sc, text="Så hämtar Nornix annonser, vad varje källa tillför och vilka begränsningar som gäller.",
+            text_color=p["muted"], wraplength=600, justify="left",
+            font=ctk.CTkFont(size=12),
+        )
+        info_intro.pack(anchor="w", fill="x", padx=5, pady=(0, 12))
+        app.bind_wrap(info_intro, sc, inset=30, minimum=240)
         for name, badge, description in SOURCE_INFO:
             card = ctk.CTkFrame(sc, fg_color=p["surface"], corner_radius=10,
                                 border_width=1, border_color=p["border"])
@@ -3895,9 +3938,12 @@ class SourcesInfoDialog(ctk.CTkToplevel):
             status_color = p["warning"] if badge[0] in "⚠🚫" else p["success"]
             ctk.CTkLabel(top, text=T(badge), text_color=status_color,
                          font=ctk.CTkFont(size=10, weight="bold")).pack(side="right")
-            ctk.CTkLabel(card, text=T(description), text_color=p["muted"],
-                         wraplength=620, justify="left",
-                         font=ctk.CTkFont(size=10)).pack(anchor="w", padx=13, pady=(2, 11))
+            description_label = ctk.CTkLabel(
+                card, text=T(description), text_color=p["muted"],
+                wraplength=600, justify="left", font=ctk.CTkFont(size=12),
+            )
+            description_label.pack(anchor="w", fill="x", padx=13, pady=(2, 11))
+            app.bind_wrap(description_label, card, inset=38, minimum=220)
 
         fair = ctk.CTkFrame(sc, fg_color=p["surface_alt"], corner_radius=10,
                             border_width=1, border_color=p["border"])
@@ -3905,9 +3951,12 @@ class SourcesInfoDialog(ctk.CTkToplevel):
         ctk.CTkLabel(fair, text="SÅ GÅR NORNIX FÖRSIKTIGT FRAM",
                      text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold")).pack(anchor="w", padx=13, pady=(11, 5))
         for line in FAIR_USE:
-            ctk.CTkLabel(fair, text="•  " + T(line), text_color=p["muted"],
-                         wraplength=620, justify="left",
-                         font=ctk.CTkFont(size=10)).pack(anchor="w", padx=13, pady=3)
+            fair_label = ctk.CTkLabel(
+                fair, text="•  " + T(line), text_color=p["muted"],
+                wraplength=600, justify="left", font=ctk.CTkFont(size=12),
+            )
+            fair_label.pack(anchor="w", fill="x", padx=13, pady=3)
+            app.bind_wrap(fair_label, fair, inset=38, minimum=220)
         ctk.CTkLabel(fair, text="", height=5).pack()
         self.lift()
         self.focus()
