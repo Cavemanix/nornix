@@ -4156,25 +4156,55 @@ class App(ctk.CTk):
         self.status.configure(text=f"⚠ Ett fel inträffade – se felrapport.txt ({exc})", text_color="#f87171")
 
     def section(self, parent, text):
-        """Consistent low-noise section label for the sidebar panels."""
+        """A consistent, legible section label with enough separation to scan."""
         ctk.CTkLabel(
             parent, text=T(text).upper(),
-            font=ctk.CTkFont(size=10, weight="bold"),
+            font=ctk.CTkFont(size=11, weight="bold"),
             text_color=self.ui["quiet"],
-        ).pack(anchor="w", padx=12, pady=(15, 5))
+        ).pack(anchor="w", padx=14, pady=(18, 7))
+
+    @staticmethod
+    def bind_wrap(label, container, inset=32, minimum=180):
+        """Keep explanatory text inside its real parent width when the window changes."""
+        def update(_event=None):
+            try:
+                width = container.winfo_width()
+                if width > 1 and label.winfo_exists():
+                    label.configure(wraplength=max(minimum, width - inset))
+            except (tk.TclError, AttributeError):
+                pass
+        container.bind("<Configure>", update, add="+")
+        label.bind("<Map>", update, add="+")
+        label.after_idle(update)
+        return label
+
+    def _update_nav_styles(self):
+        if not hasattr(self, "nav_items"):
+            return
+        due = bool(self.track_due()) if hasattr(self, "track") else False
+        p = self.ui
+        for key, item in self.nav_items.items():
+            active = item["page"] == getattr(self, "current_sidebar_page", None)
+            warning = key == "saved" and due
+            if warning:
+                bg, border, icon_bg = p["warning_surface"], p["warning"], p["warning_surface"]
+                icon_fg, text_fg = p["warning"], p["warning"]
+            elif active:
+                bg, border, icon_bg = p["accent_soft"], p["accent"], p["accent"]
+                icon_fg, text_fg = p["on_accent"], p["accent_text"]
+            else:
+                bg, border, icon_bg = p["surface"], p["border"], p["surface_alt"]
+                icon_fg, text_fg = p["muted"], p["muted"]
+            item["tile"].configure(fg_color=bg, border_color=border)
+            item["icon_box"].configure(fg_color=icon_bg)
+            item["glyph"].configure(text_color=icon_fg)
+            item["caption"].configure(text_color=text_fg)
 
     def set_sidebar_page(self, page):
         """Switch between the application's distinct workspaces."""
         if page not in self.sidebar_pages:
             return
         self.sidebar_pages[page].tkraise()
-        for key, button in self.sidebar_page_buttons.items():
-            active = key == page
-            button.configure(
-                fg_color=self.ui["accent_soft"] if active else "transparent",
-                text_color=self.ui["accent_text"] if active else self.ui["quiet"],
-                hover_color=self.ui["surface_hover"],
-            )
         titles = {
             "search": ("Sök jobb", "Sök, filtrera och hitta relevanta möjligheter."),
             "tools": ("Verktyg", "Dina verktyg för att organisera och förfina jobbsökningen."),
@@ -4188,6 +4218,7 @@ class App(ctk.CTk):
         else:
             self.nav_start.grid_remove()
         self.current_sidebar_page = page
+        self._update_nav_styles()
 
     def search_now(self):
         """The global primary action always returns to the search workspace."""
@@ -4197,14 +4228,14 @@ class App(ctk.CTk):
     def build(self):
         st = self.settings
         p = self.ui
-        self.grid_columnconfigure(0, weight=0, minsize=82)
+        self.grid_columnconfigure(0, weight=0, minsize=108)
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
 
         # ---------- Slim application rail: navigation is persistent but quiet.
         rail = ctk.CTkFrame(
-            self, width=82, corner_radius=0, fg_color=p["sidebar"],
+            self, width=108, corner_radius=0, fg_color=p["sidebar"],
             border_width=0,
         )
         rail.grid(row=0, column=0, rowspan=2, sticky="nsw")
@@ -4226,38 +4257,67 @@ class App(ctk.CTk):
         ).pack(expand=True)
 
         self.sidebar_page_buttons = {}
+        self.nav_items = {}
 
-        def nav_button(glyph, label, command, page=None):
-            button = ctk.CTkButton(
-                rail_nav, text=f"{glyph}\n{T(label)}", command=command,
-                width=64, height=58, corner_radius=12,
-                fg_color="transparent", hover_color=p["surface_hover"],
-                text_color=p["quiet"],
-                font=ctk.CTkFont(size=10, weight="bold"),
+        def nav_button(parent, key, glyph, label, command, page=None):
+            """A separated icon tile with a full-size, readable caption."""
+            tile = ctk.CTkFrame(
+                parent, width=92, height=76, corner_radius=12,
+                fg_color=p["surface"], border_width=1, border_color=p["border"],
             )
-            button.pack(fill="x", padx=8, pady=4)
+            tile.pack(fill="x", padx=8, pady=4)
+            tile.pack_propagate(False)
+            icon_box = ctk.CTkFrame(
+                tile, width=32, height=30, corner_radius=9,
+                fg_color=p["surface_alt"],
+            )
+            icon_box.pack(pady=(7, 3))
+            icon_box.pack_propagate(False)
+            glyph_label = ctk.CTkLabel(
+                icon_box, text=glyph, font=ctk.CTkFont(size=19, weight="bold"),
+                text_color=p["muted"],
+            )
+            glyph_label.pack(expand=True)
+            caption = ctk.CTkLabel(
+                tile, text=T(label), font=ctk.CTkFont(size=11, weight="bold"),
+                text_color=p["muted"], anchor="center",
+            )
+            caption.pack(fill="x", padx=2, pady=(0, 5))
+            item = {
+                "tile": tile, "icon_box": icon_box, "glyph": glyph_label,
+                "caption": caption, "page": page, "key": key,
+            }
+            self.nav_items[key] = item
+
+            def hover(_event=None):
+                tile.configure(fg_color=p["surface_hover"], border_color=p["accent"])
+                if not (page and page == getattr(self, "current_sidebar_page", None)):
+                    icon_box.configure(fg_color=p["surface_hover"])
+
+            def leave(_event=None):
+                self._update_nav_styles()
+
+            for widget in (tile, icon_box, glyph_label, caption):
+                widget.bind("<Button-1>", lambda _event, action=command: action(), add="+")
+                widget.bind("<Enter>", hover, add="+")
+                widget.bind("<Leave>", leave, add="+")
             if page:
-                self.sidebar_page_buttons[page] = button
-            return button
+                self.sidebar_page_buttons[page] = tile
+            return tile
 
         rail_nav = ctk.CTkFrame(rail, fg_color="transparent")
         rail_nav.grid(row=1, column=0, sticky="new")
-        self.nav_search = nav_button("⌕", "Sök", lambda: self.set_sidebar_page("search"), "search")
-        self.track_btn = nav_button("▤", "Sparat", self.open_track)
-        self.nav_radar = nav_button("◉", "Radar", lambda: RadarDialog(self))
-        self.nav_tools = nav_button("⌘", "Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
+        self.nav_search = nav_button(rail_nav, "search", "⌕", "Sök", lambda: self.set_sidebar_page("search"), "search")
+        self.track_btn = nav_button(rail_nav, "saved", "▤", "Sparat", self.open_track)
+        self.nav_radar = nav_button(rail_nav, "radar", "◉", "Radar", lambda: RadarDialog(self))
+        separator = ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0)
+        separator.pack(fill="x", padx=16, pady=(9, 7))
+        self.nav_tools = nav_button(rail_nav, "tools", "⌘", "Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
 
         rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
         rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
-        self.nav_settings = ctk.CTkButton(
-            rail_footer, text=f"⚙\n{T('Inställn.')}", command=lambda: self.set_sidebar_page("settings"),
-            width=64, height=58, corner_radius=12,
-            fg_color="transparent", hover_color=p["surface_hover"],
-            text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold"),
-        )
-        self.nav_settings.pack(padx=8, pady=4)
-        self.sidebar_page_buttons["settings"] = self.nav_settings
-
+        self.nav_settings = nav_button(rail_footer, "settings", "⚙", "Inställningar",
+                                       lambda: self.set_sidebar_page("settings"), "settings")
         # ---------- Workspace header: context on the left, one primary action on the right.
         topbar = ctk.CTkFrame(
             self, height=68, corner_radius=0, fg_color=p["canvas"],
@@ -5451,11 +5511,11 @@ class App(ctk.CTk):
         label = f"▤\n{T('Sparat')}\n{len(self.track)}"
         if due:
             label = f"▤\n{T('Sparat')}\n{len(due)} !"
-        self.track_btn.configure(
-            text=label,
-            fg_color=self.ui["warning_surface"] if due else "transparent",
-            text_color=self.ui["warning"] if due else self.ui["quiet"],
-        )
+        if hasattr(self, "nav_items") and "saved" in self.nav_items:
+            self.nav_items["saved"]["caption"].configure(
+                text=f"{T('Sparat')} · {len(self.track)}" + (f"  {len(due)}!" if due else "")
+            )
+            self._update_nav_styles()
 
     def announce_due(self):
         due = self.track_due()
