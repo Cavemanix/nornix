@@ -4521,34 +4521,46 @@ class App(ctk.CTk):
         self.femp = tk.StringVar(value=T(pick("emp", EMP_OPTS)))
         self.fhrs = tk.StringVar(value=T(pick("hrs", HRS_OPTS)))
         self.fmatch = tk.StringVar(value=T(pick("mt", MATCH_OPTS)))
-        for var, values, width in (
-            (self.fdead, DEAD_OPTS, 190), (self.femp, EMP_OPTS, 170),
-            (self.fhrs, HRS_OPTS, 140), (self.fmatch, MATCH_OPTS, 135),
-        ):
+        filter_specs = (
+            (self.fdead, DEAD_OPTS, 168),
+            (self.femp, EMP_OPTS, 145),
+            (self.fhrs, HRS_OPTS, 120),
+            (self.fmatch, MATCH_OPTS, 120),
+        )
+        for column, (variable, values, width) in enumerate(filter_specs):
+            tb2.grid_columnconfigure(column, weight=1 if column == 0 else 0)
             ctk.CTkOptionMenu(
-                tb2, values=[T(value) for value in values], variable=var,
+                tb2, values=[T(value) for value in values], variable=variable,
                 width=width, command=lambda _: self.render(),
-            ).pack(side="left", padx=(0, 8))
+            ).grid(row=0, column=column, sticky="w", padx=(0, 8))
         self.ffav = tk.BooleanVar()
-        ctk.CTkSwitch(tb2, text="⭐ Bara mina arbetsgivare", variable=self.ffav, command=self.render).pack(side="left", padx=6)
+        ctk.CTkSwitch(
+            tb2, text="⭐ Bara mina arbetsgivare", variable=self.ffav,
+            command=self.render,
+        ).grid(row=1, column=0, columnspan=2, sticky="w", pady=(7, 0))
 
         tb3 = ctk.CTkFrame(content, fg_color="transparent")
         tb3.grid(row=6, column=0, sticky="ew", pady=(0, 8))
         self.fwork = tk.StringVar(value=T(pick("wm", WORK_OPTS)))
-        ctk.CTkOptionMenu(tb3, values=[T(value) for value in WORK_OPTS], variable=self.fwork,
-                          width=185, command=lambda _: self.render()).pack(side="left", padx=(0, 8))
+        ctk.CTkOptionMenu(
+            tb3, values=[T(value) for value in WORK_OPTS], variable=self.fwork,
+            width=165, command=lambda _: self.render(),
+        ).pack(side="left", padx=(0, 8))
         distance_options = DIST_MIN_OPTS if self.use_transit.get() else DIST_KM_OPTS
         self.fdist = tk.StringVar(value=T(pick("dist", distance_options)))
         self.dist_menu = ctk.CTkOptionMenu(
             tb3, values=[T(value) for value in distance_options],
-            variable=self.fdist, width=165, command=lambda _: self.render(),
+            variable=self.fdist, width=145, command=lambda _: self.render(),
         )
         self.dist_menu.pack(side="left")
-        self.home_info = ctk.CTkLabel(tb3, text="", text_color=p["quiet"])
-        self.home_info.pack(side="left", padx=12)
+        self.home_info = ctk.CTkLabel(
+            tb3, text="", text_color=p["quiet"], wraplength=250, justify="left",
+        )
+        self.home_info.pack(side="left", fill="x", expand=True, padx=12)
         ctk.CTkButton(
-            tb3, text="Återställ filter", width=130, fg_color="transparent",
-            border_width=1, border_color=p["border"], text_color=p["muted"],
+            tb3, text="Återställ filter", width=112, height=32,
+            fg_color="transparent", border_width=1,
+            border_color=p["border"], text_color=p["muted"],
             command=self.reset_filters,
         ).pack(side="right")
         self.tb2, self.tb3 = tb2, tb3
