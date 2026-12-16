@@ -150,7 +150,7 @@ EN = {
     "🩺 Testa alla källor": "🩺 Test all sources",
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
-    "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
+    "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Sökresultat": "Search results", "Sparat": "Saved", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
     "Personliga verktyg och genvägar för din jobbsökning.": "Personal tools and shortcuts for your job search.",
     "Styr hur Nornix fungerar och ser ut på den här datorn.": "Control how Nornix works and looks on this computer.",
     "Lägg till arbetsgivares publika karriärsidor och testa vilka som går att läsa.": "Add employers' public career pages and test which ones can be read.",
@@ -4155,7 +4155,7 @@ class App(ctk.CTk):
         ).pack(anchor="w", padx=12, pady=(15, 5))
 
     def set_sidebar_page(self, page):
-        """Switch between real application workspaces, not just the controls inside one page."""
+        """Switch between the application's distinct workspaces."""
         if page not in self.sidebar_pages:
             return
         self.sidebar_pages[page].tkraise()
@@ -4163,9 +4163,21 @@ class App(ctk.CTk):
             active = key == page
             button.configure(
                 fg_color=self.ui["accent_soft"] if active else "transparent",
-                text_color=self.ui["accent_text"] if active else self.ui["muted"],
+                text_color=self.ui["accent_text"] if active else self.ui["quiet"],
                 hover_color=self.ui["surface_hover"],
             )
+        titles = {
+            "search": ("Sök jobb", "Sök, filtrera och hitta relevanta möjligheter."),
+            "tools": ("Verktyg", "Dina verktyg för att organisera och förfina jobbsökningen."),
+            "settings": ("Inställningar", "Anpassa hur Nornix fungerar på den här datorn."),
+        }
+        title, caption = titles[page]
+        self.workspace_title.configure(text=T(title))
+        self.workspace_caption.configure(text=T(caption))
+        if page == "search":
+            self.nav_start.grid()
+        else:
+            self.nav_start.grid_remove()
         self.current_sidebar_page = page
 
     def search_now(self):
@@ -4176,70 +4188,100 @@ class App(ctk.CTk):
     def build(self):
         st = self.settings
         p = self.ui
-        self.grid_columnconfigure(0, weight=1)
+        self.grid_columnconfigure(0, weight=0, minsize=82)
+        self.grid_columnconfigure(1, weight=1)
+        self.grid_rowconfigure(0, weight=0)
         self.grid_rowconfigure(1, weight=1)
 
-        # ---------- Global application header
-        topbar = ctk.CTkFrame(
-            self, height=76, corner_radius=0, fg_color=p["sidebar"],
-            border_width=1, border_color=p["border"],
+        # ---------- Slim application rail: navigation is persistent but quiet.
+        rail = ctk.CTkFrame(
+            self, width=82, corner_radius=0, fg_color=p["sidebar"],
+            border_width=0,
         )
-        topbar.grid(row=0, column=0, sticky="ew")
-        topbar.grid_propagate(False)
-        topbar.grid_columnconfigure(1, weight=1)
+        rail.grid(row=0, column=0, rowspan=2, sticky="nsw")
+        rail.grid_propagate(False)
+        rail.grid_columnconfigure(0, weight=1)
+        rail.grid_rowconfigure(1, weight=1)
 
-        brand = ctk.CTkFrame(topbar, fg_color="transparent")
-        brand.grid(row=0, column=0, sticky="w", padx=(24, 34), pady=13)
-        mark = ctk.CTkFrame(brand, width=42, height=42, corner_radius=12, fg_color=p["accent"])
-        mark.pack(side="left")
+        brand = ctk.CTkFrame(rail, fg_color="transparent")
+        brand.grid(row=0, column=0, sticky="ew", padx=10, pady=(17, 22))
+        mark = ctk.CTkFrame(
+            brand, width=44, height=44, corner_radius=14,
+            fg_color=p["accent"],
+        )
+        mark.pack()
         mark.pack_propagate(False)
         ctk.CTkLabel(
-            mark, text="N", font=ctk.CTkFont(size=22, weight="bold"),
+            mark, text="N", font=ctk.CTkFont(size=23, weight="bold"),
             text_color=p["on_accent"],
         ).pack(expand=True)
-        brand_text = ctk.CTkFrame(brand, fg_color="transparent")
-        brand_text.pack(side="left", padx=11)
-        ctk.CTkLabel(
-            brand_text, text="Nornix", font=ctk.CTkFont(size=21, weight="bold"),
-            text_color=p["text"],
-        ).pack(anchor="w")
-        ctk.CTkLabel(
-            brand_text, text=T("JOBBÖVERSIKT"), font=ctk.CTkFont(size=9, weight="bold"),
-            text_color=p["quiet"],
-        ).pack(anchor="w", pady=(1, 0))
 
-        nav = ctk.CTkFrame(topbar, fg_color="transparent")
-        nav.grid(row=0, column=1, sticky="e", padx=22, pady=14)
+        self.sidebar_page_buttons = {}
 
-        def nav_button(label, command, page=None):
+        def nav_button(glyph, label, command, page=None):
             button = ctk.CTkButton(
-                nav, text=T(label), command=command, height=38,
-                corner_radius=9, fg_color="transparent",
-                hover_color=p["surface_hover"], text_color=p["muted"],
-                font=ctk.CTkFont(size=12, weight="bold"),
+                rail_nav, text=f"{glyph}\n{T(label)}", command=command,
+                width=64, height=58, corner_radius=12,
+                fg_color="transparent", hover_color=p["surface_hover"],
+                text_color=p["quiet"],
+                font=ctk.CTkFont(size=10, weight="bold"),
+                border_spacing=2,
             )
-            button.pack(side="left", padx=3)
+            button.pack(fill="x", padx=8, pady=4)
             if page:
                 self.sidebar_page_buttons[page] = button
             return button
 
-        self.sidebar_page_buttons = {}
-        self.nav_search = nav_button("Sök jobb", lambda: self.set_sidebar_page("search"), "search")
-        self.track_btn = nav_button("Ansökningar", self.open_track)
-        self.nav_radar = nav_button("Marknadsradar", lambda: RadarDialog(self))
-        self.nav_tools = nav_button("Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
-        self.nav_settings = nav_button("Inställningar", lambda: self.set_sidebar_page("settings"), "settings")
+        rail_nav = ctk.CTkFrame(rail, fg_color="transparent")
+        rail_nav.grid(row=1, column=0, sticky="new")
+        self.nav_search = nav_button("⌕", "Sök", lambda: self.set_sidebar_page("search"), "search")
+        self.track_btn = nav_button("▤", "Sparat", self.open_track)
+        self.nav_radar = nav_button("◉", "Radar", lambda: RadarDialog(self))
+        self.nav_tools = nav_button("⌘", "Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
+
+        rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
+        rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
+        self.nav_settings = ctk.CTkButton(
+            rail_footer, text="⚙\nInställn.", command=lambda: self.set_sidebar_page("settings"),
+            width=64, height=58, corner_radius=12,
+            fg_color="transparent", hover_color=p["surface_hover"],
+            text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold"),
+        )
+        self.nav_settings.pack(padx=8, pady=4)
+        self.sidebar_page_buttons["settings"] = self.nav_settings
+
+        # ---------- Workspace header: context on the left, one primary action on the right.
+        topbar = ctk.CTkFrame(
+            self, height=68, corner_radius=0, fg_color=p["canvas"],
+            border_width=0,
+        )
+        topbar.grid(row=0, column=1, sticky="ew")
+        topbar.grid_propagate(False)
+        topbar.grid_columnconfigure(0, weight=1)
+        heading = ctk.CTkFrame(topbar, fg_color="transparent")
+        heading.grid(row=0, column=0, sticky="w", padx=25, pady=10)
+        self.workspace_title = ctk.CTkLabel(
+            heading, text=T("Sök jobb"),
+            font=ctk.CTkFont(size=19, weight="bold"), text_color=p["text"],
+        )
+        self.workspace_title.pack(anchor="w")
+        self.workspace_caption = ctk.CTkLabel(
+            heading, text=T("Sök, filtrera och hitta relevanta möjligheter."),
+            font=ctk.CTkFont(size=10), text_color=p["quiet"],
+        )
+        self.workspace_caption.pack(anchor="w", pady=(1, 0))
+
         self.nav_start = ctk.CTkButton(
-            nav, text=T("Sök nu"), command=self.search_now, height=40, width=112,
+            topbar, text=T("Sök nu"), command=self.search_now, height=38, width=112,
             corner_radius=10, fg_color=p["accent"], hover_color=p["accent_hover"],
             text_color=p["on_accent"], font=ctk.CTkFont(size=12, weight="bold"),
         )
-        self.nav_start.pack(side="left", padx=(12, 0))
+        self.nav_start.grid(row=0, column=1, sticky="e", padx=24, pady=14)
 
         # ---------- Independent workspaces. Each primary navigation item owns
         # its own content surface so stale search content never sits behind tools/settings.
         work_area = ctk.CTkFrame(self, fg_color=p["canvas"], corner_radius=0)
-        work_area.grid(row=1, column=0, sticky="nsew")
+        work_area.grid(row=1, column=1, sticky="nsew")
         work_area.grid_columnconfigure(0, weight=1)
         work_area.grid_rowconfigure(0, weight=1)
 
@@ -4506,18 +4548,17 @@ class App(ctk.CTk):
 
         # Results remain visually separate from setup, with generous gutters.
         main = ctk.CTkFrame(
-            self.search_page, fg_color=p["surface"], corner_radius=14,
-            border_width=1, border_color=p["border"],
+            self.search_page, fg_color="transparent", corner_radius=0,
         )
-        main.grid(row=0, column=1, sticky="nsew", padx=(0, 20), pady=18)
+        main.grid(row=0, column=1, sticky="nsew", padx=(0, 24), pady=18)
         content = ctk.CTkFrame(main, fg_color="transparent")
-        content.pack(fill="both", expand=True, padx=21, pady=17)
+        content.pack(fill="both", expand=True, padx=12, pady=7)
         content.grid_columnconfigure(0, weight=1)
         content.grid_rowconfigure(7, weight=1)
 
         self.header = ctk.CTkLabel(
-            content, text=T("Jobböversikt"),
-            font=ctk.CTkFont(size=24, weight="bold"), text_color=p["text"],
+            content, text=T("Sökresultat"),
+            font=ctk.CTkFont(size=16, weight="bold"), text_color=p["text"],
         )
         self.header.grid(row=0, column=0, sticky="w")
         self.update_btn = ctk.CTkButton(
@@ -4666,7 +4707,7 @@ class App(ctk.CTk):
         self.toolbar_open = not bool(st.get("hide_toolbar", False))
         self.apply_filter_bar()
 
-        self.list = FastList(content, background=p["surface"])
+        self.list = FastList(content, background=p["canvas"])
         self.list.grid(row=7, column=0, sticky="nsew")
 
         # Start on Search; tools and settings are independent pages.
