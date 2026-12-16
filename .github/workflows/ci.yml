@@ -22,7 +22,7 @@ jobs:
       - name: Uppgradera pip
         run: python -m pip install --upgrade pip
       - name: Installera beroenden
-        run: python -m pip install customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
+        run: python -m pip install customtkinter pillow requests beautifulsoup4 lxml curl_cffi pypdf
       - name: Kontrollera syntax
         run: python -m py_compile nornix.py nornix_security.py nornix_storage.py nornix_ui.py
       - name: Kör självtest
@@ -37,7 +37,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: python -m pip install --upgrade pip customtkinter requests beautifulsoup4 lxml curl_cffi pypdf
+        run: python -m pip install --upgrade pip customtkinter pillow requests beautifulsoup4 lxml curl_cffi pypdf
       - name: Check Python syntax
         run: python -m py_compile nornix.py nornix_security.py nornix_storage.py nornix_ui.py
       - name: Run self-tests
