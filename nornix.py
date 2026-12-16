@@ -154,6 +154,7 @@ EN = {
     "Sök": "Search", "Radar": "Radar", "Inställn.": "Settings",
     "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
     "Sök, filtrera och hitta relevanta möjligheter.": "Search, filter and discover relevant opportunities.",
+    "Arbetsflöde": "WORKSPACE", "Organisera": "ORGANISE", "Preferenser": "PREFERENCES",
     "Dina verktyg för att organisera och förfina jobbsökningen.": "Tools to organise and refine your job search.",
     "Anpassa hur Nornix fungerar på den här datorn.": "Customise how Nornix works on this computer.",
     "Personliga verktyg och genvägar för din jobbsökning.": "Personal tools and shortcuts for your job search.",
@@ -3563,6 +3564,7 @@ def selftest():
                 "SÅ GÅR NORNIX FÖRSIKTIGT FRAM", "Vad är nytt",
                 "Sök", "Inställn.", "Sparat", "Sökresultat", "Sök jobb",
                 "Sök, filtrera och hitta relevanta möjligheter.",
+                "Arbetsflöde", "Organisera", "Preferenser",
                 "Dina verktyg för att organisera och förfina jobbsökningen.",
                 "Anpassa hur Nornix fungerar på den här datorn.",
             )
@@ -4406,7 +4408,7 @@ class App(ctk.CTk):
         rail_nav = ctk.CTkFrame(rail, fg_color="transparent")
         rail_nav.grid(row=1, column=0, sticky="new")
         ctk.CTkLabel(
-            rail_nav, text="ARBETSFLÖDE", anchor="w",
+            rail_nav, text=T("Arbetsflöde"), anchor="w",
             font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
         ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_search = nav_button(rail_nav, "search", "Sök",
@@ -4416,7 +4418,7 @@ class App(ctk.CTk):
         separator = ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0)
         separator.pack(fill="x", padx=16, pady=(12, 10))
         ctk.CTkLabel(
-            rail_nav, text="ORGANISERA", anchor="w",
+            rail_nav, text=T("Organisera"), anchor="w",
             font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
         ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_tools = nav_button(rail_nav, "tools", "Verktyg",
@@ -4425,7 +4427,7 @@ class App(ctk.CTk):
         rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
         rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
         ctk.CTkLabel(
-            rail_footer, text="PREFERENSER", anchor="w",
+            rail_footer, text=T("Preferenser"), anchor="w",
             font=ctk.CTkFont(size=11, weight="bold"), text_color=p["quiet"],
         ).pack(fill="x", padx=17, pady=(0, 7))
         self.nav_settings = nav_button(
