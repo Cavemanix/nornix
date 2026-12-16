@@ -4029,12 +4029,12 @@ class App(ctk.CTk):
         self.ui = UI_PALETTE
         self.configure(fg_color=self.ui["canvas"])
         self.title("Nornix")
-        self.geometry("1280x820")
+        self.geometry("1440x900")
         try:
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1120, 700)
+        self.minsize(1160, 740)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
@@ -4520,14 +4520,14 @@ class App(ctk.CTk):
                             else "Nyckeln sparas i macOS-nyckelringen." if sys.platform == "darwin"
                             else "Nyckeln sparas lokalt i inställningsfilen på denna plattform.")
         ctk.CTkLabel(s3, text=T(key_storage_note), text_color=p["quiet"],
-                     font=ctk.CTkFont(size=11), wraplength=278, justify="left").pack(anchor="w", padx=10, pady=(3, 0))
+                     font=ctk.CTkFont(size=11), wraplength=620, justify="left").pack(anchor="w", padx=12, pady=(3, 0))
         s3 = settings_bottom
         self.section(s3, "Underhåll")
         maintenance_actions = ctk.CTkFrame(s3, fg_color="transparent")
         maintenance_actions.pack(fill="x", padx=8, pady=(0, 10))
         for label, command in (("Öppna felrapport", self.open_log), ("🩺 Diagnosfil", self.make_diagnostics),
                                ("💾 Säkerhetskopia…", self.backup), ("♻ Återställ…", self.restore)):
-            panel_button(s3, label, command, fg_color="transparent", border_width=1,
+            panel_button(maintenance_actions, label, command, fg_color="transparent", border_width=1,
                          text_color=p["muted"]).pack(side="left", padx=(0, 8), pady=2)
         self.section(s3, "Uppdateringar")
         self.update_auto = tk.BooleanVar(value=st.get("update_check", True))
