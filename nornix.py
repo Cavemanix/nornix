@@ -2911,7 +2911,8 @@ class RadarDialog(ctk.CTkToplevel):
 
         lower = ctk.CTkFrame(shell, fg_color="transparent")
         lower.pack(fill="x", pady=(12, 0))
-        lower.grid_columnconfigure((0, 1), weight=1, uniform="radar")
+        for column in (0, 1):
+            lower.grid_columnconfigure(column, weight=1, uniform="radar")
         self._rows_panel(lower, 0, 0, "Jobbkällor", sources.most_common(7))
         self._rows_panel(lower, 0, 1, "Arbetsgivare med flest annonser", employers.most_common(8))
         self._rows_panel(lower, 1, 0, "Vanligaste orter", places.most_common(8))
