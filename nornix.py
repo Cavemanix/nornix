@@ -90,6 +90,9 @@ EN = {
     # --- flikar, sidomeny
     "Nya annonser från hela Sverige": "New job ads from all over Sweden",
     "🔎 Sök": "🔎 Search", "🧰 Verktyg": "🧰 Tools", "⚙ Inställningar": "⚙ Settings",
+    "Arbetsyta": "Workspace", "Verktyg och inställningar": "Tools & settings",
+    "Sök jobb": "Search jobs", "Ansökningar": "Applications",
+    "Marknadsradar": "Market radar", "Verktyg": "Tools", "Inställningar": "Settings",
     "🔎 Sök jobb": "🔎 Search jobs", "📋 Ansökningar": "📋 Applications", "📊 Marknadsradar": "📊 Market radar",
     "ARBETSYTA": "WORKSPACE", "ANPASSA": "PERSONALIZE",
     "Nya möjligheter, samlade.": "New opportunities, organized.",
@@ -4059,8 +4062,10 @@ class App(ctk.CTk):
         self.status.configure(text=f"⚠ Ett fel inträffade – se felrapport.txt ({exc})", text_color="#f87171")
 
     def section(self, parent, text):
-        ctk.CTkLabel(parent, text=T(text).upper(), font=ctk.CTkFont(size=10, weight="bold"),
-                     text_color=self.ui["quiet"]).pack(anchor="w", padx=14, pady=(16, 6))
+        ctk.CTkLabel(
+            parent, text=T(text), font=ctk.CTkFont(size=12, weight="bold"),
+            text_color=self.ui["muted"]
+        ).pack(anchor="w", padx=14, pady=(18, 7))
 
     def set_sidebar_page(self, page):
         """Show one of the persistent Search, Tools or Settings side panels."""
@@ -4080,7 +4085,7 @@ class App(ctk.CTk):
         st = self.settings
         self.grid_columnconfigure(1, weight=1)
         self.grid_rowconfigure(0, weight=1)
-        left = ctk.CTkFrame(self, width=286, corner_radius=0, fg_color=self.ui["sidebar"],
+        left = ctk.CTkFrame(self, width=300, corner_radius=0, fg_color=self.ui["sidebar"],
                              border_width=1, border_color=self.ui["border"])
         left.grid(row=0, column=0, sticky="nsw")
         left.grid_propagate(False)
@@ -4106,7 +4111,7 @@ class App(ctk.CTk):
         # application tracker and market radar keep their established dialogs.
         nav = ctk.CTkFrame(left, fg_color="transparent")
         nav.grid(row=1, column=0, sticky="ew", padx=12, pady=(4, 10))
-        ctk.CTkLabel(nav, text=T("ARBETSYTA"), font=ctk.CTkFont(size=10, weight="bold"),
+        ctk.CTkLabel(nav, text=T("Arbetsyta"), font=ctk.CTkFont(size=11, weight="bold"),
                      text_color=self.ui["quiet"]).pack(anchor="w", padx=10, pady=(2, 6))
 
         def nav_button(label, command, page=None):
@@ -4122,13 +4127,13 @@ class App(ctk.CTk):
             return button
 
         self.sidebar_page_buttons = {}
-        self.nav_search = nav_button("🔎 Sök jobb", lambda: self.set_sidebar_page("search"), "search")
-        self.track_btn = nav_button("📋 Ansökningar", self.open_track)
-        self.nav_radar = nav_button("📊 Marknadsradar", lambda: RadarDialog(self))
-        ctk.CTkLabel(nav, text=T("ANPASSA"), font=ctk.CTkFont(size=10, weight="bold"),
+        self.nav_search = nav_button("Sök jobb", lambda: self.set_sidebar_page("search"), "search")
+        self.track_btn = nav_button("Ansökningar", self.open_track)
+        self.nav_radar = nav_button("Marknadsradar", lambda: RadarDialog(self))
+        ctk.CTkLabel(nav, text=T("Verktyg och inställningar"), font=ctk.CTkFont(size=11, weight="bold"),
                      text_color=self.ui["quiet"]).pack(anchor="w", padx=10, pady=(16, 6))
-        self.nav_tools = nav_button("🧰 Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
-        self.nav_settings = nav_button("⚙ Inställningar", lambda: self.set_sidebar_page("settings"), "settings")
+        self.nav_tools = nav_button("Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
+        self.nav_settings = nav_button("Inställningar", lambda: self.set_sidebar_page("settings"), "settings")
 
         workspace = ctk.CTkFrame(left, fg_color="transparent")
         workspace.grid(row=2, column=0, sticky="nsew", padx=7, pady=(0, 8))
