@@ -151,7 +151,7 @@ EN = {
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
     "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Sökresultat": "Search results", "Sparat": "Saved",
-    "Sök": "Search", "Radar": "Radar", "Inställn.": "Settings", "Sök jobb": "Search",
+    "Sök": "Search", "Radar": "Radar", "Inställn.": "Settings",
     "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
     "Sök, filtrera och hitta relevanta möjligheter.": "Search, filter and discover relevant opportunities.",
     "Dina verktyg för att organisera och förfina jobbsökningen.": "Tools to organise and refine your job search.",
@@ -3512,6 +3512,10 @@ def selftest():
                 "STATUSHISTORIK", "Spara ändringar", "Redigera ansökan",
                 "VILKA JOBBTITLAR SÖKER DU?", "VAR VILL DU JOBBA?",
                 "SÅ GÅR NORNIX FÖRSIKTIGT FRAM", "Vad är nytt",
+                "Sök", "Inställn.", "Sparat", "Sökresultat", "Sök jobb",
+                "Sök, filtrera och hitta relevanta möjligheter.",
+                "Dina verktyg för att organisera och förfina jobbsökningen.",
+                "Anpassa hur Nornix fungerar på den här datorn.",
             )
             return all(T(phrase) != phrase for phrase in phrases)
         finally:
