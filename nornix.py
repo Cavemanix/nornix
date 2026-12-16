@@ -2808,16 +2808,27 @@ class TrackerDialog(ctk.CTkToplevel):
         c = ctk.CTkFrame(parent, fg_color=p["surface_alt"], corner_radius=9,
                          border_width=1, border_color=p["border"])
         c.pack(fill="x", padx=4, pady=5)
-        ctk.CTkLabel(c, text=e["title"], font=ctk.CTkFont(size=12, weight="bold"),
-                     text_color=p["text"], wraplength=210, justify="left",
-                     anchor="w").pack(anchor="w", padx=10, pady=(10, 3))
+        title_label = ctk.CTkLabel(
+            c, text=e["title"], font=ctk.CTkFont(size=13, weight="bold"),
+            text_color=p["text"], wraplength=180, justify="left", anchor="w",
+        )
+        title_label.pack(anchor="w", fill="x", padx=10, pady=(10, 3))
+        self.app.bind_wrap(title_label, c, inset=34, minimum=125)
         who = " · ".join(x for x in (e["company"], e["place"]) if x)
         if who:
-            ctk.CTkLabel(c, text=who, text_color=p["muted"], font=ctk.CTkFont(size=10),
-                         wraplength=210, justify="left").pack(anchor="w", padx=10, pady=(0, 5))
+            who_label = ctk.CTkLabel(
+                c, text=who, text_color=p["muted"], font=ctk.CTkFont(size=11),
+                wraplength=180, justify="left",
+            )
+            who_label.pack(anchor="w", fill="x", padx=10, pady=(0, 5))
+            self.app.bind_wrap(who_label, c, inset=34, minimum=125)
         for text, color in self.info(e):
-            ctk.CTkLabel(c, text=text, text_color=color, font=ctk.CTkFont(size=10),
-                         wraplength=210, justify="left").pack(anchor="w", padx=10, pady=2)
+            info_label = ctk.CTkLabel(
+                c, text=text, text_color=color, font=ctk.CTkFont(size=11),
+                wraplength=180, justify="left",
+            )
+            info_label.pack(anchor="w", fill="x", padx=10, pady=2)
+            self.app.bind_wrap(info_label, c, inset=34, minimum=125)
         row = ctk.CTkFrame(c, fg_color="transparent")
         row.pack(fill="x", padx=8, pady=(8, 9))
         menu = ctk.CTkOptionMenu(row, values=[T(x) for x in STAGES], width=112,
@@ -2897,11 +2908,13 @@ class RadarDialog(ctk.CTkToplevel):
             title_area, text="Marknadsradar",
             font=ctk.CTkFont(size=28, weight="bold"), text_color=p["text"],
         ).pack(anchor="w")
-        ctk.CTkLabel(
+        radar_intro = ctk.CTkLabel(
             title_area, text="Se mönster, aktivitet och förändringar i annonserna som dina sökningar fångar upp.",
-            font=ctk.CTkFont(size=12), text_color=p["muted"],
-            wraplength=680, justify="left",
-        ).pack(anchor="w", pady=(6, 0))
+            font=ctk.CTkFont(size=13), text_color=p["muted"],
+            wraplength=640, justify="left",
+        )
+        radar_intro.pack(anchor="w", fill="x", pady=(6, 0))
+        app.bind_wrap(radar_intro, title_area, inset=42, minimum=240)
         radar_wrap = ctk.CTkFrame(
             header, fg_color=p["surface_alt"], corner_radius=18,
             border_width=1, border_color=p["border"], width=142, height=142,
@@ -2923,13 +2936,15 @@ class RadarDialog(ctk.CTkToplevel):
             ctk.CTkLabel(empty, text="Ingen historik ännu",
                          font=ctk.CTkFont(size=17, weight="bold"),
                          text_color=p["text"]).pack(anchor="w", padx=20, pady=(20, 5))
-            ctk.CTkLabel(
+            empty_help = ctk.CTkLabel(
                 empty,
                 text="När du söker efter jobb samlar Nornix statistik över annonser, arbetsgivare, orter och ord i rubriker. "
                      "Efter några sökningar börjar den här vyn visa mönster och förändringar.",
-                text_color=p["muted"], wraplength=780, justify="left",
-                font=ctk.CTkFont(size=12)
-            ).pack(anchor="w", padx=20, pady=(0, 20))
+                text_color=p["muted"], wraplength=740, justify="left",
+                font=ctk.CTkFont(size=13),
+            )
+            empty_help.pack(anchor="w", fill="x", padx=20, pady=(0, 20))
+            app.bind_wrap(empty_help, empty, inset=48, minimum=260)
             self._start_radar()
             self._bring_forward()
             return
@@ -3003,11 +3018,14 @@ class RadarDialog(ctk.CTkToplevel):
                 ctk.CTkLabel(trend, text="Inga tydliga ökningar just nu.",
                              text_color=p["muted"]).pack(anchor="w", padx=8, pady=8)
         else:
-            ctk.CTkLabel(
+            trend_help = ctk.CTkLabel(
                 trend,
                 text="Det behövs fler annonser över flera dagar för att jämföra veckorna på ett meningsfullt sätt.",
-                text_color=p["muted"], wraplength=760, justify="left"
-            ).pack(anchor="w", padx=8, pady=8)
+                text_color=p["muted"], wraplength=720, justify="left",
+                font=ctk.CTkFont(size=12),
+            )
+            trend_help.pack(anchor="w", fill="x", padx=8, pady=8)
+            app.bind_wrap(trend_help, trend, inset=36, minimum=240)
 
         self._start_radar()
         self._animate_chart()
@@ -3056,8 +3074,12 @@ class RadarDialog(ctk.CTkToplevel):
         for name, value in items:
             row = ctk.CTkFrame(parent, fg_color="transparent")
             row.pack(fill="x", pady=4)
-            ctk.CTkLabel(row, text=str(name)[:32], width=142, anchor="w",
-                         text_color=p["text"], font=ctk.CTkFont(size=11)).pack(side="left")
+            name_label = ctk.CTkLabel(
+                row, text=str(name), width=174, anchor="w", justify="left",
+                wraplength=174, text_color=p["text"], font=ctk.CTkFont(size=12),
+            )
+            name_label.pack(side="left", fill="y")
+            self.app.bind_wrap(name_label, row, inset=230, minimum=125)
             bar = ctk.CTkProgressBar(row, height=7, progress_color=p["accent"],
                                      fg_color=p["surface_alt"], corner_radius=4)
             bar.set(value / maximum)
