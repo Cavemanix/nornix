@@ -2823,6 +2823,7 @@ class RadarDialog(ctk.CTkToplevel):
         self._radar_angle = 0
         self._radar_after = None
         self._chart_progress = 0.0
+        self._chart_after = None
         self._chart_data = []
 
         p = self.ui
@@ -2989,7 +2990,7 @@ class RadarDialog(ctk.CTkToplevel):
         for name, value in items:
             row = ctk.CTkFrame(parent, fg_color="transparent")
             row.pack(fill="x", pady=4)
-            ctk.CTkLabel(row, text=str(name)[:38], width=168, anchor="w",
+            ctk.CTkLabel(row, text=str(name)[:32], width=142, anchor="w",
                          text_color=p["text"], font=ctk.CTkFont(size=11)).pack(side="left")
             bar = ctk.CTkProgressBar(row, height=7, progress_color=p["accent"],
                                      fg_color=p["surface_alt"], corner_radius=4)
@@ -3038,54 +3039,96 @@ class RadarDialog(ctk.CTkToplevel):
         self._chart_progress = min(1.0, self._chart_progress + 0.055)
         self._draw_chart()
         if self._chart_progress < 1.0:
-            self.after(30, self._animate_chart)
+            self._chart_after = self.after(34, self._animate_chart)
+        else:
+            self._chart_after = None
+
+    @staticmethod
+    def _blend_colour(background, foreground, amount):
+        """Blend two #RRGGBB colours for a lightweight Canvas sweep gradient."""
+        bg = tuple(int(background[i:i + 2], 16) for i in (1, 3, 5))
+        fg = tuple(int(foreground[i:i + 2], 16) for i in (1, 3, 5))
+        values = tuple(round(a + (b - a) * amount) for a, b in zip(bg, fg))
+        return "#" + "".join(f"{value:02x}" for value in values)
 
     def _draw_radar(self):
+        """Draw the static radar grid once; animation updates only the sweep layer."""
         if not self.winfo_exists() or not self.radar_canvas.winfo_exists():
             return
-        import math
-        p = self.ui
         canvas = self.radar_canvas
+        p = self.ui
         width = max(80, canvas.winfo_width())
         height = max(80, canvas.winfo_height())
         canvas.delete("all")
-        cx, cy = width / 2, height / 2
-        radius = min(width, height) * 0.39
+        self._radar_cx, self._radar_cy = width / 2, height / 2
+        self._radar_radius = min(width, height) * 0.39
+        cx, cy, radius = self._radar_cx, self._radar_cy, self._radar_radius
         for scale in (1.0, 0.66, 0.33):
             r = radius * scale
-            canvas.create_oval(cx-r, cy-r, cx+r, cy+r, outline=p["border"], width=1)
-        canvas.create_line(cx-radius, cy, cx+radius, cy, fill=p["border"])
-        canvas.create_line(cx, cy-radius, cx, cy+radius, fill=p["border"])
+            canvas.create_oval(cx-r, cy-r, cx+r, cy+r, outline=p["border"], width=1, tags="grid")
+        canvas.create_line(cx-radius, cy, cx+radius, cy, fill=p["border"], tags="grid")
+        canvas.create_line(cx, cy-radius, cx, cy+radius, fill=p["border"], tags="grid")
+        # A few fixed signal points make the radar feel connected to real activity.
+        for angle, distance in ((42, .62), (218, .76), (292, .42)):
+            import math
+            a = math.radians(angle)
+            x, y = cx + radius * distance * math.cos(a), cy - radius * distance * math.sin(a)
+            canvas.create_oval(x-2, y-2, x+2, y+2, fill=p["success"], outline="", tags="grid")
+        self._draw_radar_sweep()
+
+    def _draw_radar_sweep(self):
+        if not self.winfo_exists() or not self.radar_canvas.winfo_exists():
+            return
+        import math
+        canvas, p = self.radar_canvas, self.ui
+        cx, cy, radius = self._radar_cx, self._radar_cy, self._radar_radius
+        canvas.delete("sweep")
+        # Layered sectors create a soft trailing glow without requiring image assets.
         angle = math.radians(self._radar_angle)
+        spread = math.radians(54)
+        steps = 12
+        for i in range(steps):
+            a0 = angle - spread * (i + 1) / steps
+            a1 = angle - spread * i / steps
+            strength = 0.025 + (1 - i / steps) * 0.105
+            fill = self._blend_colour(p["surface"], p["accent"], strength)
+            points = [cx, cy]
+            for j in range(5):
+                a = a0 + (a1 - a0) * j / 4
+                points.extend((cx + radius * math.cos(a), cy - radius * math.sin(a)))
+            canvas.create_polygon(*points, fill=fill, outline="", tags="sweep")
         ex, ey = cx + radius * math.cos(angle), cy - radius * math.sin(angle)
-        canvas.create_line(cx, cy, ex, ey, fill=p["accent"], width=2)
-        dot_x, dot_y = cx + radius * 0.58, cy - radius * 0.58
-        canvas.create_oval(dot_x-2.5, dot_y-2.5, dot_x+2.5, dot_y+2.5,
-                           fill=p["success"], outline="")
-        canvas.create_oval(cx-3, cy-3, cx+3, cy+3, fill=p["accent"], outline="")
+        canvas.create_line(cx, cy, ex, ey, fill=p["accent_text"], width=2, tags="sweep")
+        pulse = 2.5 + (math.sin(math.radians(self._radar_pulse)) + 1) * 1.2
+        canvas.create_oval(cx-pulse, cy-pulse, cx+pulse, cy+pulse,
+                           fill=p["accent"], outline="", tags="sweep")
 
     def _start_radar(self):
+        self._radar_pulse = 0
         self._draw_radar()
-        self._radar_after = self.after(55, self._tick_radar)
+        self._radar_after = self.after(85, self._tick_radar)
         self.radar_canvas.bind("<Configure>", lambda _e: self._draw_radar())
         self.bind("<Destroy>", self._stop_radar, add="+")
 
     def _tick_radar(self):
-        if not self.winfo_exists():
+        if not self.winfo_exists() or not self.radar_canvas.winfo_exists():
             return
-        self._radar_angle = (self._radar_angle - 3) % 360
-        self._draw_radar()
-        self._radar_after = self.after(55, self._tick_radar)
+        self._radar_angle = (self._radar_angle - 2.2) % 360
+        self._radar_pulse = (self._radar_pulse + 12) % 360
+        self._draw_radar_sweep()
+        self._radar_after = self.after(85, self._tick_radar)
 
     def _stop_radar(self, event=None):
         if event is not None and event.widget is not self:
             return
-        if self._radar_after:
-            try:
-                self.after_cancel(self._radar_after)
-            except Exception:
-                pass
-            self._radar_after = None
+        for attr in ("_radar_after", "_chart_after"):
+            callback = getattr(self, attr, None)
+            if callback:
+                try:
+                    self.after_cancel(callback)
+                except Exception:
+                    pass
+                setattr(self, attr, None)
 
     def _bring_forward(self):
         self.lift()
