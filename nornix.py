@@ -1899,14 +1899,15 @@ BG, CARD = UI_PALETTE["canvas"], UI_PALETTE["surface"]
 class FastList(TkFrame):
     """Canvas + vanliga tk-widgets: många gånger snabbare än customtkinters scrollbara ram."""
 
-    def __init__(self, master):
-        super().__init__(master, bg=BG)
-        self.canvas = TkCanvas(self, bg=BG, highlightthickness=0, yscrollincrement=24)
+    def __init__(self, master, background=None):
+        background = background or BG
+        super().__init__(master, bg=background, highlightthickness=0)
+        self.canvas = TkCanvas(self, bg=background, highlightthickness=0, yscrollincrement=24)
         self.sb = ctk.CTkScrollbar(self, command=self.canvas.yview)
         self.canvas.configure(yscrollcommand=self.sb.set)
         self.sb.pack(side="right", fill="y")
         self.canvas.pack(side="left", fill="both", expand=True)
-        self.inner = TkFrame(self.canvas, bg=BG)
+        self.inner = TkFrame(self.canvas, bg=background)
         self.win = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.inner.bind("<Configure>", lambda e: self.canvas.configure(scrollregion=self.canvas.bbox("all")))
         self.canvas.bind("<Configure>", self.on_resize)
@@ -4527,7 +4528,7 @@ class App(ctk.CTk):
         self.toolbar_open = not bool(st.get("hide_toolbar", False))
         self.apply_filter_bar()
 
-        self.list = FastList(content)
+        self.list = FastList(content, background=p["surface"])
         self.list.grid(row=7, column=0, sticky="nsew")
 
     def add_title(self, t, checked=True):
@@ -5011,80 +5012,147 @@ class App(ctk.CTk):
             self.more.pack(pady=12)
 
     def make_card(self, j):
-        L = self.list
+        """A restrained listing card: clear title, quiet facts, and one obvious action."""
+        listing = self.list
+        p = self.ui
         fav = bool(j.get("fav"))
-        c = TkFrame(L.inner, bg=CARD, padx=18, pady=14,
-                     highlightthickness=2 if fav else 1,
-                     highlightbackground="#ca8a04" if fav else self.ui["border"])
-        c.pack(fill="x", padx=8, pady=6)
-        c.grid_columnconfigure(0, weight=1)
-        t = TkLabel(c, text=j["title"], font=self.f_title, bg=CARD, fg=self.ui["text"], anchor="w", justify="left", wraplength=L.wrap, cursor="hand2")
-        t.grid(row=0, column=0, sticky="w")
-        t.bind("<Button-1>", lambda e: self.open_detail(j))
-        who = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
-        TkLabel(c, text=who, font=self.f_body, bg=CARD, fg=self.ui["muted"],
-                 anchor="w", justify="left", wraplength=L.wrap).grid(row=1, column=0, sticky="w")
-        meta = TkFrame(c, bg=CARD)
-        meta.grid(row=2, column=0, sticky="w", pady=(5, 0))
+        card_bg = p["surface_alt"]
+        border = p["warning"] if fav else p["border"]
+        card = TkFrame(
+            listing.inner, bg=card_bg, padx=16, pady=13,
+            highlightthickness=1, highlightbackground=border,
+        )
+        card.pack(fill="x", padx=5, pady=5)
+        card.grid_columnconfigure(0, weight=1)
 
-        def chip(text, bg):
-            lb = TkLabel(meta, text=f" {text} ", bg=bg, fg="white", font=self.f_badge)
-            lb.pack(side="left", padx=(6, 0))
-            return lb
-        TkLabel(meta, text=f" {j['source']} ", bg=BADGE[j["source"]], fg="white", font=self.f_badge).pack(side="left")
+        title = TkLabel(
+            card, text=j["title"], font=self.f_title, bg=card_bg,
+            fg=p["text"], anchor="w", justify="left",
+            wraplength=listing.wrap, cursor="hand2",
+        )
+        title.grid(row=0, column=0, sticky="w")
+        title.bind("<Button-1>", lambda _event: self.open_detail(j))
+
+        who_text = " · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven"
+        who = TkLabel(
+            card, text=who_text, font=self.f_body, bg=card_bg,
+            fg=p["muted"], anchor="w", justify="left", wraplength=listing.wrap,
+        )
+        who.grid(row=1, column=0, sticky="w", pady=(3, 0))
+
+        meta = TkFrame(card, bg=card_bg)
+        meta.grid(row=2, column=0, sticky="w", pady=(9, 0))
+
+        def chip(text, background, foreground=None):
+            label = TkLabel(
+                meta, text=f" {text} ", bg=background,
+                fg=foreground or p["muted"], font=self.f_badge,
+                padx=3, pady=2,
+            )
+            label.pack(side="left", padx=(0, 5), pady=(0, 2))
+            return label
+
+        chip(j["source"], p["accent_soft"], p["accent_text"])
         if j.get("new"):
-            chip("NY", "#16a34a")
-        favchip = chip("⭐ följer", "#a16207") if fav else None
-        tr = self.track.get(j["url"])
-        if tr:
-            chip(f"📋 {T(tr['status'])}", STAGE_COLOR[tr["status"]])
-        m = j.get("match") or {}
-        if m.get("pct") is not None:
-            chip(f"🎯 {'~' if m['limited'] else ''}{m['pct']} %", "#166534" if m["pct"] >= 60 else "#b45309" if m["pct"] >= 30 else "#374151")
-        if m.get("excl"):
-            chip("⛔ " + ", ".join(m["excl"][:2]), "#991b1b")
-        dl = deadline_days(j)
-        if dl is not None:
-            chip("⏰ " + deadline_label(dl), "#4b5563" if dl < 0 else "#b91c1c" if dl <= 3 else "#b45309" if dl <= 7 else "#374151")
+            chip("NY", p["success_surface"], p["success"])
+        fav_chip = chip("★ Följer", p["warning_surface"], p["warning"]) if fav else None
+
+        tracked = self.track.get(j["url"])
+        if tracked:
+            chip(T(tracked["status"]), p["surface"], p["muted"])
+
+        match = j.get("match") or {}
+        if match.get("pct") is not None:
+            if match["pct"] >= 60:
+                match_bg, match_fg = p["success_surface"], p["success"]
+            elif match["pct"] >= 30:
+                match_bg, match_fg = p["warning_surface"], p["warning"]
+            else:
+                match_bg, match_fg = p["surface"], p["quiet"]
+            chip(f"Match {match['pct']} %", match_bg, match_fg)
+        if match.get("excl"):
+            chip("Uteslutet: " + ", ".join(match["excl"][:2]), p["danger_surface"], p["danger"])
+
+        facts = []
+        deadline = deadline_days(j)
+        if deadline is not None:
+            facts.append("Sista dag: " + deadline_label(deadline))
         if emp_kind(j):
-            chip(emp_kind(j), KIND_COLOR[emp_kind(j)])
+            facts.append(T(emp_kind(j)))
         if hours_kind(j):
-            chip(hours_kind(j), "#374151")
+            facts.append(T(hours_kind(j)))
         if j.get("wm"):
-            chip("🏠 Distans" if j["wm"] == "Distans" else "🔀 Hybrid", "#0e7490" if j["wm"] == "Distans" else "#7c3aed")
-        if j.get("trip") is not None:  # restid med kollektivtrafik visas i första hand, fågelväg bara som reserv
-            chip(("🚆 " if j.get("tmode") == "transit" else "🚶 ") + fmt_min(j["trip"]), "#166534" if j["trip"] <= 45 else "#b45309" if j["trip"] <= 75 else "#991b1b")
+            facts.append("Distans" if j["wm"] == "Distans" else "Hybrid")
+        if j.get("trip") is not None:
+            facts.append(("Restid " + fmt_min(j["trip"])) if j.get("tmode") == "transit" else ("Promenad " + fmt_min(j["trip"])))
         elif j.get("tmode") == "none":
-            chip("🚆 ingen förbindelse", "#4b5563")
+            facts.append("Ingen kollektivtrafik")
         elif j.get("km") is not None:
-            chip(f"📍 {j['km']} km", "#374151")
-        info = (T("🏛 Offentlig  ·  ") if j["public"] else "") + T(age_text(j)) + "  ·  " + (T(f"sökord: {j['query']}") if j["query"] else T("alla jobb"))
-        TkLabel(meta, text=info, bg=CARD, fg=self.ui["quiet"], font=self.f_small).pack(side="left", padx=8)
-        L.wrapped.append(t)
-        if j["snippet"]:
-            sn = TkLabel(c, text=j["snippet"][:200] + "…", bg=CARD, fg=self.ui["quiet"], font=self.f_small, anchor="w", justify="left", wraplength=L.wrap)
-            sn.grid(row=3, column=0, sticky="w", pady=(4, 0))
-            L.wrapped.append(sn)
-        btns = TkFrame(c, bg=CARD)
-        btns.grid(row=0, column=1, rowspan=4, padx=(12, 0))
-        TkButton(btns, text="Läs mer", bg=self.ui["accent"], fg=self.ui["on_accent"], activebackground=self.ui["accent_hover"], activeforeground=self.ui["on_accent"],
-                  bd=0, padx=12, pady=6, cursor="hand2", command=lambda: self.open_detail(j)).pack(fill="x")
-        TkButton(btns, text="Öppna annons", bg=self.ui["surface_alt"], fg=self.ui["text"], activebackground=self.ui["surface_hover"], activeforeground=self.ui["text"],
-                  bd=0, padx=12, pady=4, cursor="hand2", command=lambda u=j["url"]: webbrowser.open(u) if u else None).pack(fill="x", pady=(6, 0))
-        row2 = TkFrame(btns, bg=CARD)
-        row2.pack(fill="x", pady=(6, 0))
-        TkButton(row2, text="Dölj", bg=self.ui["surface_hover"], fg=self.ui["muted"], activebackground=self.ui["border"], activeforeground=self.ui["text"],
-                  bd=0, padx=10, pady=3, cursor="hand2", command=lambda: self.hide(j, c)).pack(side="left", fill="x", expand=True)
+            facts.append(f"{j['km']} km bort")
+        if j.get("public"):
+            facts.append("Offentlig arbetsgivare")
+        facts.append(T(age_text(j)))
+        if j.get("query"):
+            facts.append(T(f"Sökord: {j['query']}"))
+        fact_label = TkLabel(
+            card, text="   ·   ".join(facts), bg=card_bg,
+            fg=p["quiet"], font=self.f_small, anchor="w",
+            justify="left", wraplength=listing.wrap,
+        )
+        fact_label.grid(row=3, column=0, sticky="w", pady=(5, 0))
+
+        listing.wrapped.extend((title, who, fact_label))
+        if j.get("snippet"):
+            snippet = TkLabel(
+                card, text=j["snippet"][:200] + ("…" if len(j["snippet"]) > 200 else ""),
+                bg=card_bg, fg=p["quiet"], font=self.f_small,
+                anchor="w", justify="left", wraplength=listing.wrap,
+            )
+            snippet.grid(row=4, column=0, sticky="w", pady=(6, 0))
+            listing.wrapped.append(snippet)
+
+        buttons = TkFrame(card, bg=card_bg)
+        buttons.grid(row=0, column=1, rowspan=5, sticky="ne", padx=(18, 0))
+        TkButton(
+            buttons, text="Visa detaljer", bg=p["accent"], fg=p["on_accent"],
+            activebackground=p["accent_hover"], activeforeground=p["on_accent"],
+            bd=0, padx=13, pady=7, cursor="hand2",
+            command=lambda: self.open_detail(j),
+        ).pack(fill="x")
+        TkButton(
+            buttons, text="Öppna annons", bg=p["surface"], fg=p["text"],
+            activebackground=p["surface_hover"], activeforeground=p["text"],
+            bd=0, padx=13, pady=6, cursor="hand2",
+            command=lambda url=j["url"]: webbrowser.open(url) if url else None,
+        ).pack(fill="x", pady=(6, 0))
+
+        actions = TkFrame(buttons, bg=card_bg)
+        actions.pack(fill="x", pady=(7, 0))
+        TkButton(
+            actions, text="Dölj", bg=p["surface"], fg=p["muted"],
+            activebackground=p["surface_hover"], activeforeground=p["text"],
+            bd=0, padx=9, pady=5, cursor="hand2",
+            command=lambda: self.hide(j, card),
+        ).pack(side="left", fill="x", expand=True)
+
         star = None
         if j["company"]:
-            star = TkButton(row2, text="★" if fav else "☆", bg="#2a2d38", fg="#facc15", activebackground="#4b5563", activeforeground="#facc15",
-                             bd=0, padx=8, pady=3, cursor="hand2", command=lambda: self.toggle_follow(j["company"]))
-            star.pack(side="left", padx=(4, 0))
-        trk = TkButton(row2, text="✔" if tr else "📋", bg="#2a2d38", fg="#e5e7eb", activebackground="#4b5563", activeforeground="white",
-                        bd=0, padx=8, pady=3, cursor="hand2")
-        trk.configure(command=lambda: self.track_from_card(j, trk))
-        trk.pack(side="left", padx=(4, 0))
-        self.card_refs.append({"j": j, "card": c, "meta": meta, "star": star, "chip": favchip})
+            star = TkButton(
+                actions, text="★" if fav else "☆", bg=p["surface"],
+                fg=p["warning"], activebackground=p["surface_hover"],
+                activeforeground=p["warning"], bd=0, padx=9, pady=5,
+                cursor="hand2", command=lambda: self.toggle_follow(j["company"]),
+            )
+            star.pack(side="left", padx=(5, 0))
+        track_button = TkButton(
+            actions, text="✓" if tracked else "+", bg=p["surface"],
+            fg=p["accent_text"], activebackground=p["surface_hover"],
+            activeforeground=p["accent_text"], bd=0, padx=9, pady=5,
+            cursor="hand2",
+        )
+        track_button.configure(command=lambda: self.track_from_card(j, track_button))
+        track_button.pack(side="left", padx=(5, 0))
+        self.card_refs.append({"j": j, "card": card, "meta": meta, "star": star, "chip": fav_chip})
 
     # --- matchning & följda arbetsgivare
     def annotate(self, jobs):
@@ -5118,11 +5186,18 @@ class App(ctk.CTk):
         for r in self.card_refs:
             try:
                 fav = bool(r["j"].get("fav"))
-                r["card"].configure(highlightthickness=2 if fav else 0)
+                r["card"].configure(
+                    highlightthickness=1,
+                    highlightbackground=self.ui["warning"] if fav else self.ui["border"],
+                )
                 if r["star"] is not None:
                     r["star"].configure(text="★" if fav else "☆")
                 if fav and r["chip"] is None:
-                    r["chip"] = TkLabel(r["meta"], text=" ⭐ följer ", bg="#a16207", fg="white", font=self.f_badge)
+                    r["chip"] = TkLabel(
+                        r["meta"], text=" ★ Följer ",
+                        bg=self.ui["warning_surface"], fg=self.ui["warning"],
+                        font=self.f_badge, padx=3, pady=2,
+                    )
                     r["chip"].pack(side="left", padx=(6, 0))
                 elif not fav and r["chip"] is not None:
                     r["chip"].destroy()
