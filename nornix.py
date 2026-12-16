@@ -4380,7 +4380,7 @@ class App(ctk.CTk):
                 parent, text=T(label), image=normal_icon, compound="top",
                 width=108, height=78, corner_radius=13,
                 fg_color=p["surface"], hover_color=p["surface_hover"],
-                border_width=1, border_color=p["border"],
+                border_width=1, border_color=p["border"], border_spacing=6,
                 text_color=p["muted"], font=ctk.CTkFont(size=12, weight="bold"),
                 command=command,
             )
