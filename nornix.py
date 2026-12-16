@@ -113,10 +113,10 @@ EN = {
     "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "MARKNADSÖVERSIKT": "MARKET OVERVIEW",
     "Välkommen till Nornix": "Welcome to Nornix",
-    "Börja med att skapa en sökning i panelen Sökinställningar.": "Start by creating a search in the Search settings panel.",
-    "Välj jobbtitlar och område i panelen till vänster.": "Choose job titles and an area in the panel on the left.",
-    "Välj vilka jobbkällor och tidsperioder du vill använda.": "Choose which job sources and time period to use.",
-    "Starta sökningen med knappen längst ner i panelen.": "Start the search with the button at the bottom of the panel.",
+    "Börja med att öppna Sökinställningar och skapa din sökprofil.": "Open Search settings to create your search profile.",
+    "Öppna Sökinställningar i toppmenyn.": "Open Search settings in the top navigation.",
+    "Välj jobbtitlar, område och vilka källor du vill använda.": "Choose job titles, location and the sources you want to use.",
+    "Starta sökningen från panelen eller med Sök nu.": "Start the search from the panel or with Search now.",
     "Prova att bredda sökningen eller ändra några filter.": "Try broadening the search or changing a few filters.",
     "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
@@ -5838,14 +5838,14 @@ class App(ctk.CTk):
                 font=heading, text_color=p["text"], bg_color=p["surface_alt"],
             ).pack(anchor="w", pady=(0, 7))
             ctk.CTkLabel(
-                card, text="Börja med att skapa en sökning i panelen Sökinställningar.",
+                card, text="Börja med att öppna Sökinställningar och skapa din sökprofil.",
                 text_color=p["muted"], font=ctk.CTkFont(size=12),
                 bg_color=p["surface_alt"],
             ).pack(anchor="w", pady=(0, 12))
             for number, line in enumerate((
-                "Välj jobbtitlar och område i panelen till vänster.",
-                "Välj vilka jobbkällor och tidsperioder du vill använda.",
-                "Starta sökningen med knappen längst ner i panelen.",
+                "Öppna Sökinställningar i toppmenyn.",
+                "Välj jobbtitlar, område och vilka källor du vill använda.",
+                "Starta sökningen från panelen eller med Sök nu.",
             ), 1):
                 ctk.CTkLabel(
                     card, text=f"{number:02d}   {T(line)}",
