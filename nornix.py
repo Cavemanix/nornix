@@ -4234,19 +4234,32 @@ class App(ctk.CTk):
         self.loc_label.pack(anchor="w", padx=10)
         panel_button(s1, "📍 Välj län & kommuner…", lambda: LocDialog(self)).pack(fill="x", padx=8, pady=6)
         self.section(s1, "Webbplatser")
+        # Keep the source list out of the way until the user wants to manage it.
+        self.sources_open = False
+        self.source_box = ctk.CTkFrame(s1, fg_color="transparent")
         self.adv_open = False
-        self.adv_src = ctk.CTkFrame(s1, fg_color="transparent")  # extra källor – dolda tills man vill se dem
+        self.adv_src = ctk.CTkFrame(self.source_box, fg_color="transparent")
         for s in MAIN_SOURCES:
-            self._source_row(s1, s, st, True)
-        self.adv_btn = ctk.CTkButton(s1, text="Visa fler källor ▾", fg_color="transparent", text_color="#8b93a7", anchor="w", command=self.toggle_adv_sources)
+            self._source_row(self.source_box, s, st, True)
+        self.adv_btn = ctk.CTkButton(
+            self.source_box, text="Visa fler källor ▾", height=30,
+            fg_color="transparent", text_color=self.ui["quiet"], anchor="w",
+            command=self.toggle_adv_sources,
+        )
         self.adv_btn.pack(fill="x", padx=4, pady=(4, 0))
         for s in SOURCES:
             if s not in MAIN_SOURCES:
                 self._source_row(self.adv_src, s, st, False)
         if any(self.source_vars[s].get() for s in SOURCES if s not in MAIN_SOURCES):
             self.toggle_adv_sources()
-        ctk.CTkButton(s1, text="🩺 Testa alla källor", fg_color="transparent", border_width=1, text_color="#8b93a7",
-                      command=lambda: self.start(probe=True)).pack(fill="x", padx=8, pady=(6, 0))
+        self.sources_btn = ctk.CTkButton(
+            s1, text=self._sources_button_text(), height=34, corner_radius=8,
+            fg_color=self.ui["surface_alt"], hover_color=self.ui["surface_hover"],
+            text_color=self.ui["text"], anchor="w", command=self.toggle_sources,
+        )
+        self.sources_btn.pack(fill="x", padx=8, pady=(0, 4))
+        ctk.CTkButton(s1, text="🩺 Testa alla källor", fg_color="transparent", border_width=1, text_color=self.ui["quiet"],
+                      command=lambda: self.start(probe=True)).pack(fill="x", padx=8, pady=(4, 0))
         self.section(s1, "Filter")
         self.hours = tk.StringVar(value=st.get("hours", "48"))
         ctk.CTkSegmentedButton(s1, values=["24", "48", "72", "168"], variable=self.hours).pack(fill="x", padx=8)
@@ -5448,6 +5461,19 @@ class App(ctk.CTk):
         v = self.source_vars[s]
         if v.get() and s in SOURCE_WARN and not messagebox.askyesno(T("Experimentell källa"), T(SOURCE_WARN[s])):
             v.set(False)
+
+    def _sources_button_text(self):
+        active = sum(1 for source in SOURCES if self.source_vars.get(source) and self.source_vars[source].get())
+        label = "Dölj jobbkällor" if self.sources_open else "Visa jobbkällor"
+        return f"{T(label)} · {active} {T('AKTIVA').lower()}" if not self.sources_open else T(label)
+
+    def toggle_sources(self):
+        self.sources_open = not self.sources_open
+        if self.sources_open:
+            self.source_box.pack(fill="x", padx=4, pady=(0, 4), before=self.sources_btn)
+        else:
+            self.source_box.pack_forget()
+        self.sources_btn.configure(text=self._sources_button_text())
 
     def toggle_adv_sources(self):
         self.adv_open = not self.adv_open
