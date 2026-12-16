@@ -150,7 +150,7 @@ EN = {
     "🩺 Testa alla källor": "🩺 Test all sources",
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
-    "Sök nya jobb": "Search for new jobs", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
+    "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
     "Min matchning": "My matching",
     "{} önskade · {} viktiga · {} uteslutna\n{} följda arbetsgivare": "{} wanted · {} important · {} excluded\n{} followed employers",
     "🎯 Matchning & arbetsgivare…": "🎯 Matching & employers…", "📄 Importera CV…": "📄 Import CV…",
@@ -4243,6 +4243,12 @@ class App(ctk.CTk):
         self.nav_radar = nav_button("Marknadsradar", lambda: RadarDialog(self))
         self.nav_tools = nav_button("Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
         self.nav_settings = nav_button("Inställningar", lambda: self.set_sidebar_page("settings"), "settings")
+        self.nav_start = ctk.CTkButton(
+            nav, text=T("Sök nu"), command=self.start, height=40, width=112,
+            corner_radius=10, fg_color=p["accent"], hover_color=p["accent_hover"],
+            text_color=p["on_accent"], font=ctk.CTkFont(size=12, weight="bold"),
+        )
+        self.nav_start.pack(side="left", padx=(12, 0))
 
         # ---------- Work area: configuration panel + independent results canvas
         work_area = ctk.CTkFrame(self, fg_color=p["canvas"], corner_radius=0)
