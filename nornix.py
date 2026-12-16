@@ -150,7 +150,9 @@ EN = {
     "🩺 Testa alla källor": "🩺 Test all sources",
     "Filter": "Filters", "Senaste antal timmar (168 = 7 dygn)": "Posted within the last … hours (168 = 7 days)",
     "Titeln måste matcha annonsen": "Title must match the ad", "Visa även annonser utan datum": "Also show ads without a date",
-    "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Sökresultat": "Search results", "Sparat": "Saved", "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
+    "Sök nya jobb": "Search for new jobs", "Sök nu": "Search now", "Sökresultat": "Search results", "Sparat": "Saved",
+    "Sök": "Search", "Radar": "Radar", "Inställn.": "Settings", "Sök jobb": "Search",
+    "Avbryt sökning": "Cancel search", "Söker…": "Searching…",
     "Sök, filtrera och hitta relevanta möjligheter.": "Search, filter and discover relevant opportunities.",
     "Dina verktyg för att organisera och förfina jobbsökningen.": "Tools to organise and refine your job search.",
     "Anpassa hur Nornix fungerar på den här datorn.": "Customise how Nornix works on this computer.",
@@ -4244,7 +4246,7 @@ class App(ctk.CTk):
         rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
         rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
         self.nav_settings = ctk.CTkButton(
-            rail_footer, text="⚙\nInställn.", command=lambda: self.set_sidebar_page("settings"),
+            rail_footer, text=f"⚙\n{T('Inställn.')}", command=lambda: self.set_sidebar_page("settings"),
             width=64, height=58, corner_radius=12,
             fg_color="transparent", hover_color=p["surface_hover"],
             text_color=p["quiet"], font=ctk.CTkFont(size=10, weight="bold"),
