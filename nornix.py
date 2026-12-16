@@ -105,6 +105,14 @@ EN = {
     "Filtrera resultat…": "Filter results…",
     "Visa detaljer": "View details",
     "Offentlig arbetsgivare": "Public employer",
+    "MARKNADSÖVERSIKT": "MARKET OVERVIEW",
+    "Välkommen till Nornix": "Welcome to Nornix",
+    "Börja med att skapa en sökning i panelen Sökinställningar.": "Start by creating a search in the Search settings panel.",
+    "Välj jobbtitlar och område i panelen till vänster.": "Choose job titles and an area in the panel on the left.",
+    "Välj vilka jobbkällor och tidsperioder du vill använda.": "Choose which job sources and time period to use.",
+    "Starta sökningen med knappen längst ner i panelen.": "Start the search with the button at the bottom of the panel.",
+    "Prova att bredda sökningen eller ändra några filter.": "Try broadening the search or changing a few filters.",
+    "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
     "{} kommuner valda": "{} municipalities selected",
     "ANNONSINFORMATION": "JOB DETAILS", "ANNONSTEXT": "JOB DESCRIPTION",
@@ -2827,8 +2835,8 @@ class RadarDialog(ctk.CTkToplevel):
         super().__init__(app)
         self.app, self.ui = app, app.ui
         self.title("Marknadsradar")
-        self.geometry("1120x880")
-        self.minsize(860, 680)
+        self.geometry("1200x840")
+        self.minsize(940, 700)
         self.configure(fg_color=self.ui["canvas"])
         self._radar_angle = 0
         self._radar_after = None
@@ -2840,22 +2848,36 @@ class RadarDialog(ctk.CTkToplevel):
         shell = ctk.CTkScrollableFrame(self, fg_color="transparent", corner_radius=0)
         shell.pack(fill="both", expand=True, padx=26, pady=22)
 
-        header = ctk.CTkFrame(shell, fg_color="transparent")
+        header = ctk.CTkFrame(
+            shell, fg_color=p["surface"], corner_radius=18,
+            border_width=1, border_color=p["border"],
+        )
         header.pack(fill="x", pady=(0, 18))
         title_area = ctk.CTkFrame(header, fg_color="transparent")
-        title_area.pack(side="left", fill="x", expand=True)
-        ctk.CTkLabel(title_area, text="Marknadsradar",
-                     font=ctk.CTkFont(size=27, weight="bold"),
-                     text_color=p["text"]).pack(anchor="w")
-        ctk.CTkLabel(title_area,
-                     text="En överblick över arbetsmarknaden som dina sökningar fångar upp.",
-                     font=ctk.CTkFont(size=12), text_color=p["muted"]).pack(anchor="w", pady=(5, 0))
-        radar_wrap = ctk.CTkFrame(header, fg_color=p["surface"], corner_radius=16,
-                                  border_width=1, border_color=p["border"], width=112, height=112)
-        radar_wrap.pack(side="right", padx=(18, 0))
+        title_area.pack(side="left", fill="x", expand=True, padx=24, pady=22)
+        ctk.CTkLabel(
+            title_area, text="MARKNADSÖVERSIKT",
+            font=ctk.CTkFont(size=9, weight="bold"), text_color=p["accent_text"],
+        ).pack(anchor="w", pady=(0, 6))
+        ctk.CTkLabel(
+            title_area, text="Marknadsradar",
+            font=ctk.CTkFont(size=28, weight="bold"), text_color=p["text"],
+        ).pack(anchor="w")
+        ctk.CTkLabel(
+            title_area, text="Se mönster, aktivitet och förändringar i annonserna som dina sökningar fångar upp.",
+            font=ctk.CTkFont(size=12), text_color=p["muted"],
+            wraplength=680, justify="left",
+        ).pack(anchor="w", pady=(6, 0))
+        radar_wrap = ctk.CTkFrame(
+            header, fg_color=p["surface_alt"], corner_radius=18,
+            border_width=1, border_color=p["border"], width=142, height=142,
+        )
+        radar_wrap.pack(side="right", padx=18, pady=14)
         radar_wrap.pack_propagate(False)
-        self.radar_canvas = TkCanvas(radar_wrap, width=108, height=108,
-                                     bg=p["surface"], highlightthickness=0, bd=0)
+        self.radar_canvas = TkCanvas(
+            radar_wrap, width=136, height=136,
+            bg=p["surface_alt"], highlightthickness=0, bd=0,
+        )
         self.radar_canvas.pack(expand=True, fill="both")
 
         hist, today = app.hist, dt.date.today()
