@@ -99,6 +99,12 @@ EN = {
     "Välj arbetsområde": "Choose work area",
     "Sökinställningar": "Search settings",
     "Anpassa vad Nornix ska leta efter.": "Choose what Nornix should look for.",
+    "JOBBÖVERSIKT": "JOB WORKSPACE",
+    "Jobböversikt": "Job overview",
+    "Redo. Välj titlar och plats i panelen till vänster.": "Ready. Choose job titles and a location in the panel on the left.",
+    "Filtrera resultat…": "Filter results…",
+    "Visa detaljer": "View details",
+    "Offentlig arbetsgivare": "Public employer",
     "Markera hela län eller välj enskilda kommuner.": "Select entire counties or individual municipalities.",
     "{} kommuner valda": "{} municipalities selected",
     "ANNONSINFORMATION": "JOB DETAILS", "ANNONSTEXT": "JOB DESCRIPTION",
@@ -4167,7 +4173,7 @@ class App(ctk.CTk):
             text_color=p["text"],
         ).pack(anchor="w")
         ctk.CTkLabel(
-            brand_text, text="JOBBÖVERSIKT", font=ctk.CTkFont(size=9, weight="bold"),
+            brand_text, text=T("JOBBÖVERSIKT"), font=ctk.CTkFont(size=9, weight="bold"),
             text_color=p["quiet"],
         ).pack(anchor="w", pady=(1, 0))
 
@@ -4398,7 +4404,7 @@ class App(ctk.CTk):
         content.grid_rowconfigure(7, weight=1)
 
         self.header = ctk.CTkLabel(
-            content, text="Jobböversikt",
+            content, text=T("Jobböversikt"),
             font=ctk.CTkFont(size=24, weight="bold"), text_color=p["text"],
         )
         self.header.grid(row=0, column=0, sticky="w")
@@ -4413,7 +4419,7 @@ class App(ctk.CTk):
         sub.grid(row=1, column=0, sticky="ew", pady=(5, 12))
         sub.grid_columnconfigure(0, weight=1)
         self.status = ctk.CTkLabel(
-            sub, text="Redo. Välj titlar och plats i panelen till vänster.",
+            sub, text=T("Redo. Välj titlar och plats i panelen till vänster."),
             text_color=p["muted"], anchor="w", justify="left", wraplength=1100,
         )
         self.status.grid(row=0, column=0, sticky="w")
@@ -4439,7 +4445,7 @@ class App(ctk.CTk):
         self.fq = tk.StringVar()
         self.fq.trace_add("write", lambda *_: self.debounce())
         self.fq_entry = ctk.CTkEntry(
-            tb, textvariable=self.fq, placeholder_text="Filtrera resultat…",
+            tb, textvariable=self.fq, placeholder_text=T("Filtrera resultat…"),
             width=180, height=38, corner_radius=9,
         )
         self.fq_entry.pack(side="left", fill="x", expand=True)
@@ -5006,9 +5012,14 @@ class App(ctk.CTk):
         if self.shown < min(target, len(self.vis)):
             self.after(5, lambda: self.render_chunk(tok, target))  # delvis ritning: fönstret hänger sig aldrig
         elif self.shown < len(self.vis):
-            self.more = TkButton(self.list.inner, text=f"Visa fler ({len(self.vis) - self.shown} kvar)", bg="#374151", fg="white",
-                                  activebackground="#4b5563", activeforeground="white", bd=0, padx=16, pady=8,
-                                  command=lambda: self.render_chunk(tok, self.shown + PAGE))
+            p = self.ui
+            self.more = TkButton(
+                self.list.inner, text=f"Visa fler ({len(self.vis) - self.shown} kvar)",
+                bg=p["surface_alt"], fg=p["text"],
+                activebackground=p["surface_hover"], activeforeground=p["text"],
+                bd=0, padx=18, pady=9, cursor="hand2",
+                command=lambda: self.render_chunk(tok, self.shown + PAGE),
+            )
             self.more.pack(pady=12)
 
     def make_card(self, j):
@@ -5723,28 +5734,77 @@ class App(ctk.CTk):
         self.start()
 
     def empty_state(self, kind):
-        fr = ctk.CTkFrame(self.list.inner, fg_color="#14161c", corner_radius=14)
-        fr.pack(fill="x", padx=30, pady=30)
-        head = ctk.CTkFont(size=20, weight="bold")
+        p = self.ui
+        card = TkFrame(
+            self.list.inner, bg=p["surface_alt"], padx=26, pady=22,
+            highlightthickness=1, highlightbackground=p["border"],
+        )
+        card.pack(fill="x", padx=12, pady=18)
+        heading = ctk.CTkFont(size=19, weight="bold")
         if kind == "start":
-            ctk.CTkLabel(fr, text="Välkommen! Så här kommer du igång", font=head).pack(anchor="w", padx=24, pady=(22, 8))
-            for n, line in enumerate(("Välj jobbtitlar och plats under Sök jobb i sidomenyn.", "Tryck på Sök nya jobb längst ner i sidomenyn.",
-                                      "Klicka på en annons för att läsa mer. ⭐ följer en arbetsgivare och 📋 sparar ansökan."), 1):
-                ctk.CTkLabel(fr, text=f"{n}.  " + T(line), text_color="#c3c9d9", wraplength=620, justify="left").pack(anchor="w", padx=24, pady=3)
-            ctk.CTkButton(fr, text="❓ Så funkar det", fg_color="#374151", command=lambda: HelpDialog(self)).pack(anchor="w", padx=24, pady=(14, 22))
+            ctk.CTkLabel(
+                card, text="Välkommen till Nornix",
+                font=heading, text_color=p["text"], bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 7))
+            ctk.CTkLabel(
+                card, text="Börja med att skapa en sökning i panelen Sökinställningar.",
+                text_color=p["muted"], font=ctk.CTkFont(size=12),
+                bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 12))
+            for number, line in enumerate((
+                "Välj jobbtitlar och område i panelen till vänster.",
+                "Välj vilka jobbkällor och tidsperioder du vill använda.",
+                "Starta sökningen med knappen längst ner i panelen.",
+            ), 1):
+                ctk.CTkLabel(
+                    card, text=f"{number:02d}   {T(line)}",
+                    text_color=p["muted"], font=ctk.CTkFont(size=12),
+                    bg_color=p["surface_alt"],
+                ).pack(anchor="w", pady=4)
+            ctk.CTkButton(
+                card, text="❓ Så funkar det", fg_color=p["surface"],
+                hover_color=p["surface_hover"], text_color=p["text"],
+                command=lambda: HelpDialog(self),
+            ).pack(anchor="w", pady=(14, 0))
         elif kind == "none":
-            ctk.CTkLabel(fr, text="Inga annonser hittades – prova något av detta:", font=head).pack(anchor="w", padx=24, pady=(22, 4))
-            ctk.CTkLabel(fr, text="Det kan bero på att få nya annonser matchar just nu.", text_color="#8b93a7").pack(anchor="w", padx=24, pady=(0, 10))
+            ctk.CTkLabel(
+                card, text="Inga annonser hittades",
+                font=heading, text_color=p["text"], bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 5))
+            ctk.CTkLabel(
+                card, text="Prova att bredda sökningen eller ändra några filter.",
+                text_color=p["muted"], bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 12))
             if self.hours.get() != "168":
-                ctk.CTkButton(fr, text="Sök i 7 dagar", fg_color="#2563eb", command=lambda: self.retry(hours="168")).pack(anchor="w", padx=24, pady=4)
+                ctk.CTkButton(
+                    card, text="Sök i 7 dagar", fg_color=p["accent"],
+                    hover_color=p["accent_hover"], command=lambda: self.retry(hours="168"),
+                ).pack(anchor="w", pady=3)
             if self.strict.get() and not self.general.get():
-                ctk.CTkButton(fr, text="Låt titeln matcha friare", fg_color="#374151", command=lambda: self.retry(strict=False)).pack(anchor="w", padx=24, pady=4)
+                ctk.CTkButton(
+                    card, text="Låt titeln matcha friare", fg_color=p["surface"],
+                    hover_color=p["surface_hover"], text_color=p["text"],
+                    command=lambda: self.retry(strict=False),
+                ).pack(anchor="w", pady=3)
             if not self.general.get():
-                ctk.CTkButton(fr, text="Sök alla jobb på vald plats", fg_color="#374151", command=lambda: self.retry(general=True)).pack(anchor="w", padx=24, pady=4)
-            ctk.CTkLabel(fr, text="", height=10).pack()
+                ctk.CTkButton(
+                    card, text="Sök alla jobb på vald plats", fg_color=p["surface"],
+                    hover_color=p["surface_hover"], text_color=p["text"],
+                    command=lambda: self.retry(general=True),
+                ).pack(anchor="w", pady=3)
         else:
-            ctk.CTkLabel(fr, text="Inget matchar dina filter", font=head).pack(anchor="w", padx=24, pady=(22, 8))
-            ctk.CTkButton(fr, text="Återställ filter", fg_color="#2563eb", command=self.reset_filters).pack(anchor="w", padx=24, pady=(4, 22))
+            ctk.CTkLabel(
+                card, text="Inget matchar dina filter",
+                font=heading, text_color=p["text"], bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 8))
+            ctk.CTkLabel(
+                card, text="Ta bort ett filter eller återställ dem för att se fler annonser.",
+                text_color=p["muted"], bg_color=p["surface_alt"],
+            ).pack(anchor="w", pady=(0, 12))
+            ctk.CTkButton(
+                card, text="Återställ filter", fg_color=p["accent"],
+                hover_color=p["accent_hover"], command=self.reset_filters,
+            ).pack(anchor="w")
 
     # --- uppdateringar
     def auto_update_check(self):
