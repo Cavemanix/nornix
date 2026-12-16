@@ -4119,7 +4119,7 @@ class App(ctk.CTk):
             self.iconbitmap(resource_path("nornix.ico"))
         except Exception:
             pass
-        self.minsize(1240, 780)
+        self.minsize(1240, 740)
         self.q = queue.Queue()
         self.searching, self.cancel = False, threading.Event()
         self.jobs, self.vis, self.last_titles, self.last_args = [], [], [], {"rest": [], "full": [], "hours": 48}
