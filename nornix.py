@@ -4258,18 +4258,14 @@ class App(ctk.CTk):
             active = item["page"] == getattr(self, "current_sidebar_page", None)
             warning = key == "saved" and due
             if warning:
-                bg, border, icon_bg = p["warning_surface"], p["warning"], p["warning_surface"]
-                icon_fg, text_fg = p["warning"], p["warning"]
+                bg, border, icon, text_fg = p["warning_surface"], p["warning"], item["icon_warning"], p["warning"]
             elif active:
-                bg, border, icon_bg = p["accent_soft"], p["accent"], p["accent"]
-                icon_fg, text_fg = p["on_accent"], p["accent_text"]
+                bg, border, icon, text_fg = p["accent_soft"], p["accent"], item["icon_active"], p["accent_text"]
             else:
-                bg, border, icon_bg = p["surface"], p["border"], p["surface_alt"]
-                icon_fg, text_fg = p["muted"], p["muted"]
-            item["tile"].configure(fg_color=bg, border_color=border)
-            item["icon_box"].configure(fg_color=icon_bg)
-            item["glyph"].configure(text_color=icon_fg)
-            item["caption"].configure(text_color=text_fg)
+                bg, border, icon, text_fg = p["surface"], p["border"], item["icon_normal"], p["muted"]
+            item["button"].configure(
+                fg_color=bg, border_color=border, text_color=text_fg, image=icon,
+            )
 
     def set_sidebar_page(self, page):
         """Switch between the application's distinct workspaces."""
@@ -4329,66 +4325,86 @@ class App(ctk.CTk):
 
         self.sidebar_page_buttons = {}
         self.nav_items = {}
+        from PIL import Image, ImageDraw
 
-        def nav_button(parent, key, glyph, label, command, page=None):
-            """A separated icon tile with a full-size, readable caption."""
-            tile = ctk.CTkFrame(
-                parent, width=108, height=78, corner_radius=13,
-                fg_color=p["surface"], border_width=1, border_color=p["border"],
+        def make_nav_icon(kind, colour):
+            """Small, consistent vector-style navigation symbols rendered at runtime."""
+            image = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+            draw = ImageDraw.Draw(image)
+            width = 5
+            if kind == "search":
+                draw.ellipse((8, 7, 42, 41), outline=colour, width=width)
+                draw.line((37, 37, 56, 56), fill=colour, width=6)
+            elif kind == "saved":
+                draw.rounded_rectangle((12, 6, 51, 58), radius=6, outline=colour, width=width)
+                draw.line((21, 21, 42, 21), fill=colour, width=4)
+                draw.line((21, 31, 42, 31), fill=colour, width=4)
+                draw.line((21, 41, 36, 41), fill=colour, width=4)
+            elif kind == "radar":
+                draw.ellipse((6, 6, 58, 58), outline=colour, width=width)
+                draw.ellipse((19, 19, 45, 45), outline=colour, width=3)
+                draw.ellipse((29, 29, 35, 35), fill=colour)
+                draw.line((32, 32, 51, 13), fill=colour, width=4)
+            elif kind == "tools":
+                draw.line((13, 51, 43, 21), fill=colour, width=8)
+                draw.ellipse((7, 45, 21, 59), outline=colour, width=4)
+                draw.line((38, 17, 47, 8), fill=colour, width=7)
+                draw.line((46, 8, 56, 18), fill=colour, width=7)
+                draw.line((47, 18, 57, 8), fill=colour, width=7)
+            elif kind == "settings":
+                import math
+                cx = cy = 32
+                for angle in range(0, 360, 45):
+                    a = math.radians(angle)
+                    x1, y1 = cx + 20 * math.cos(a), cy + 20 * math.sin(a)
+                    x2, y2 = cx + 29 * math.cos(a), cy + 29 * math.sin(a)
+                    draw.line((x1, y1, x2, y2), fill=colour, width=6)
+                draw.ellipse((13, 13, 51, 51), outline=colour, width=5)
+                draw.ellipse((25, 25, 39, 39), outline=colour, width=4)
+            return ctk.CTkImage(light_image=image, dark_image=image, size=(24, 24))
+
+        self.nav_icon_images = []
+
+        def nav_button(parent, key, label, command, page=None):
+            normal_icon = make_nav_icon(key, p["muted"])
+            active_icon = make_nav_icon(key, p["accent_text"])
+            warning_icon = make_nav_icon(key, p["warning"])
+            self.nav_icon_images.extend((normal_icon, active_icon, warning_icon))
+            button = ctk.CTkButton(
+                parent, text=T(label), image=normal_icon, compound="top",
+                width=108, height=78, corner_radius=13,
+                fg_color=p["surface"], hover_color=p["surface_hover"],
+                border_width=1, border_color=p["border"],
+                text_color=p["muted"], font=ctk.CTkFont(size=12, weight="bold"),
+                command=command,
             )
-            tile.pack(fill="x", padx=8, pady=4)
-            tile.pack_propagate(False)
-            icon_box = ctk.CTkFrame(
-                tile, width=34, height=32, corner_radius=10,
-                fg_color=p["surface_alt"],
-            )
-            icon_box.pack(pady=(7, 3))
-            icon_box.pack_propagate(False)
-            glyph_label = ctk.CTkLabel(
-                icon_box, text=glyph, font=ctk.CTkFont(size=19, weight="bold"),
-                text_color=p["muted"],
-            )
-            glyph_label.pack(expand=True)
-            caption = ctk.CTkLabel(
-                tile, text=T(label), font=ctk.CTkFont(size=12, weight="bold"),
-                text_color=p["muted"], anchor="center",
-            )
-            caption.pack(fill="x", padx=2, pady=(0, 5))
-            item = {
-                "tile": tile, "icon_box": icon_box, "glyph": glyph_label,
-                "caption": caption, "page": page, "key": key,
+            button.pack(fill="x", padx=8, pady=4)
+            self.nav_items[key] = {
+                "button": button, "page": page,
+                "icon_normal": normal_icon, "icon_active": active_icon,
+                "icon_warning": warning_icon,
             }
-            self.nav_items[key] = item
-
-            def hover(_event=None):
-                tile.configure(fg_color=p["surface_hover"], border_color=p["accent"])
-                if not (page and page == getattr(self, "current_sidebar_page", None)):
-                    icon_box.configure(fg_color=p["surface_hover"])
-
-            def leave(_event=None):
-                self._update_nav_styles()
-
-            for widget in (tile, icon_box, glyph_label, caption):
-                widget.bind("<Button-1>", lambda _event, action=command: action(), add="+")
-                widget.bind("<Enter>", hover, add="+")
-                widget.bind("<Leave>", leave, add="+")
             if page:
-                self.sidebar_page_buttons[page] = tile
-            return tile
+                self.sidebar_page_buttons[page] = button
+            return button
 
         rail_nav = ctk.CTkFrame(rail, fg_color="transparent")
         rail_nav.grid(row=1, column=0, sticky="new")
-        self.nav_search = nav_button(rail_nav, "search", "⌕", "Sök", lambda: self.set_sidebar_page("search"), "search")
-        self.track_btn = nav_button(rail_nav, "saved", "▤", "Sparat", self.open_track)
-        self.nav_radar = nav_button(rail_nav, "radar", "◉", "Radar", lambda: RadarDialog(self))
+        self.nav_search = nav_button(rail_nav, "search", "Sök",
+                                     lambda: self.set_sidebar_page("search"), "search")
+        self.track_btn = nav_button(rail_nav, "saved", "Sparat", self.open_track)
+        self.nav_radar = nav_button(rail_nav, "radar", "Radar", lambda: RadarDialog(self))
         separator = ctk.CTkFrame(rail_nav, height=1, fg_color=p["border"], corner_radius=0)
         separator.pack(fill="x", padx=16, pady=(9, 7))
-        self.nav_tools = nav_button(rail_nav, "tools", "⌘", "Verktyg", lambda: self.set_sidebar_page("tools"), "tools")
+        self.nav_tools = nav_button(rail_nav, "tools", "Verktyg",
+                                    lambda: self.set_sidebar_page("tools"), "tools")
 
         rail_footer = ctk.CTkFrame(rail, fg_color="transparent")
         rail_footer.grid(row=2, column=0, sticky="sew", pady=(0, 12))
-        self.nav_settings = nav_button(rail_footer, "settings", "⚙", "Inställningar",
-                                       lambda: self.set_sidebar_page("settings"), "settings")
+        self.nav_settings = nav_button(
+            rail_footer, "settings", "Inställningar",
+            lambda: self.set_sidebar_page("settings"), "settings",
+        )
         # ---------- Workspace header: context on the left, one primary action on the right.
         topbar = ctk.CTkFrame(
             self, height=68, corner_radius=0, fg_color=p["canvas"],
@@ -5632,7 +5648,7 @@ class App(ctk.CTk):
         if due:
             label = f"▤\n{T('Sparat')}\n{len(due)} !"
         if hasattr(self, "nav_items") and "saved" in self.nav_items:
-            self.nav_items["saved"]["caption"].configure(
+            self.nav_items["saved"]["button"].configure(
                 text=f"{T('Sparat')} · {len(self.track)}" + (f"  {len(due)}!" if due else "")
             )
             self._update_nav_styles()
