@@ -4588,14 +4588,13 @@ class App(ctk.CTk):
             "dropdown_text_color": p["text"],
             "font": ctk.CTkFont(size=13),
             "dropdown_font": ctk.CTkFont(size=13),
-            "height": 40,
             "corner_radius": 9,
         }
 
         # ---------- fliken Sök
         self.section(s1, "Sökprofil")
         self.profile = tk.StringVar(value=st.get("profile") if st.get("profile") in st.get("profiles", {}) else T(PROFILE_NONE))
-        self.profile_menu = ctk.CTkOptionMenu(s1, values=self.profile_names(), variable=self.profile, command=self.on_profile, **menu_style)
+        self.profile_menu = ctk.CTkOptionMenu(s1, values=self.profile_names(), variable=self.profile, command=self.on_profile, height=40, **menu_style)
         self.profile_menu.pack(fill="x", padx=8)
         pr = ctk.CTkFrame(s1, fg_color="transparent")
         pr.pack(fill="x", padx=8, pady=6)
@@ -4705,11 +4704,11 @@ class App(ctk.CTk):
         self.section(s3, "Språk")
         self.lang = LANG
         self.lang_var = tk.StringVar(value="English" if LANG == "en" else "Svenska")
-        ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language, **menu_style).pack(fill="x", padx=8)
+        ctk.CTkOptionMenu(s3, values=["Svenska", "English"], variable=self.lang_var, command=self.change_language, height=40, **menu_style).pack(fill="x", padx=8)
         self.section(s3, "Utseende")
         self.appearance_var = tk.StringVar(value=T("Ljust") if self.appearance_mode == "light" else T("Mörkt"))
         ctk.CTkOptionMenu(s3, values=[T("Mörkt"), T("Ljust")], variable=self.appearance_var,
-                          command=self.change_appearance, **menu_style).pack(fill="x", padx=8)
+                          command=self.change_appearance, height=40, **menu_style).pack(fill="x", padx=8)
         theme_help = ctk.CTkLabel(
             s3, text="Appen startar om när du byter tema.",
             text_color=p["muted"], font=ctk.CTkFont(size=13),
