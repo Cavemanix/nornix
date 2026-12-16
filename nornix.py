@@ -105,6 +105,12 @@ EN = {
     "Filtrera resultat…": "Filter results…",
     "Visa detaljer": "View details",
     "Offentlig arbetsgivare": "Public employer",
+    "Välj jobbtitlar och område i panelen till vänster.": "Choose job titles and an area in the panel on the left.",
+    "Välj vilka jobbkällor och tidsperioder du vill använda.": "Choose which job sources and time period to use.",
+    "Starta sökningen med knappen längst ner i panelen.": "Start the search with the button at the bottom of the panel.",
+    "Börja med att skapa en sökning i panelen Sökinställningar.": "Start by creating a search in the Search settings panel.",
+    "Prova att bredda sökningen eller ändra några filter.": "Try broadening the search or changing a few filters.",
+    "Ta bort ett filter eller återställ dem för att se fler annonser.": "Remove a filter or reset them to see more listings.",
     "MARKNADSÖVERSIKT": "MARKET OVERVIEW",
     "Välkommen till Nornix": "Welcome to Nornix",
     "Börja med att skapa en sökning i panelen Sökinställningar.": "Start by creating a search in the Search settings panel.",
@@ -2856,7 +2862,7 @@ class RadarDialog(ctk.CTkToplevel):
         title_area = ctk.CTkFrame(header, fg_color="transparent")
         title_area.pack(side="left", fill="x", expand=True, padx=24, pady=22)
         ctk.CTkLabel(
-            title_area, text="MARKNADSÖVERSIKT",
+            title_area, text=T("MARKNADSÖVERSIKT"),
             font=ctk.CTkFont(size=9, weight="bold"), text_color=p["accent_text"],
         ).pack(anchor="w", pady=(0, 6))
         ctk.CTkLabel(
