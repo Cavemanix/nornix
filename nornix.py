@@ -393,7 +393,7 @@ EN = {
     'Distansjobb': 'Remote jobs',
     '✅ Öppna flöden': '✅ Open feeds',
     'Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi. Kundspecifika Visma Recruit XML-flöden och Jobylon XML/JSON-flöden stöds också. Du ansvarar själv för att du får hämta från sidorna.': "Employers' career pages that you add yourself (under Settings → My own job pages). Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio and Varbi. Customer-specific Visma Recruit XML feeds and Jobylon XML/JSON feeds are also supported. You are responsible for being allowed to fetch from the pages.",
-    'Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare.': "International remote jobs from four open feeds (RemoteOK, Arbeitnow, Jobicy and We Work Remotely). Nornix only shows jobs that can be done from Sweden, links straight to the original ad and keeps the answers for 30 minutes. Himalayas and Remotive are not used, because their terms don't allow the ads to be passed on.",
+    'Internationella distansjobb från fem öppna flöden (RemoteOK, Arbeitnow, Jobicy, We Work Remotely och Himalayas). Himalayas visas med synlig källhänvisning och direktlänk till deras jobbannons/ansökningssida, cachas i en timme och utgångna annonser filtreras bort. Remotive är fortsatt uteslutet tills villkoren för återanvändning är verifierade.': "International remote jobs from five open feeds (RemoteOK, Arbeitnow, Jobicy, We Work Remotely and Himalayas). Himalayas jobs include visible source credit and link directly to the Himalayas job/application page, are cached for one hour, and expired listings are filtered out. Remotive remains excluded until its reuse terms have been verified.",
     'En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi. Kundspecifika Visma Recruit XML-flöden och Jobylon XML/JSON-flöden stöds också, liksom RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.': "One line per page: Name | address. Paste the address of an employer's career page or job list. Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio and Varbi. Customer-specific Visma Recruit XML feeds and Jobylon XML/JSON feeds are also supported, along with RSS and Google job structured data (JSON-LD). If the employer has its own domain you can write, for example, teamtailor:name. Pages drawn by JavaScript unfortunately can't be read. Use “Test” to see what works.",
     'Förslag – klicka för att lägga till:': 'Suggestions – click to add:',
     '✔ {}: {} annonser ({})': '✔ {}: {} ads ({})',
@@ -705,7 +705,7 @@ SOURCE_INFO = [
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
     ("Jooble", "🚫 Experimentell – kräver nyckel", "Jooble blockerar automatiska sökningar utan API-nyckel. Med en egen gratisnyckel (som du ansöker om hos Jooble) fungerar den via Joobles officiella API."),
     ("Egna sidor", "✅ Öppna flöden", "Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi. Varbi RSS, kundspecifika Visma Recruit XML-flöden och Jobylon XML/JSON-flöden stöds. Du ansvarar själv för att du får hämta från sidorna."),
-    ("Distansjobb", "✅ Öppna flöden", "Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare."),
+    ("Distansjobb", "✅ Öppna flöden", "Internationella distansjobb från fem öppna flöden (RemoteOK, Arbeitnow, Jobicy, We Work Remotely och Himalayas). Himalayas visas med synlig källhänvisning och direktlänk till deras jobbannons/ansökningssida, cachas i en timme och utgångna annonser filtreras bort. Remotive är fortsatt uteslutet tills villkoren för återanvändning är verifierade."),
     ("Restid (Transitous)", "ℹ Gratis öppen tjänst", "Valfri funktion. Nornix frågar Transitous om restider med kollektivtrafik. Tjänsten är gjord för lätt, icke-kommersiell användning, så Nornix tar högst 250 uppslag per dygn och sparar alla svar i 30 dagar."),
     ("Orter (OpenStreetMap)", "ℹ Gratis öppen tjänst", "Används för att räkna avstånd från din hemort. Nornix slår upp högst en ort per sekund och sparar svaren, enligt tjänstens regler."),
 ]
@@ -726,7 +726,7 @@ HELP_STEPS = [
 ]
 
 BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
-         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488"}
+         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488", "Himalayas": "#0d9488"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
            "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.6"}
@@ -2077,6 +2077,60 @@ def rb_wwr():
     return out
 
 
+def himalayas_jobs(data):
+    """Normaliserar Himalayas JSON-API och följer dess attribution- och utgångsregler."""
+    jobs = data.get("jobs", []) if isinstance(data, dict) else []
+    out = []
+    for item in jobs:
+        if not isinstance(item, dict):
+            continue
+        title, apply_link = item.get("title"), item.get("applicationLink")
+        if not title or not apply_link:
+            continue
+        expiry = item.get("expiryDate")
+        deadline = dt.datetime.fromtimestamp(expiry) if isinstance(expiry, (int, float)) else any_date(expiry)
+        if deadline and deadline <= dt.datetime.now():
+            continue
+        pub = item.get("pubDate")
+        published = dt.datetime.fromtimestamp(pub) if isinstance(pub, (int, float)) else any_date(pub)
+        restrictions = item.get("locationRestrictions") or []
+        if isinstance(restrictions, str):
+            restrictions = [restrictions]
+        place = ", ".join(str(x) for x in restrictions if x) or "Worldwide"
+        if not remote_location_ok(place):
+            continue
+        description = _txt(item.get("description") or item.get("excerpt") or "")
+        categories = item.get("categories") if isinstance(item.get("categories"), list) else []
+        parents = item.get("parentCategories") if isinstance(item.get("parentCategories"), list) else []
+        seniority = item.get("seniority") if isinstance(item.get("seniority"), list) else []
+        tags = " ".join(str(x) for x in categories + parents + seniority if x)
+        employment = item.get("employmentType") or ""
+        if employment:
+            tags = " ".join(x for x in (tags, employment) if x)
+        salary = ""
+        lo, hi, currency = item.get("minSalary"), item.get("maxSalary"), item.get("currency") or ""
+        if lo is not None or hi is not None:
+            def salary_number(value):
+                return f"{value:,.0f}" if isinstance(value, (int, float)) else str(value)
+            amount = salary_number(lo) if lo is not None else ""
+            if hi is not None:
+                amount = f"{amount}–{salary_number(hi)}" if amount else salary_number(hi)
+            salary = " ".join(x for x in (amount, currency, item.get("salaryPeriod") or "annual") if x)
+        out.append(job(title, item.get("companyName"), place, published, apply_link, "Himalayas",
+                       item.get("excerpt") or description[:220], tags="remote " + tags, det={
+                           "text": description, "deadline": deadline, "emp": employment,
+                           "salary": salary, "guid": item.get("guid")
+                       }))
+    return out
+
+
+def rb_himalayas(q):
+    params = {"country": "SE", "sort": "recent", "ai_training": "hide"}
+    if q:
+        params["q"] = q
+    return himalayas_jobs(api_json("https://himalayas.app/jobs/api/search", params))
+
+
 def search_remote(q, a):
     """Distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy, We Work Remotely). Sparas i 30 minuter."""
     out, errs = [], []
@@ -2088,6 +2142,11 @@ def search_remote(q, a):
         except Exception as e:
             log_error(f"Distansjobb {fn.__name__}", e)
             errs.append(str(e))
+    try:
+        out += cached(("rb", "himalayas", norm(q)), lambda: rb_himalayas(q), 3600)
+    except Exception as e:
+        log_error("Distansjobb Himalayas", e)
+        errs.append(str(e))
     out = [j for j in out if remote_location_ok(j["place"])]
     if not out and errs:
         raise RuntimeError("; ".join(errs)[:300])
@@ -2114,7 +2173,7 @@ WORKERS["Egna sidor"] = 1
 BROWSER_URL["Egna sidor"] = lambda t, a: (a.get("custom") or [{"url": "https://www.google.com"}])[0]["url"]
 FUNCS["Distansjobb"] = search_remote
 WORKERS["Distansjobb"] = 1
-BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
+BROWSER_URL["Distansjobb"] = lambda t, a: "https://himalayas.app/jobs"
 
 
 # JSON persistence is implemented in nornix_storage.py.
@@ -3032,6 +3091,14 @@ def selftest():
         jobs = jobylon_json_jobs([{"title":"HR-administratör","company":{"name":"Exempel AB"},"locations":[{"location":{"city_short":"Stockholm","area_1_short":"Stockholms län"}}],"urls":{"ad":"https://example.se/job/1"},"visibility":"external"}], "Exempel", "https://feed.jobylon.com/feeds/hash/")
         return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1"
     t("Jobylon JSON", jobylon_json_fixture)
+    def himalayas_fixture():
+        jobs = himalayas_jobs({"jobs": [
+            {"title": "HR Operations Specialist", "companyName": "Example Co", "locationRestrictions": ["Sweden"], "timezoneRestrictions": [1], "pubDate": 1796860800, "expiryDate": 1799452800, "applicationLink": "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api", "guid": "https://himalayas.app/companies/example/jobs/hr-operations", "description": "<p>Remote HR operations role</p>", "employmentType": "Full Time", "categories": ["Human Resources"], "minSalary": 40000, "maxSalary": 50000, "currency": "EUR", "salaryPeriod": "monthly"},
+            {"title": "US only role", "companyName": "Example Co", "locationRestrictions": ["United States"], "applicationLink": "https://himalayas.app/companies/example/jobs/us-only", "expiryDate": 1799452800},
+            {"title": "Expired role", "companyName": "Example Co", "locationRestrictions": [], "applicationLink": "https://himalayas.app/companies/example/jobs/expired", "expiryDate": 1767225600}
+        ]})
+        return len(jobs) == 1 and jobs[0]["source"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
+    t("Himalayas API attribution and fields", himalayas_fixture)
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
