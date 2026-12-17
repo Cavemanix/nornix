@@ -1617,7 +1617,7 @@ LOCAL = lambda t: t.split("}")[-1]
 ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenhouse", "ashby": "Ashby", "workable": "Workable",
              "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi",
              "visma": "Visma Recruit", "jobylon": "Jobylon"}
-# Curated from public Swedish Teamtailor career-board listings; recheck boards periodically.
+# Curated from public Swedish Teamtailor and Varbi career-board listings; recheck boards periodically.
 SUGGESTED_EMPLOYERS = [
     ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
     ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
