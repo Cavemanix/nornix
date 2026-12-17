@@ -1826,7 +1826,9 @@ def jobylon_xml_jobs(text, name, base):
             place = _where(_xml_first(location_node, "city_short", "city", "municipality"),
                            _xml_first(location_node, "area_1_short", "area_1"))
         urls = next((x for x in node if LOCAL(x.tag) == "urls"), None)
-        ad_url = _xml_first(urls, "ad", "apply") if urls is not None else ""
+        ad_url = _xml_first(urls, "ad") if urls is not None else ""
+        apply_url = _xml_first(urls, "apply") if urls is not None else ""
+        ad_url = ad_url or apply_url
         if not ad_url:
             continue
         visibility = _xml_first(node, "visibility")
@@ -1839,7 +1841,8 @@ def jobylon_xml_jobs(text, name, base):
         tags = " ".join(x for x in (_xml_first(node, "workspace_type"), _xml_first(node, "function")) if x)
         out.append(job(title, company or name, place, published, urljoin(base, ad_url), "Egna sidor",
                        description[:220], tags=tags, date_only=True,
-                       det={"text": description, "deadline": deadline, "emp": emp}))
+                       det={"text": description, "deadline": deadline, "emp": emp,
+                            "apply_url": apply_url}))
     return out
 
 
@@ -1867,7 +1870,8 @@ def jobylon_json_jobs(data, name, base):
                 area = loc.get("area_1_short") or loc.get("area_1") or ""
                 place_parts.append(_where(city, area))
         urls = item.get("urls") or {}
-        ad_url = urls.get("ad") or urls.get("apply") if isinstance(urls, dict) else ""
+        ad_url = (urls.get("ad") or urls.get("apply")) if isinstance(urls, dict) else ""
+        apply_url = urls.get("apply") if isinstance(urls, dict) else ""
         if not ad_url:
             continue
         description = _txt(item.get("descr") or item.get("summary") or "")
@@ -1876,7 +1880,7 @@ def jobylon_json_jobs(data, name, base):
                        any_date(item.get("dt_created") or item.get("from_date")), urljoin(base, ad_url),
                        "Egna sidor", description[:220], tags=tags, date_only=True,
                        det={"text": description, "deadline": any_date(item.get("to_date")),
-                            "emp": item.get("employment_type") or ""}))
+                            "emp": item.get("employment_type") or "", "apply_url": apply_url}))
     return out
 
 
@@ -3089,12 +3093,12 @@ def selftest():
         return len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5)
     t("Visma Recruit XML", visma_fixture)
     def jobylon_xml_fixture():
-        jobs = jobylon_xml_jobs('<jobs><job><title>HR-administratör</title><company><name>Exempel AB</name></company><locations><location><city_short>Stockholm</city_short><area_1_short>Stockholms län</area_1_short></location></locations><urls><ad>https://example.se/job/1</ad></urls><visibility>external</visibility></job></jobs>', "Exempel", "https://feed.jobylon.com/feeds/hash/")
-        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1"
+        jobs = jobylon_xml_jobs('<jobs><job><title>HR-administratör</title><company><name>Exempel AB</name></company><locations><location><city_short>Stockholm</city_short><area_1_short>Stockholms län</area_1_short></location></locations><urls><ad>https://example.se/job/1</ad><apply>https://example.se/apply/1</apply></urls><visibility>external</visibility></job></jobs>', "Exempel", "https://feed.jobylon.com/feeds/hash/")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1" and jobs[0]["det"]["apply_url"] == "https://example.se/apply/1"
     t("Jobylon XML", jobylon_xml_fixture)
     def jobylon_json_fixture():
-        jobs = jobylon_json_jobs([{"title":"HR-administratör","company":{"name":"Exempel AB"},"locations":[{"location":{"city_short":"Stockholm","area_1_short":"Stockholms län"}}],"urls":{"ad":"https://example.se/job/1"},"visibility":"external"}], "Exempel", "https://feed.jobylon.com/feeds/hash/")
-        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1"
+        jobs = jobylon_json_jobs([{"title":"HR-administratör","company":{"name":"Exempel AB"},"locations":[{"location":{"city_short":"Stockholm","area_1_short":"Stockholms län"}}],"urls":{"ad":"https://example.se/job/1","apply":"https://example.se/apply/1"},"visibility":"external"}], "Exempel", "https://feed.jobylon.com/feeds/hash/")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1" and jobs[0]["det"]["apply_url"] == "https://example.se/apply/1"
     t("Jobylon JSON", jobylon_json_fixture)
     def himalayas_fixture():
         jobs = himalayas_jobs({"jobs": [
