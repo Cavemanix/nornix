@@ -2116,10 +2116,10 @@ def himalayas_jobs(data):
             if hi is not None:
                 amount = f"{amount}–{salary_number(hi)}" if amount else salary_number(hi)
             salary = " ".join(x for x in (amount, currency, item.get("salaryPeriod") or "annual") if x)
-        out.append(job(title, item.get("companyName"), place, published, apply_link, "Himalayas",
+        out.append(job(title, item.get("companyName"), place, published, apply_link, "Distansjobb",
                        item.get("excerpt") or description[:220], tags="remote " + tags, det={
                            "text": description, "deadline": deadline, "emp": employment,
-                           "salary": salary, "guid": item.get("guid")
+                           "salary": salary, "guid": item.get("guid"), "source_credit": "Himalayas"
                        }))
     return out
 
@@ -2402,7 +2402,10 @@ class DetailDialog(ctk.CTkToplevel):
         self.geometry("880x760")
         ctk.CTkLabel(self, text=j["title"], font=ctk.CTkFont(size=20, weight="bold"), wraplength=800, justify="left").pack(anchor="w", padx=20, pady=(18, 2))
         ctk.CTkLabel(self, text=" · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven", text_color="#c3c9d9").pack(anchor="w", padx=20)
-        facts = [("Källa", T(j["source"]) + (T("  🏛 offentlig arbetsgivare") if j["public"] else "")), ("Publicerad", age_text(j))]
+        source_label = T(j["source"])
+        if det.get("source_credit"):
+            source_label += " · " + str(det["source_credit"])
+        facts = [("Källa", source_label + (T("  🏛 offentlig arbetsgivare") if j["public"] else "")), ("Publicerad", age_text(j))]
         d = deadline_days(j)
         if det.get("deadline"):
             facts.append(("Sista ansökningsdag", f"{det['deadline']:%Y-%m-%d}  ({deadline_label(d)})"))
@@ -3097,7 +3100,7 @@ def selftest():
             {"title": "US only role", "companyName": "Example Co", "locationRestrictions": ["United States"], "applicationLink": "https://himalayas.app/companies/example/jobs/us-only", "expiryDate": 1799452800},
             {"title": "Expired role", "companyName": "Example Co", "locationRestrictions": [], "applicationLink": "https://himalayas.app/companies/example/jobs/expired", "expiryDate": 1767225600}
         ]})
-        return len(jobs) == 1 and jobs[0]["source"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
+        return len(jobs) == 1 and jobs[0]["source"] == "Distansjobb" and jobs[0]["det"]["source_credit"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
     t("Himalayas API attribution and fields", himalayas_fixture)
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
