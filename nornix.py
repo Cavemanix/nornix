@@ -1623,6 +1623,8 @@ SUGGESTED_EMPLOYERS = [
     ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
     ("Teamtailor", "https://career.teamtailor.com/jobs"), ("Karolinska institutet", "https://ki.varbi.com"),
     ("Örebro universitet", "https://www.oru.se/om-universitetet/jobba-hos-oss/lediga-jobb/"),
+    ("Uppsala universitet", "https://uu.varbi.com"), ("Region Stockholm", "https://regionstockholm.varbi.com"),
+    ("Västra Götalandsregionen", "https://vgregion.varbi.com"), ("Länsstyrelserna", "https://lansstyrelsen.varbi.com"),
     ("Veterankraft", "https://veterankraftab.teamtailor.com/jobs"), ("Vardaga", "https://vardaga.teamtailor.com/jobs"),
     ("Job&Talent", "https://jobandtalent.teamtailor.com/jobs"), ("Forenede Care", "https://forenadecare.teamtailor.com/jobs"),
     ("Nexer Group", "https://nexergroup.teamtailor.com/jobs"), ("Attendo Sverige", "https://attendosverige.teamtailor.com/jobs"),
