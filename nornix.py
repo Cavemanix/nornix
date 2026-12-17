@@ -1616,6 +1616,17 @@ SUGGESTED_EMPLOYERS = [
     ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
     ("Teamtailor", "https://career.teamtailor.com/jobs"), ("Karolinska institutet", "https://ki.varbi.com"),
     ("Örebro universitet", "https://www.oru.se/om-universitetet/jobba-hos-oss/lediga-jobb/"),
+    ("Veterankraft", "https://veterankraftab.teamtailor.com/jobs"), ("Vardaga", "https://vardaga.teamtailor.com/jobs"),
+    ("Job&Talent", "https://jobandtalent.teamtailor.com/jobs"), ("Forenede Care", "https://forenadecare.teamtailor.com/jobs"),
+    ("Nexer Group", "https://nexergroup.teamtailor.com/jobs"), ("Attendo Sverige", "https://attendosverige.teamtailor.com/jobs"),
+    ("Centio", "https://centio.teamtailor.com/jobs"), ("Agito Sverige", "https://agitosverige.teamtailor.com/jobs"),
+    ("Prevas", "https://prevas.teamtailor.com/jobs"), ("Svevia", "https://svevia.teamtailor.com/jobs"),
+    ("Securitas", "https://securitas.teamtailor.com/jobs"), ("Telenor", "https://telenorsharedservices.teamtailor.com/jobs"),
+    ("Werksta", "https://werkstasweden.teamtailor.com/jobs"), ("Assistansbolaget", "https://assistansbolaget.teamtailor.com/jobs"),
+    ("Ersta diakoni", "https://erstadiakoni.teamtailor.com/jobs"), ("Academic Work", "https://awsweden.teamtailor.com/jobs"),
+    ("Avanza", "https://avanzabankab.teamtailor.com/jobs"), ("SBAB", "https://sbab.teamtailor.com/jobs"),
+    ("Cambio", "https://cambio.teamtailor.com/jobs"), ("Mecenat", "https://mecenat.teamtailor.com/jobs"),
+    ("Victoriahem", "https://victoriahem.teamtailor.com/jobs"), ("Balder", "https://balder.teamtailor.com/jobs"),
 ]
 
 
