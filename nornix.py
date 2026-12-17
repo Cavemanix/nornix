@@ -1752,11 +1752,6 @@ def ats_varbi(origin, name):
     return out
 
 
-ATS_FUNCS = {"lever": ats_lever, "greenhouse": ats_greenhouse, "ashby": ats_ashby, "workable": ats_workable,
-             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio,
-             "visma": ats_visma, "jobylon": ats_jobylon}
-
-
 def _xml_first(node, *names):
     wanted = set(names)
     for child in node.iter():
@@ -1884,6 +1879,11 @@ def ats_jobylon(url, name):
     if not jobs:
         raise RuntimeError(f"{name}: Jobylon-flödet innehöll inga läsbara annonser")
     return jobs
+
+
+ATS_FUNCS = {"lever": ats_lever, "greenhouse": ats_greenhouse, "ashby": ats_ashby, "workable": ats_workable,
+             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio,
+             "visma": ats_visma, "jobylon": ats_jobylon}
 
 
 def detect_ats(url):
