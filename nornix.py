@@ -305,7 +305,7 @@ EN = {
     'Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs.': "Fetched through the Swedish Public Employment Service's open API (JobTech), which is made for exactly this kind of use. No login or key is needed.",
     'Offentliga jobb': 'Public sector jobs',
     '✅ Öppet API + sida': '✅ Open API + page',
-    'Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb.': "Ads from municipalities, regions and government agencies. Built on the same open API (employers whose organisation number starts with 2) and on Ledigajobb's list of public sector jobs.",
+    'Annonser från kommuner, regioner och myndigheter från Arbetsförmedlingens öppna API, Offentliga Jobb och Ledigajobb. Offentliga Jobb läses från publika sökresultat med begränsad hämtning och cache.': "Ads from municipalities, regions and government agencies via the Swedish Public Employment Service's open API, Offentliga Jobb and Ledigajobb. Offentliga Jobb is read from public search results with limited requests and caching.",
     '⚠ Läser publika sidor': '⚠ Reads public pages',
     'Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst.': "There is no open API without a key, so Nornix reads Ledigajobb's ordinary public pages. Nornix is careful (few requests, and responses are kept for 10 minutes), but we have no permission from the site and have not gone through their terms. Read them yourself and use it moderately. You can turn the source off at any time.",
     '🚫 Experimentell – avstängd från början': '🚫 Experimental – off by default',
@@ -699,7 +699,7 @@ SOURCE_WARN = {
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
     ("JobAd Links", "✅ Officiellt öppet API", "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen."),
-    ("Offentliga jobb", "✅ Öppet API + sida", "Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb."),
+    ("Offentliga jobb", "✅ Öppet API + jobbsajter", "Annonser från kommuner, regioner och myndigheter från Arbetsförmedlingens öppna API, Offentliga Jobb och Ledigajobb. Offentliga Jobb läses från publika sökresultat med begränsad hämtning och cache."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
@@ -775,8 +775,8 @@ def make_loc_filter(full, rest):
     stems = tuple(lan_stem(l) for l in full)
 
     def ok(j):
-        if not j["place"] and j["source"] == "Egna sidor":
-            return True  # egna sidor saknar ofta ort – går inte att avgöra
+        if not j["place"] and (j["source"] == "Egna sidor" or j.get("public")):
+            return True  # ort saknas i vissa publika annonser; visa hellre än att tappa dem
         if j.get("lan") and j["lan"] in codes:
             return True
         for p in re.split(r"[,/·|]", j["place"]):
@@ -1363,16 +1363,103 @@ def search_ledigajobb(q, a):
         return [j for j in lj_general(a) if matches(j, q)]
 
 
+OFFENTLIGAJOBB_COUNTIES = (
+    ("västra-götalands-län", "Västra Götalands län"), ("stockholms-län", "Stockholms län"),
+    ("örebro-län", "Örebro län"), ("östergötlands-län", "Östergötlands län"),
+    ("västerbottens-län", "Västerbottens län"), ("västernorrlands-län", "Västernorrlands län"),
+    ("västmanlands-län", "Västmanlands län"), ("södermanlands-län", "Södermanlands län"),
+    ("norrbottens-län", "Norrbottens län"), ("jönköpings-län", "Jönköpings län"),
+    ("kronobergs-län", "Kronobergs län"), ("blekinge-län", "Blekinge län"),
+    ("skåne-län", "Skåne län"), ("hallands-län", "Hallands län"),
+    ("värmlands-län", "Värmlands län"), ("dalarnas-län", "Dalarnas län"),
+    ("gävleborgs-län", "Gävleborgs län"), ("jämtlands-län", "Jämtlands län"),
+    ("kalmar-län", "Kalmar län"), ("gotlands-län", "Gotlands län"),
+    ("uppsala-län", "Uppsala län"),
+)
+
+
+def offentligajobb_place(url):
+    """Läser kommun och län ur Offentliga Jobbs stabila annons-slug när de finns."""
+    path = unquote(urlparse(url).path)
+    slug = path.split("/jobad/", 1)[-1].strip("/").rsplit("_", 1)[0]
+    parts = slug.split("_", 1)
+    if len(parts) != 2:
+        return ""
+    loc = parts[1].removesuffix("-sverige").lower()
+    for county_slug, county_name in OFFENTLIGAJOBB_COUNTIES:
+        if loc.endswith("-" + county_slug):
+            municipality = loc[:-(len(county_slug) + 1)].replace("-", " ").strip()
+            return f"{municipality.title()}, {county_name}" if municipality else county_name
+    return loc.replace("-", " ").title()
+
+
+def offentligajobb_cards(soup):
+    """Normaliserar annonser från Offentliga Jobbs publika sökresultat."""
+    out, seen = [], set()
+    for anchor in soup.find_all("a", href=True):
+        href = urljoin("https://www.offentligajobb.se/", anchor["href"])
+        if "/jobad/" not in urlparse(href).path or href in seen:
+            continue
+        title = " ".join(anchor.get_text(" ").split())
+        if not title or len(title) < 3:
+            continue
+        card = anchor
+        for _ in range(10):
+            parent = card.parent
+            if parent is None:
+                break
+            links = {urljoin("https://www.offentligajobb.se/", x["href"])
+                     for x in parent.find_all("a", href=True) if "/jobad/" in x["href"]}
+            if len(links) > 1:
+                break
+            card = parent
+        anchors = card.find_all("a", href=True)
+        company = next((" ".join(x.get_text(" ").split()) for x in anchors
+                        if "/jobad/" not in x["href"] and len(x.get_text(strip=True)) > 2), "")
+        strings = [" ".join(x.split()) for x in card.stripped_strings]
+        dates = re.findall(r"\b20\d{2}-\d{2}-\d{2}\b", " ".join(strings))
+        published = any_date(dates[0]) if dates else None
+        snippet_parts = []
+        passed_title = False
+        for value in strings:
+            if value == title:
+                passed_title = True
+                continue
+            if not passed_title or value == company or re.fullmatch(r"20\d{2}-\d{2}-\d{2}", value):
+                continue
+            if value and value not in snippet_parts:
+                snippet_parts.append(value)
+        snippet = " ".join(snippet_parts)[:220]
+        seen.add(href)
+        out.append(job(title, company, offentligajobb_place(href), published, href, "Offentliga jobb",
+                       snippet, date_only=True, public=True))
+    return out
+
+
+def offentligajobb_fetch(q, a):
+    """Offentliga Jobb – publika sökresultat, en begränsad hämtning per jobbtitel."""
+    base = "https://www.offentligajobb.se/lediga-jobb/"
+    url = base + quote(slugify(q), safe="-") if q else base
+    r = fetch(url)
+    check(r, "Offentliga Jobb")
+    return offentligajobb_cards(soup_of(r.text))
+
+
 def search_public(q, a):
-    """Offentliga jobb: kommuner, regioner och myndigheter (AF:s offentliga arbetsgivare + Ledigajobbs offentliga lista)."""
+    """Offentliga jobb: Arbetsförmedlingen, Offentliga Jobb och Ledigajobbs offentliga annonser."""
     out = search_af(q, a, public_only=True)
+    try:
+        out.extend(cached(("offentligajobb", norm(q), a["hours"]),
+                          lambda: offentligajobb_fetch(q, a), ttl=900))
+    except Exception as e:
+        log_error("Offentliga Jobb (AF-delen fungerade ändå)", e)
     try:
         for j in lj_general(a, public=True):
             if matches(j, q):
                 j["source"] = "Offentliga jobb"
                 out.append(j)
     except Exception as e:
-        log_error("Offentliga jobb via Ledigajobb (AF-delen fungerade ändå)", e)
+        log_error("Offentliga jobb via Ledigajobb (övriga delar fungerade ändå)", e)
     return out
 
 
@@ -1432,7 +1519,7 @@ WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Le
 BROWSER_URL = {  # för sajter som blockerar: öppna samma sökning i din egen webbläsare
     "Arbetsförmedlingen": lambda t, a: f"https://arbetsformedlingen.se/platsbanken/annonser?q={quote_plus(t)}",
     "JobAd Links": lambda t, a: "https://links.api.jobtechdev.se/",
-    "Offentliga jobb": lambda t, a: "https://ledigajobb.se/offentliga-jobb/1?cat=Public",
+    "Offentliga jobb": lambda t, a: "https://www.offentligajobb.se/lediga-jobb/",
     "Ledigajobb": lambda t, a: f"https://ledigajobb.se/pr/{quote(slugify(t))}-jobb" if t else "https://ledigajobb.se/lediga-jobb",
     "LinkedIn": lambda t, a: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(t)}&location=Sweden&f_TPR=r{a['hours'] * 3600}&sortBy=DD",
     "Indeed": lambda t, a: f"https://se.indeed.com/jobs?q={quote_plus(t)}&fromage={max(1, -(-a['hours'] // 24))}&sort=date",
@@ -1643,7 +1730,16 @@ def ats_teamtailor(origin, name):
 
 
 def ats_varbi(origin, name):
-    """Varbi används av många universitet, regioner och kommuner. Startsidan listar de lediga jobben."""
+    """Varbi används av många universitet, regioner och kommuner. Prova deras publika RSS-flöde först."""
+    origin = origin.rstrip("/")
+    try:
+        r = fetch(origin + "/what:rssfeed/")
+        if r.status_code == 200:
+            jobs = rss_jobs(r.text, name, origin + "/what:rssfeed/")
+            if jobs:
+                return jobs
+    except Exception:
+        pass
     r = fetch(origin + "/")
     check(r, name)
     out, seen = [], set()
@@ -2748,6 +2844,7 @@ def selftest():
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
+    t("Offentliga Jobb normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["public"])(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
