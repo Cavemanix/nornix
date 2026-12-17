@@ -1398,7 +1398,8 @@ def offentligajobb_cards(soup):
     out, seen = [], set()
     for anchor in soup.find_all("a", href=True):
         href = urljoin("https://www.offentligajobb.se/", anchor["href"])
-        if "/jobad/" not in urlparse(href).path or href in seen:
+        parsed_href = urlparse(href)
+        if parsed_href.hostname not in ("www.offentligajobb.se", "offentligajobb.se") or "/jobad/" not in parsed_href.path or href in seen:
             continue
         title = " ".join(anchor.get_text(" ").split())
         if not title or len(title) < 3:
@@ -1419,6 +1420,7 @@ def offentligajobb_cards(soup):
         strings = [" ".join(x.split()) for x in card.stripped_strings]
         dates = re.findall(r"\b20\d{2}-\d{2}-\d{2}\b", " ".join(strings))
         published = any_date(dates[0]) if dates else None
+        deadline = any_date(dates[1]) if len(dates) > 1 else None
         snippet_parts = []
         passed_title = False
         for value in strings:
@@ -1432,7 +1434,7 @@ def offentligajobb_cards(soup):
         snippet = " ".join(snippet_parts)[:220]
         seen.add(href)
         out.append(job(title, company, offentligajobb_place(href), published, href, "Offentliga jobb",
-                       snippet, date_only=True, public=True))
+                       snippet, date_only=True, public=True, det={"deadline": deadline}))
     return out
 
 
@@ -3009,7 +3011,7 @@ def selftest():
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
-    t("Offentliga Jobb normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["public"])(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
+    t("Offentliga Jobb normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5) and jobs[0]["public"])(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
     def visma_fixture():
         jobs = visma_xml_jobs('<Assignments><Assignment><Guid>abc-123</Guid><AccountName>Exempel kommun</AccountName><PublishStartDate>2026-12-10</PublishStartDate><ApplicationEndDate>2027-01-05</ApplicationEndDate><Localization><AssignmentTitle>Administratör</AssignmentTitle><City>Strängnäs</City></Localization><ReadMoreUrl>https://example.se/job/1</ReadMoreUrl><AdDescription>Administrativt arbete</AdDescription></Assignment></Assignments>', "Exempel", "https://recruit.visma.com/feed.xml")
         return len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5)
