@@ -1448,7 +1448,11 @@ def offentligajobb_fetch(q, a):
     url = base + quote(slugify(q), safe="-") if q else base
     r = fetch(url)
     check(r, "Offentliga Jobb")
-    jobs = offentligajobb_cards(soup_of(r.text))
+    soup = soup_of(r.text)
+    jobs = offentligajobb_cards(soup)
+    page_text = soup.get_text(" ", strip=True).lower()
+    if not jobs and "arbetsgivare" in page_text and "titel" in page_text and "ansök" in page_text:
+        raise RuntimeError("Offentliga Jobb visar sökträffar men Nornix hittar inga direkta annonslänkar. Sidans länkstruktur behöver verifieras.")
     return [j for j in jobs if not q or matches(j, q)]
 
 
