@@ -1444,7 +1444,8 @@ def offentligajobb_fetch(q, a):
     url = base + quote(slugify(q), safe="-") if q else base
     r = fetch(url)
     check(r, "Offentliga Jobb")
-    return offentligajobb_cards(soup_of(r.text))
+    jobs = offentligajobb_cards(soup_of(r.text))
+    return [j for j in jobs if not q or matches(j, q)]
 
 
 def search_public(q, a):
