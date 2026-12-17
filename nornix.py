@@ -15,7 +15,7 @@ from email.utils import parsedate_to_datetime
 from collections import Counter
 from functools import lru_cache
 from importlib import import_module
-from urllib.parse import quote, quote_plus, urljoin, urlparse
+from urllib.parse import quote, quote_plus, unquote, urljoin, urlparse
 
 if getattr(sys, "frozen", False):  # installerade appar ska spara data i användarens skrivbara datamapp
     if sys.platform == "darwin":
