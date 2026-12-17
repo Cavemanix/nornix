@@ -697,6 +697,7 @@ SOURCE_WARN = {
     "Indeed": "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser. Aktivera ändå?",
     "Jooble": "Jooble blockerar automatiska sökningar utan API-nyckel, så utan nyckel ger den här källan oftast inga annonser. Aktivera ändå?",
     "Offentliga Jobb": "Offentliga Jobb saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?",
+    "Offentliga Jobb saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?": "Offentliga Jobb has no open API and we have not verified the site's terms. Nornix reads public search pages at a low frequency. Enable anyway?",
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
