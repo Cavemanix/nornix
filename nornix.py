@@ -1449,7 +1449,11 @@ def offentligajobb_fetch(q, a):
 
 def search_public(q, a):
     """Offentliga jobb: Arbetsförmedlingen, Offentliga Jobb och Ledigajobbs offentliga annonser."""
-    out = search_af(q, a, public_only=True)
+    out = []
+    try:
+        out.extend(search_af(q, a, public_only=True))
+    except Exception as e:
+        log_error("Offentliga jobb via Arbetsförmedlingen (övriga delar fungerade ändå)", e)
     try:
         out.extend(cached(("offentligajobb", norm(q), a["hours"]),
                           lambda: offentligajobb_fetch(q, a), ttl=900))
@@ -1613,6 +1617,7 @@ LOCAL = lambda t: t.split("}")[-1]
 ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenhouse", "ashby": "Ashby", "workable": "Workable",
              "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi",
              "visma": "Visma Recruit", "jobylon": "Jobylon"}
+# Curated from public Swedish Teamtailor career-board listings; recheck boards periodically.
 SUGGESTED_EMPLOYERS = [
     ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
     ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
