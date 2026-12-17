@@ -1609,7 +1609,8 @@ def link_jobs(soup, name, base):
 # ───────── Arbetsgivares karriärsidor: igenkänning av vanliga rekryteringssystem (öppna, publika flöden) ─────────
 LOCAL = lambda t: t.split("}")[-1]
 ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenhouse", "ashby": "Ashby", "workable": "Workable",
-             "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi"}
+             "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi",
+             "visma": "Visma Recruit", "jobylon": "Jobylon"}
 SUGGESTED_EMPLOYERS = [
     ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
     ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
@@ -1752,7 +1753,137 @@ def ats_varbi(origin, name):
 
 
 ATS_FUNCS = {"lever": ats_lever, "greenhouse": ats_greenhouse, "ashby": ats_ashby, "workable": ats_workable,
-             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio}
+             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio,
+             "visma": ats_visma, "jobylon": ats_jobylon}
+
+
+def _xml_first(node, *names):
+    wanted = set(names)
+    for child in node.iter():
+        if LOCAL(child.tag) in wanted and child.text and child.text.strip():
+            return child.text.strip()
+    return ""
+
+
+def visma_xml_jobs(text, name, base):
+    """Visma Recruit AssignmentList XML – kundspecifika, publika jobbflöden."""
+    root = ET.fromstring(text.encode("utf-8", "ignore"))
+    out = []
+    for assignment in root.iter():
+        if LOCAL(assignment.tag) != "Assignment":
+            continue
+        title = _xml_first(assignment, "AssignmentTitle", "Title", "JobTitle")
+        if not title:
+            continue
+        company = _xml_first(assignment, "AccountName", "CompanyName", "EmployerName") or name
+        place = _xml_first(assignment, "Municipality", "City", "Location", "Workplace", "WorkPlace", "Region")
+        guid = _xml_first(assignment, "Guid")
+        ad_url = _xml_first(assignment, "ReadMoreUrl", "WebPageUrl", "ExternalUrl", "Url")
+        if not ad_url and guid:
+            ad_url = f"https://recruit.visma.com/spa/public/apply?guidAssignment={quote(guid)}&description=true"
+        ad_url = urljoin(base, ad_url) if ad_url else base
+        published = any_date(_xml_first(assignment, "PublishStartDate", "Created", "Modified"))
+        deadline = any_date(_xml_first(assignment, "ApplicationEndDate", "PublishEndDate"))
+        emp = _xml_first(assignment, "EmploymentType", "EmploymentTypeName")
+        description = " ".join(_txt(_xml_first(assignment, field)) for field in
+                               ("AdDescription", "WorkDescr", "DepartmentDescr", "Qualifications", "AdditionalInfo") if _xml_first(assignment, field))
+        out.append(job(title, company, place, published, ad_url, "Egna sidor", description[:220],
+                       date_only=True, det={"text": description, "deadline": deadline, "emp": emp}))
+    return out
+
+
+def jobylon_xml_jobs(text, name, base):
+    """Jobylons dokumenterade XML Feed API."""
+    root = ET.fromstring(text.encode("utf-8", "ignore"))
+    out = []
+    nodes = [root] if LOCAL(root.tag) == "job" else [x for x in root.iter() if LOCAL(x.tag) == "job"]
+    for node in nodes:
+        title = _xml_first(node, "title")
+        if not title:
+            continue
+        company_node = next((x for x in node if LOCAL(x.tag) == "company"), None)
+        company = _xml_first(company_node, "name") if company_node is not None else ""
+        locations = next((x for x in node if LOCAL(x.tag) == "locations"), None)
+        location_node = next((x for x in locations if LOCAL(x.tag) == "location"), None) if locations is not None else None
+        place = ""
+        if location_node is not None:
+            place = _where(_xml_first(location_node, "city_short", "city", "municipality"),
+                           _xml_first(location_node, "area_1_short", "area_1"))
+        urls = next((x for x in node if LOCAL(x.tag) == "urls"), None)
+        ad_url = _xml_first(urls, "ad", "apply") if urls is not None else ""
+        if not ad_url:
+            continue
+        visibility = _xml_first(node, "visibility")
+        if visibility and visibility.lower() != "external":
+            continue
+        description = _txt(_xml_first(node, "descr"))
+        deadline = any_date(_xml_first(node, "to_date"))
+        published = any_date(_xml_first(node, "dt_created", "from_date"))
+        emp = _xml_first(node, "employment_type")
+        tags = " ".join(x for x in (_xml_first(node, "workspace_type"), _xml_first(node, "function")) if x)
+        out.append(job(title, company or name, place, published, urljoin(base, ad_url), "Egna sidor",
+                       description[:220], tags=tags, date_only=True,
+                       det={"text": description, "deadline": deadline, "emp": emp}))
+    return out
+
+
+def jobylon_json_jobs(data, name, base):
+    """Jobylons dokumenterade JSON-format (listan med jobbobjekt)."""
+    if isinstance(data, dict):
+        data = data.get("results") or data.get("jobs") or data.get("data") or []
+    if not isinstance(data, list):
+        return []
+    out = []
+    for item in data:
+        if not isinstance(item, dict) or not item.get("title"):
+            continue
+        visibility = item.get("visibility")
+        if visibility and str(visibility).lower() != "external":
+            continue
+        company = item.get("company") or {}
+        company = company.get("name") if isinstance(company, dict) else company
+        locations = item.get("locations") or []
+        place_parts = []
+        for entry in locations:
+            loc = entry.get("location", entry) if isinstance(entry, dict) else {}
+            if isinstance(loc, dict):
+                city = loc.get("city_short") or loc.get("city") or loc.get("municipality") or ""
+                area = loc.get("area_1_short") or loc.get("area_1") or ""
+                place_parts.append(_where(city, area))
+        urls = item.get("urls") or {}
+        ad_url = urls.get("ad") or urls.get("apply") if isinstance(urls, dict) else ""
+        if not ad_url:
+            continue
+        description = _txt(item.get("descr") or item.get("summary") or "")
+        tags = " ".join(x for x in (item.get("workspace_type"), item.get("function")) if x)
+        out.append(job(item.get("title"), company or name, "; ".join(dict.fromkeys(place_parts)),
+                       any_date(item.get("dt_created") or item.get("from_date")), urljoin(base, ad_url),
+                       "Egna sidor", description[:220], tags=tags, date_only=True,
+                       det={"text": description, "deadline": any_date(item.get("to_date")),
+                            "emp": item.get("employment_type") or ""}))
+    return out
+
+
+def ats_visma(url, name):
+    r = fetch(url)
+    check(r, name)
+    jobs = visma_xml_jobs(r.text, name, url)
+    if not jobs:
+        raise RuntimeError(f"{name}: Visma Recruit-flödet innehöll inga läsbara annonser")
+    return jobs
+
+
+def ats_jobylon(url, name):
+    r = fetch(url)
+    check(r, name)
+    ctype = (r.headers.get("content-type") or "").lower()
+    if "json" in ctype or r.text.lstrip().startswith(("[", "{")):
+        jobs = jobylon_json_jobs(r.json(), name, url)
+    else:
+        jobs = jobylon_xml_jobs(r.text, name, url)
+    if not jobs:
+        raise RuntimeError(f"{name}: Jobylon-flödet innehöll inga läsbara annonser")
+    return jobs
 
 
 def detect_ats(url):
@@ -1781,6 +1912,10 @@ def detect_ats(url):
         return "personio", m.group(1)
     if host.endswith(".varbi.com"):
         return "varbi", f"https://{host}"
+    if host == "recruit.visma.com" and "/external/feeds/assignmentlist.ashx" in u.path.lower():
+        return "visma", url
+    if "jobylon" in host and "/feeds/" in u.path.lower():
+        return "jobylon", url
     return None
 
 
@@ -1814,11 +1949,30 @@ def read_custom(name, url):
     check(r, name)
     text, ctype = r.text, (r.headers.get("content-type") or "").lower()
     head = text.lstrip()[:400].lower()
-    if "<rss" in head or "<feed" in head or "xml" in ctype:
+    if "json" in ctype or head.startswith(("[", "{")):
+        try:
+            jobs = jobylon_json_jobs(json.loads(text), name, url)
+            if jobs:
+                return jobs, "Jobylon"
+        except Exception:
+            pass
+    if "<rss" in head or "<feed" in head or "xml" in ctype or head.startswith("<"):
         try:
             jobs = rss_jobs(text, name, url)
             if jobs:
                 return jobs, "RSS"
+        except Exception:
+            pass
+        try:
+            jobs = visma_xml_jobs(text, name, url)
+            if jobs:
+                return jobs, "Visma Recruit"
+        except Exception:
+            pass
+        try:
+            jobs = jobylon_xml_jobs(text, name, url)
+            if jobs:
+                return jobs, "Jobylon"
         except Exception:
             pass
     soup, low, pu = soup_of(text), text.lower(), urlparse(url)
@@ -2618,7 +2772,7 @@ class CustomDialog(ctk.CTkToplevel):
         self.geometry("840x800")
         ctk.CTkLabel(self, text="Egna jobbsidor", font=ctk.CTkFont(size=20, weight="bold")).pack(anchor="w", padx=20, pady=(16, 2))
         ctk.CTkLabel(self, text="En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, "
-                     "Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen "
+                     "Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi. Du kan även klistra in kundspecifika Visma Recruit XML-flöden och Jobylon XML/JSON-flöden, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen "
                      "domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.",
                      text_color="#8b93a7", wraplength=780, justify="left", font=ctk.CTkFont(size=12)).pack(anchor="w", padx=20)
         self.box = ctk.CTkTextbox(self, height=150)
@@ -2845,6 +2999,9 @@ def selftest():
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
     t("Offentliga Jobb normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["public"])(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
+    t("Visma Recruit XML", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5])(visma_xml_jobs('<Assignments><Assignment><Guid>abc-123</Guid><AccountName>Exempel kommun</AccountName><PublishStartDate>2026-12-10</PublishStartDate><ApplicationEndDate>2027-01-05</ApplicationEndDate><Localization><AssignmentTitle>Administratör</AssignmentTitle><City>Strängnäs</City></Localization><ReadMoreUrl>https://example.se/job/1</ReadMoreUrl><AdDescription>Administrativt arbete</AdDescription></Assignment></Assignments>', "Exempel", "https://recruit.visma.com/feed.xml")))
+    t("Jobylon XML", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1")(jobylon_xml_jobs('<jobs><job><title>HR-administratör</title><company><name>Exempel AB</name></company><locations><location><city_short>Stockholm</city_short><area_1_short>Stockholms län</area_1_short></location></locations><urls><ad>https://example.se/job/1</ad></urls><visibility>external</visibility></job></jobs>', "Exempel", "https://feed.jobylon.com/feeds/hash/")))
+    t("Jobylon JSON", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1")(jobylon_json_jobs([{"title":"HR-administratör","company":{"name":"Exempel AB"},"locations":[{"location":{"city_short":"Stockholm","area_1_short":"Stockholms län"}}],"urls":{"ad":"https://example.se/job/1"},"visibility":"external"}], "Exempel", "https://feed.jobylon.com/feeds/hash/")))
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
