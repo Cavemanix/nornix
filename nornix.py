@@ -305,7 +305,8 @@ EN = {
     'Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs.': "Fetched through the Swedish Public Employment Service's open API (JobTech), which is made for exactly this kind of use. No login or key is needed.",
     'Offentliga jobb': 'Public sector jobs',
     '✅ Öppet API + sida': '✅ Open API + page',
-    'Annonser från kommuner, regioner och myndigheter från Arbetsförmedlingens öppna API, Offentliga Jobb och Ledigajobb. Offentliga Jobb saknar ett öppet API; Nornix läser en publik söksida per titel och cachar i 15 minuter. Vi har inte fått ett särskilt tillstånd eller verifierat sajtens villkor, så använd måttligt och stäng av källan om webbplatsen invänder.': "Ads from municipalities, regions and government agencies via the Swedish Public Employment Service's open API, Offentliga Jobb and Ledigajobb. Offentliga Jobb has no open API; Nornix reads one public search page per title and caches it for 15 minutes. We have not received special permission or verified the site's terms, so use it moderately and disable the source if the site objects.",
+    'Annonser från kommuner, regioner och myndigheter. Bygger på Arbetsförmedlingens öppna API (arbetsgivare med organisationsnummer som börjar på 2) och Ledigajobbs lista över offentliga jobb.': "Ads from municipalities, regions and government agencies. Uses the Swedish Public Employment Service's open API (employers whose organisation number starts with 2) and Ledigajobb's list of public-sector jobs.",
+    'Offentliga Jobb har aktiva publika annonser men saknar ett öppet API. Nornix läser en publik söksida per jobbtitel och cachar i 15 minuter. Den direkta annonslänken är ännu inte verifierad i en lokal Nornix-körning. Vi har inte fått särskilt tillstånd eller verifierat sajtens villkor; använd måttligt och stäng av källan om webbplatsen invänder.': "Offentliga Jobb has active public listings but no open API. Nornix reads one public search page per job title and caches it for 15 minutes. The direct ad-link structure has not yet been verified in a local Nornix run. No special permission has been obtained and the site's terms have not been verified; use moderately and disable the source if the site objects.",
     '⚠ Läser publika sidor': '⚠ Reads public pages',
     'Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst.': "There is no open API without a key, so Nornix reads Ledigajobb's ordinary public pages. Nornix is careful (few requests, and responses are kept for 10 minutes), but we have no permission from the site and have not gone through their terms. Read them yourself and use it moderately. You can turn the source off at any time.",
     '🚫 Experimentell – avstängd från början': '🚫 Experimental – off by default',
@@ -687,7 +688,7 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
+SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Offentliga Jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
 MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb"]  # visas från början
 EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
@@ -695,11 +696,13 @@ SOURCE_WARN = {
     "LinkedIn": "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Aktivera ändå?",
     "Indeed": "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser. Aktivera ändå?",
     "Jooble": "Jooble blockerar automatiska sökningar utan API-nyckel, så utan nyckel ger den här källan oftast inga annonser. Aktivera ändå?",
+    "Offentliga Jobb": "Offentliga Jobb saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?",
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
     ("JobAd Links", "✅ Officiellt öppet API", "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen."),
-    ("Offentliga jobb", "✅ Öppet API + jobbsajter", "Annonser från kommuner, regioner och myndigheter från Arbetsförmedlingens öppna API, Offentliga Jobb och Ledigajobb. Offentliga Jobb saknar ett öppet API; Nornix läser en publik söksida per titel och cachar i 15 minuter. Vi har inte fått ett särskilt tillstånd eller verifierat sajtens villkor, så använd måttligt och stäng av källan om webbplatsen invänder."),
+    ("Offentliga jobb", "✅ Öppet API + jobbsajt", "Annonser från kommuner, regioner och myndigheter. Bygger på Arbetsförmedlingens öppna API (arbetsgivare med organisationsnummer som börjar på 2) och Ledigajobbs lista över offentliga jobb."),
+    ("Offentliga Jobb", "⚠ Preliminär webbintegration", "Offentliga Jobb har aktiva publika annonser men saknar ett öppet API. Nornix läser en publik söksida per jobbtitel och cachar i 15 minuter. Den direkta annonslänken är ännu inte verifierad i en lokal Nornix-körning. Vi har inte fått särskilt tillstånd eller verifierat sajtens villkor; använd måttligt och stäng av källan om webbplatsen invänder."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
@@ -725,7 +728,7 @@ HELP_STEPS = [
     ("Gör Nornix till din", "Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar."),
 ]
 
-BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
+BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Offentliga Jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
          "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488", "Himalayas": "#0d9488"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
@@ -1433,7 +1436,7 @@ def offentligajobb_cards(soup):
                 snippet_parts.append(value)
         snippet = " ".join(snippet_parts)[:220]
         seen.add(href)
-        out.append(job(title, company, offentligajobb_place(href), published, href, "Offentliga jobb",
+        out.append(job(title, company, offentligajobb_place(href), published, href, "Offentliga Jobb",
                        snippet, date_only=True, public=True, det={"deadline": deadline}))
     return out
 
@@ -1449,17 +1452,12 @@ def offentligajobb_fetch(q, a):
 
 
 def search_public(q, a):
-    """Offentliga jobb: Arbetsförmedlingen, Offentliga Jobb och Ledigajobbs offentliga annonser."""
+    """Offentliga jobb: Arbetsförmedlingens offentliga arbetsgivare + Ledigajobbs offentliga lista."""
     out = []
     try:
         out.extend(search_af(q, a, public_only=True))
     except Exception as e:
-        log_error("Offentliga jobb via Arbetsförmedlingen (övriga delar fungerade ändå)", e)
-    try:
-        out.extend(cached(("offentligajobb", norm(q), a["hours"]),
-                          lambda: offentligajobb_fetch(q, a), ttl=900))
-    except Exception as e:
-        log_error("Offentliga Jobb (AF-delen fungerade ändå)", e)
+        log_error("Offentliga jobb via Arbetsförmedlingen (Ledigajobb fungerade ändå)", e)
     try:
         for j in lj_general(a, public=True):
             if matches(j, q):
@@ -1468,6 +1466,12 @@ def search_public(q, a):
     except Exception as e:
         log_error("Offentliga jobb via Ledigajobb (övriga delar fungerade ändå)", e)
     return out
+
+
+def search_offentligajobb(q, a):
+    """Separat, preliminär källa för Offentliga Jobbs publika annonser."""
+    return cached(("offentligajobb", norm(q), a["hours"]),
+                  lambda: offentligajobb_fetch(q, a), ttl=900)
 
 
 def search_indeed(q, a):
@@ -1520,13 +1524,14 @@ def search_jooble(q, a):
     return out
 
 
-FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
+FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Offentliga Jobb": search_offentligajobb, "Ledigajobb": search_ledigajobb,
          "LinkedIn": search_linkedin, "Indeed": search_indeed, "Jooble": search_jooble}
-WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
+WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Offentliga Jobb": 1, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
 BROWSER_URL = {  # för sajter som blockerar: öppna samma sökning i din egen webbläsare
     "Arbetsförmedlingen": lambda t, a: f"https://arbetsformedlingen.se/platsbanken/annonser?q={quote_plus(t)}",
     "JobAd Links": lambda t, a: "https://links.api.jobtechdev.se/",
-    "Offentliga jobb": lambda t, a: "https://www.offentligajobb.se/lediga-jobb/",
+    "Offentliga jobb": lambda t, a: "https://ledigajobb.se/offentliga-jobb/1?cat=Public",
+    "Offentliga Jobb": lambda t, a: "https://www.offentligajobb.se/lediga-jobb/" + quote(slugify(t), safe="-") if t else "https://www.offentligajobb.se/lediga-jobb/",
     "Ledigajobb": lambda t, a: f"https://ledigajobb.se/pr/{quote(slugify(t))}-jobb" if t else "https://ledigajobb.se/lediga-jobb",
     "LinkedIn": lambda t, a: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(t)}&location=Sweden&f_TPR=r{a['hours'] * 3600}&sortBy=DD",
     "Indeed": lambda t, a: f"https://se.indeed.com/jobs?q={quote_plus(t)}&fromage={max(1, -(-a['hours'] // 24))}&sort=date",
