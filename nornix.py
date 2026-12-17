@@ -775,8 +775,8 @@ def make_loc_filter(full, rest):
     stems = tuple(lan_stem(l) for l in full)
 
     def ok(j):
-        if not j["place"] and (j["source"] == "Egna sidor" or j.get("public")):
-            return True  # ort saknas i vissa publika annonser; visa hellre än att tappa dem
+        if not j["place"] and j["source"] == "Egna sidor":
+            return True  # egna sidor saknar ofta ort – går inte att avgöra
         if j.get("lan") and j["lan"] in codes:
             return True
         for p in re.split(r"[,/·|]", j["place"]):
