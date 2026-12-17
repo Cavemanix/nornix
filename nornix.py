@@ -2116,10 +2116,12 @@ def himalayas_jobs(data):
             if hi is not None:
                 amount = f"{amount}–{salary_number(hi)}" if amount else salary_number(hi)
             salary = " ".join(x for x in (amount, currency, item.get("salaryPeriod") or "annual") if x)
-        out.append(job(title, item.get("companyName"), place, published, apply_link, "Distansjobb",
+        guid = item.get("guid") or apply_link
+        source_url = guid if str(guid).startswith(("http://", "https://")) else urljoin("https://himalayas.app/", str(guid).lstrip("/"))
+        out.append(job(title, item.get("companyName"), place, published, source_url, "Distansjobb",
                        item.get("excerpt") or description[:220], tags="remote " + tags, det={
                            "text": description, "deadline": deadline, "emp": employment,
-                           "salary": salary, "guid": item.get("guid"), "source_credit": "Himalayas"
+                           "salary": salary, "guid": guid, "source_credit": "Himalayas", "apply_url": apply_link
                        }))
     return out
 
@@ -3100,7 +3102,7 @@ def selftest():
             {"title": "US only role", "companyName": "Example Co", "locationRestrictions": ["United States"], "applicationLink": "https://himalayas.app/companies/example/jobs/us-only", "expiryDate": 1799452800},
             {"title": "Expired role", "companyName": "Example Co", "locationRestrictions": [], "applicationLink": "https://himalayas.app/companies/example/jobs/expired", "expiryDate": 1767225600}
         ]})
-        return len(jobs) == 1 and jobs[0]["source"] == "Distansjobb" and jobs[0]["det"]["source_credit"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
+        return len(jobs) == 1 and jobs[0]["source"] == "Distansjobb" and jobs[0]["det"]["source_credit"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations" and jobs[0]["det"]["apply_url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
     t("Himalayas API attribution and fields", himalayas_fixture)
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
@@ -4291,6 +4293,8 @@ class App(ctk.CTk):
             lb.pack(side="left", padx=(6, 0))
             return lb
         TkLabel(meta, text=f" {j['source']} ", bg=BADGE[j["source"]], fg="white", font=self.f_badge).pack(side="left")
+        if (j.get("det") or {}).get("source_credit"):
+            chip(str(j["det"]["source_credit"]), "#0d9488")
         if j.get("new"):
             chip("NY", "#16a34a")
         favchip = chip("⭐ följer", "#a16207") if fav else None
