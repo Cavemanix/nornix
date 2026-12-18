@@ -1638,7 +1638,7 @@ ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenh
 # Curated employer quick-add list; new Teamtailor and Varbi boards are rechecked periodically.
 SUGGESTED_EMPLOYERS = [
     ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
-    ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
+    ("Polestar", "https://polestar.teamtailor.com/jobs"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
     ("Teamtailor", "https://career.teamtailor.com/jobs"), ("Karolinska institutet", "https://ki.varbi.com"),
     ("Örebro universitet", "https://www.oru.se/om-universitetet/jobba-hos-oss/lediga-jobb/"),
     ("Uppsala universitet", "https://uu.varbi.com"), ("Region Stockholm", "https://regionstockholm.varbi.com"),
@@ -2084,7 +2084,7 @@ def sniff_ats(text):
                      ("ashby", r"jobs\.ashbyhq\.com/([\w-]+)"), ("smartrecruiters", r"jobs\.smartrecruiters\.com/([\w-]+)"),
                      ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)"),
                      ("pinpoint", r"https?://([\w-]+)\.pinpointhq\.com"),
-                     ("recright", r"(https?://(?:www\.)?recright\.com/api/v1/careers/[^\s\"'<>]+/feed/?")):
+                     ("recright", r"(https?://(?:www\.)?recright\.com/api/v1/careers/[\w-]+/feed/?)")):
         m = re.search(rx, text)
         if m and m.group(1) not in ("embed", "www", "api"):
             return kind, m.group(1)
