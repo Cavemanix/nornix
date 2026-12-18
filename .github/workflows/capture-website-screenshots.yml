@@ -1,0 +1,65 @@
+name: Capture Nornix website screenshots
+
+on:
+  push:
+    branches:
+      - website/1.5-refresh
+    paths:
+      - nornix.py
+      - nornix_security.py
+      - nornix_storage.py
+      - scripts/capture_website_screenshots.py
+      - .github/workflows/capture-website-screenshots.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nornix-website-screenshots-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out website test branch
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Install graphical dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb xauth python3-tk fonts-dejavu-core
+
+      - name: Install Python dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install --break-system-packages customtkinter requests beautifulsoup4 lxml curl_cffi pypdf pillow
+
+      - name: Capture real Nornix 1.5 interface with demo data
+        run: |
+          xvfb-run -a -s "-screen 0 1600x840x24" python3 scripts/capture_website_screenshots.py
+
+      - name: Upload screenshots as an artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nornix-1.5-website-screenshots
+          path: docs/screenshots/*.webp
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Commit refreshed screenshots to the test branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/screenshots/1-sok.webp docs/screenshots/2-annons.webp docs/screenshots/3-ansokningar.webp docs/screenshots/4-marknadsradar.webp docs/screenshots/5-webbplatser.webp
+          if git diff --cached --quiet; then
+            echo "Screenshots are unchanged."
+          else
+            git commit -m "Capture authentic Nornix 1.5 website screenshots"
+            git push origin "${{ github.ref_name }}"
+          fi
