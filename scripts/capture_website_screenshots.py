@@ -203,6 +203,10 @@ def capture_main_and_sources():
 
     # Real detail dialog, populated with clearly labelled synthetic listing data.
     app.open_detail(jobs[0])
+    for child in app.winfo_children():
+        if isinstance(child, nornix.DetailDialog):
+            child.geometry("1600x840+0+0")
+            child.lift()
     app.after(900, capture_detail)
 
 
@@ -213,6 +217,8 @@ def capture_detail():
             child.destroy()
     seed_tracker()
     app.track_win = nornix.TrackerDialog(app)
+    app.track_win.geometry("1600x840+0+0")
+    app.track_win.lift()
     app.after(900, capture_tracker)
 
 
@@ -255,6 +261,8 @@ def capture_tracker():
         app.track_win.destroy()
     seed_radar()
     radar = nornix.RadarDialog(app)
+    radar.geometry("1600x840+0+0")
+    radar.lift()
     app.after(900, lambda: capture_radar(radar))
 
 
