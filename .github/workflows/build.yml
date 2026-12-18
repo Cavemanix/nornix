@@ -1,4 +1,4 @@
-# Windows-only build workflow for Nornix 1.4.
+# Windows-only build workflow for the current Nornix version.
 # Manual runs and version-tag pushes both build and publish the Windows release. macOS packaging is paused.
 # The version is read from APP_VERSION in nornix.py.
 name: Bygg Nornix

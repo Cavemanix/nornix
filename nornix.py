@@ -15,7 +15,7 @@ from email.utils import parsedate_to_datetime
 from collections import Counter
 from functools import lru_cache
 from importlib import import_module
-from urllib.parse import quote, quote_plus, urljoin, urlparse
+from urllib.parse import parse_qsl, quote, quote_plus, unquote, urlencode, urljoin, urlparse
 
 if getattr(sys, "frozen", False):  # installerade appar ska spara data i användarens skrivbara datamapp
     if sys.platform == "darwin":
@@ -51,7 +51,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.4"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.5"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
@@ -305,7 +305,8 @@ EN = {
     'Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs.': "Fetched through the Swedish Public Employment Service's open API (JobTech), which is made for exactly this kind of use. No login or key is needed.",
     'Offentliga jobb': 'Public sector jobs',
     '✅ Öppet API + sida': '✅ Open API + page',
-    'Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb.': "Ads from municipalities, regions and government agencies. Built on the same open API (employers whose organisation number starts with 2) and on Ledigajobb's list of public sector jobs.",
+    'Annonser från kommuner, regioner och myndigheter. Bygger på Arbetsförmedlingens öppna API (arbetsgivare med organisationsnummer som börjar på 2) och Ledigajobbs lista över offentliga jobb.': "Ads from municipalities, regions and government agencies. Uses the Swedish Public Employment Service's open API (employers whose organisation number starts with 2) and Ledigajobb's list of public-sector jobs.",
+    'Den separata webbplatsen Offentligajobb.se har publika annonser men saknar ett öppet API. Nornix läser en publik söksida per jobbtitel och cachar i 15 minuter. Vi har inte fått särskilt tillstånd eller verifierat sajtens villkor; använd måttligt och stäng av källan om webbplatsen invänder.': "The separate Offentligajobb.se website has public listings but no open API. Nornix reads one public search page per job title and caches it for 15 minutes. No special permission has been obtained and the site's terms have not been verified; use moderately and disable the source if the site objects.",
     '⚠ Läser publika sidor': '⚠ Reads public pages',
     'Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst.': "There is no open API without a key, so Nornix reads Ledigajobb's ordinary public pages. Nornix is careful (few requests, and responses are kept for 10 minutes), but we have no permission from the site and have not gone through their terms. Read them yourself and use it moderately. You can turn the source off at any time.",
     '🚫 Experimentell – avstängd från början': '🚫 Experimental – off by default',
@@ -392,9 +393,9 @@ EN = {
     'Nornix {} finns – tryck på ⬆ uppe till höger.': 'Nornix {} is available – press ⬆ at the top right.',
     'Distansjobb': 'Remote jobs',
     '✅ Öppna flöden': '✅ Open feeds',
-    'Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen vanliga rekryteringssystem som Teamtailor, Lever och Greenhouse och använder deras publika flöden, som är gjorda för att läsas av andra. Du ansvarar själv för att du får hämta från sidorna.': "Employers' career pages that you add yourself (under Settings → My own job pages). Nornix recognises common recruitment systems such as Teamtailor, Lever and Greenhouse and uses their public feeds, which are made to be read by others. You are responsible for being allowed to fetch from the pages.",
-    'Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare.': "International remote jobs from four open feeds (RemoteOK, Arbeitnow, Jobicy and We Work Remotely). Nornix only shows jobs that can be done from Sweden, links straight to the original ad and keeps the answers for 30 minutes. Himalayas and Remotive are not used, because their terms don't allow the ads to be passed on.",
-    'En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.': "One line per page: Name | address. Paste the address of an employer's career page or job list. Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio and Varbi, as well as RSS and ad data for Google (JSON-LD). If the employer has its own domain you can write, for example, teamtailor:name. Pages drawn by JavaScript unfortunately can't be read. Use “Test” to see what works.",
+    'Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi och Pinpoint. Du kan även lägga till kundspecifika Visma Recruit XML-flöden, Jobylon XML/JSON-flöden och Recrights JSON Job Feed. Vanliga RSS-flöden, ReachMee-flöden och Google JobPosting (JSON-LD) stöds också. Du ansvarar själv för att du får hämta från sidorna.': "Employers' career pages that you add yourself (under Settings → My own job pages). Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi and Pinpoint. You can also add customer-specific Visma Recruit XML feeds, Jobylon XML/JSON feeds and Recright JSON Job Feeds. Ordinary RSS feeds, ReachMee feeds and Google JobPosting (JSON-LD) are supported too. You are responsible for being allowed to fetch from the pages.",
+    'Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely) plus Himalayas publika API. Himalayas visas med synlig källhänvisning, deras kanoniska jobblänk och oförändrad applicationLink, cachas i en timme och utgångna annonser filtreras bort. Annonserna får inte skickas vidare till andra jobbsajter eller aggregatorer. Remotive är fortsatt uteslutet tills villkoren för återanvändning är verifierade.': "International remote jobs from four open feeds (RemoteOK, Arbeitnow, Jobicy and We Work Remotely) plus Himalayas' public API. Himalayas listings show visible source credit, their canonical job link and the unchanged applicationLink; results are cached for one hour and expired listings are filtered out. These listings must not be forwarded to other job boards or aggregators. Remotive remains excluded until its reuse terms have been verified.",
+    'En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi och Pinpoint. Du kan även lägga till kundspecifika Visma Recruit XML-flöden, Jobylon XML/JSON-flöden och Recrights JSON Job Feed. Vanliga RSS-flöden, ReachMee-flöden och Google JobPosting (JSON-LD) stöds också. Har arbetsgivaren en egen domän kan du skriva till exempel teamtailor:namn eller pinpoint:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.': "One line per page: Name | address. Paste the address of an employer's career page or job list. Nornix recognises Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi and Pinpoint. You can also add customer-specific Visma Recruit XML feeds, Jobylon XML/JSON feeds and Recright JSON Job Feeds. Ordinary RSS feeds, ReachMee feeds and Google JobPosting (JSON-LD) are also supported. For a custom domain you can write, for example, teamtailor:name or pinpoint:name. Pages rendered by JavaScript unfortunately cannot be read. Use “Test” to see what works.",
     'Förslag – klicka för att lägga till:': 'Suggestions – click to add:',
     '✔ {}: {} annonser ({})': '✔ {}: {} ads ({})',
     '✖ {}: {}': '✖ {}: {}',
@@ -403,6 +404,7 @@ EN = {
     '{}: Lever-sidan “{}” hittades inte': '{}: the Lever page “{}” was not found',
     '{}: Personio-sidan “{}” hittades inte': '{}: the Personio page “{}” was not found',
     '{}: Teamtailor-flödet finns inte ({})': '{}: the Teamtailor feed does not exist ({})',
+    'Offentligajobb.se saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?': "Offentligajobb.se has no open API and we have not verified the site's terms. Nornix reads public search pages at a low frequency. Enable anyway?",
 }
 
 _EN_STATIC = {k.strip(): v.strip() for k, v in EN.items() if "{}" not in k}
@@ -687,25 +689,40 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
-MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb"]  # visas från början
-EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
+SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Offentligajobb.se", "Ledigajobb",
+           "Randstad", "Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower",
+           "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
+# Alla sex fristående jobbsajter visas direkt i Webbplatser; experimentella sajter börjar avstängda.
+MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb",
+                "Randstad", "Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower"]
+SOURCE_DEFAULTS = {"Randstad": True, "Jobbsafari": False, "Academic Work": False,
+                   "StudentConsulting": False, "Lernia": False, "Manpower": False}
+EXPERIMENTAL = ["Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower", "LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
 SOURCE_WARN = {
     "LinkedIn": "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Aktivera ändå?",
     "Indeed": "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser. Aktivera ändå?",
     "Jooble": "Jooble blockerar automatiska sökningar utan API-nyckel, så utan nyckel ger den här källan oftast inga annonser. Aktivera ändå?",
+    "Offentligajobb.se": "Offentligajobb.se saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?",
+    "Jobbsafari": "Jobbsafaris aktuella villkor tillåter vanliga länkar till enskilda annonser men begränsar systematisk hämtning, kopiering och användning av innehållet i en konkurrerande eller liknande tjänst utan uttryckligt skriftligt godkännande. Läs villkoren och aktivera bara om du har rätt att använda källan. Aktivera ändå?",
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
     ("JobAd Links", "✅ Officiellt öppet API", "JobAd Links hämtar korta annonsuppgifter från Arbetsförmedlingens öppna samarbets-API. Det tillför omkring 30 % fler unika annonser än Platsbanken, uppdateras dagligen och länkar vidare till originalannonsen."),
-    ("Offentliga jobb", "✅ Öppet API + sida", "Annonser från kommuner, regioner och myndigheter. Bygger på samma öppna API (arbetsgivare med organisationsnummer som börjar på 2) och på Ledigajobbs lista över offentliga jobb."),
+    ("Offentliga jobb", "✅ Öppet API + jobbsajt", "Annonser från kommuner, regioner och myndigheter. Bygger på Arbetsförmedlingens öppna API (arbetsgivare med organisationsnummer som börjar på 2) och Ledigajobbs lista över offentliga jobb."),
+    ("Offentligajobb.se", "⚠ Preliminär webbintegration", "Den separata webbplatsen Offentligajobb.se har publika annonser men saknar ett öppet API. Nornix läser en publik söksida per jobbtitel och cachar i 15 minuter. Vi har inte fått särskilt tillstånd eller verifierat sajtens villkor; använd måttligt och stäng av källan om webbplatsen invänder."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
+    ("Randstad", "✅ Publik jobblista", "Randstads publika jobblista har individuella annonslänkar och publiceringsdatum. Nornix hämtar en begränsad sida åt gången och cachar resultatet i 15 minuter. Randstads robots.txt tillåter publik åtkomst till sajten."),
+    ("Jobbsafari", "⚠ Valfri – kontrollera villkoren", "Jobbsafari har en publik jobblista med individuella annonser och publicerings-/ansökningsdatum. Jobbsafaris aktuella villkor begränsar dock systematisk hämtning, kopiering och presentation av innehållet i en liknande tjänst utan skriftligt godkännande. Källan är därför avstängd från början och kräver aktiv bekräftelse."),
+    ("Academic Work", "⚠ Publik jobblista – experimentell", "Academic Works publika jobblista visar annonser och relativa publiceringstider. Sökresultaten kan vara JavaScript-beroende och Nornix kan därför bara fånga den del som finns i sidans publika HTML."),
+    ("StudentConsulting", "⚠ Publik jobblista – experimentell", "StudentConsultings publika jobblista innehåller individuella annonslänkar och publiceringsdatum. Nornix läser den första publika resultatsidan och cachar i 15 minuter."),
+    ("Lernia", "⚠ Publik jobblista – experimentell", "Lernias publika jobblista innehåller individuella annonser och orter. Listan visar ibland bara markeringen Nytt jobb i stället för ett exakt publiceringsdatum."),
+    ("Manpower", "⚠ Delvis publik lista – experimentell", "Manpowers publika lista visar en begränsad mängd annonser utan JavaScript. Den fullständiga jobbsökningen kräver JavaScript, så Nornix kan inte garantera att alla aktiva jobb visas."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
     ("Jooble", "🚫 Experimentell – kräver nyckel", "Jooble blockerar automatiska sökningar utan API-nyckel. Med en egen gratisnyckel (som du ansöker om hos Jooble) fungerar den via Joobles officiella API."),
-    ("Egna sidor", "✅ Öppna flöden", "Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen vanliga rekryteringssystem som Teamtailor, Lever och Greenhouse och använder deras publika flöden, som är gjorda för att läsas av andra. Du ansvarar själv för att du får hämta från sidorna."),
-    ("Distansjobb", "✅ Öppna flöden", "Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely). Nornix visar bara jobb som går att göra från Sverige, länkar direkt till originalannonsen och sparar svaren i 30 minuter. Himalayas och Remotive används inte, eftersom deras villkor inte tillåter att annonserna förs vidare."),
+    ("Egna sidor", "✅ Öppna flöden", "Arbetsgivares karriärsidor som du själv lägger till (under Inställningar → Egna jobbsidor). Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi och Pinpoint. Du kan även lägga till kundspecifika Visma Recruit XML-flöden, Jobylon XML/JSON-flöden och Recrights JSON Job Feed. Vanliga RSS-flöden, ReachMee-flöden och Google JobPosting (JSON-LD) stöds också. Du ansvarar själv för att du får hämta från sidorna."),
+    ("Distansjobb", "✅ Öppna flöden + API", "Internationella distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy och We Work Remotely) plus Himalayas publika API. Himalayas visas med synlig källhänvisning, deras kanoniska jobblänk och oförändrad applicationLink, cachas i en timme och utgångna annonser filtreras bort. Annonserna får inte skickas vidare till andra jobbsajter eller aggregatorer. Remotive är fortsatt uteslutet tills villkoren för återanvändning är verifierade."),
     ("Restid (Transitous)", "ℹ Gratis öppen tjänst", "Valfri funktion. Nornix frågar Transitous om restider med kollektivtrafik. Tjänsten är gjord för lätt, icke-kommersiell användning, så Nornix tar högst 250 uppslag per dygn och sparar alla svar i 30 dagar."),
     ("Orter (OpenStreetMap)", "ℹ Gratis öppen tjänst", "Används för att räkna avstånd från din hemort. Nornix slår upp högst en ort per sekund och sparar svaren, enligt tjänstens regler."),
 ]
@@ -713,6 +730,8 @@ FAIR_USE = [
     "Nornix loggar aldrig in på något konto och skickar ingen personlig information till sajterna – bara dina sökord.",
     "Svar sparas i 10 minuter, så en ny sökning med andra filter belastar inte sajterna igen.",
     "Antalet samtidiga anrop är begränsat per sajt, med korta pauser emellan.",
+    "De inbyggda webblistorna cachas i 15 minuter så att samma sajt inte hämtas en gång per jobbtitel.",
+    "Vissa sajter visar bara en del av sina annonser i vanlig HTML och kan kräva JavaScript för fullständiga sökresultat.",
     "Om en experimentell sajt säger ifrån (till exempel HTTP 403 eller 429) pausas just den källan i 30 minuter. Automatisk sökning vid start hoppar över dem helt.",
     "Allt du sparar – sökningar, CV-ord, ansökningar – ligger bara på din dator. CV-texten sparas inte.",
     "Du ansvarar själv för att följa varje sajts villkor. Om en sajt ber dig sluta, stäng av källan.",
@@ -725,8 +744,10 @@ HELP_STEPS = [
     ("Gör Nornix till din", "Under 🧰 Verktyg kan du lägga in dina nyckelord (eller importera ditt CV) för att få en matchningspoäng, sätta hemort för att se avstånd och öppna Marknadsradar."),
 ]
 
-BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
-         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488"}
+BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Offentligajobb.se": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
+         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488", "Himalayas": "#0d9488",
+         "Randstad": "#2563eb", "Jobbsafari": "#ca8a04", "Academic Work": "#0891b2", "StudentConsulting": "#0f766e",
+         "Lernia": "#7c3aed", "Manpower": "#dc2626"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
            "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.6"}
@@ -889,10 +910,20 @@ def work_mode(j):
     return "Hybrid" if HYBRID_RX.search(text) else None
 
 
+def display_title(value):
+    """Gör titlar lättlästa utan att ändra resten av stavningen eller förstöra akronymer."""
+    title = " ".join((value or "").split())
+    match = re.search(r"[^\W\d_]", title, re.UNICODE)
+    if match:
+        start, end = match.span()
+        title = title[:start] + title[start:end].upper() + title[end:]
+    return title
+
+
 def job(title, company, place, date, url, source, snippet="", **kw):
-    d = dict(title=" ".join((title or "").split()), company=(company or "").strip(),
-             place=(place or "").strip(), date=date, url=url, source=source,
-             snippet=(snippet or "").strip(), note="", tags="", lan="", date_only=False, public=False, det={}, geo=None, km=None)
+    d = dict(title=display_title(title), company=" ".join((company or "").split()),
+             place=" ".join((place or "").split()), date=date, url=url, source=source,
+             snippet=" ".join((snippet or "").split()), note="", tags="", lan="", date_only=False, public=False, det={}, geo=None, km=None)
     d.update(kw)
     return d
 
@@ -1001,14 +1032,21 @@ def geocode(text):
 
 
 def job_dedupe_keys(j):
-    """Dubblettnycklar: annonslänk först, därefter titel + arbetsgivare + ort."""
-    keys = []
+    """Dubblettnycklar: normaliserad annonslänk först, därefter titel + arbetsgivare + ort."""
     url = (j.get("url") or "").strip()
     if url:
         try:
             parsed = urlparse(url)
             if parsed.scheme and parsed.netloc:
-                url = parsed._replace(netloc=parsed.netloc.lower(), fragment="").geturl().rstrip("/")
+                # Spårningsparametrar skiljer ofta samma annons åt mellan källor.
+                tracking = {"fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid",
+                            "igshid", "_ga", "trk", "trackingid"}
+                query = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+                         if not k.lower().startswith("utm_") and k.lower() not in tracking]
+                query.sort(key=lambda pair: (pair[0].lower(), pair[1]))
+                path = parsed.path.rstrip("/") or "/"
+                url = parsed._replace(netloc=parsed.netloc.lower(), path=path,
+                                      query=urlencode(query, doseq=True), fragment="").geturl()
             else:
                 url = url.split("#", 1)[0].rstrip("/")
         except Exception:
@@ -1363,17 +1401,116 @@ def search_ledigajobb(q, a):
         return [j for j in lj_general(a) if matches(j, q)]
 
 
+OFFENTLIGAJOBB_COUNTIES = (
+    ("västra-götalands-län", "Västra Götalands län"), ("stockholms-län", "Stockholms län"),
+    ("örebro-län", "Örebro län"), ("östergötlands-län", "Östergötlands län"),
+    ("västerbottens-län", "Västerbottens län"), ("västernorrlands-län", "Västernorrlands län"),
+    ("västmanlands-län", "Västmanlands län"), ("södermanlands-län", "Södermanlands län"),
+    ("norrbottens-län", "Norrbottens län"), ("jönköpings-län", "Jönköpings län"),
+    ("kronobergs-län", "Kronobergs län"), ("blekinge-län", "Blekinge län"),
+    ("skåne-län", "Skåne län"), ("hallands-län", "Hallands län"),
+    ("värmlands-län", "Värmlands län"), ("dalarnas-län", "Dalarnas län"),
+    ("gävleborgs-län", "Gävleborgs län"), ("jämtlands-län", "Jämtlands län"),
+    ("kalmar-län", "Kalmar län"), ("gotlands-län", "Gotlands län"),
+    ("uppsala-län", "Uppsala län"),
+)
+
+
+def offentligajobb_place(url):
+    """Läser kommun och län ur Offentliga Jobbs stabila annons-slug när de finns."""
+    path = unquote(urlparse(url).path)
+    slug = path.split("/jobad/", 1)[-1].strip("/").rsplit("_", 1)[0]
+    parts = slug.split("_", 1)
+    if len(parts) != 2:
+        return ""
+    loc = parts[1].removesuffix("-sverige").lower()
+    for county_slug, county_name in OFFENTLIGAJOBB_COUNTIES:
+        if loc.endswith("-" + county_slug):
+            municipality = loc[:-(len(county_slug) + 1)].replace("-", " ").strip()
+            return f"{municipality.title()}, {county_name}" if municipality else county_name
+    return loc.replace("-", " ").title()
+
+
+def offentligajobb_cards(soup):
+    """Normaliserar annonser från Offentliga Jobbs publika sökresultat."""
+    out, seen = [], set()
+    for anchor in soup.find_all("a", href=True):
+        href = urljoin("https://www.offentligajobb.se/", anchor["href"])
+        parsed_href = urlparse(href)
+        if parsed_href.hostname not in ("www.offentligajobb.se", "offentligajobb.se") or "/jobad/" not in parsed_href.path or href in seen:
+            continue
+        title = " ".join(anchor.get_text(" ").split())
+        if not title or len(title) < 3:
+            continue
+        card = anchor
+        for _ in range(10):
+            parent = card.parent
+            if parent is None:
+                break
+            links = {urljoin("https://www.offentligajobb.se/", x["href"])
+                     for x in parent.find_all("a", href=True) if "/jobad/" in x["href"]}
+            if len(links) > 1:
+                break
+            card = parent
+        anchors = card.find_all("a", href=True)
+        company = next((" ".join(x.get_text(" ").split()) for x in anchors
+                        if "/jobad/" not in x["href"] and len(x.get_text(strip=True)) > 2), "")
+        strings = [" ".join(x.split()) for x in card.stripped_strings]
+        dates = re.findall(r"\b20\d{2}-\d{2}-\d{2}\b", " ".join(strings))
+        published = any_date(dates[0]) if dates else None
+        deadline = any_date(dates[1]) if len(dates) > 1 else None
+        snippet_parts = []
+        passed_title = False
+        for value in strings:
+            if value == title:
+                passed_title = True
+                continue
+            if not passed_title or value == company or re.fullmatch(r"20\d{2}-\d{2}-\d{2}", value):
+                continue
+            if value and value not in snippet_parts:
+                snippet_parts.append(value)
+        snippet = " ".join(snippet_parts)[:220]
+        seen.add(href)
+        out.append(job(title, company, offentligajobb_place(href), published, href, "Offentligajobb.se",
+                       snippet, date_only=True, public=True, det={"deadline": deadline}))
+    return out
+
+
+def offentligajobb_fetch(q, a):
+    """Offentliga Jobb – publika sökresultat, en begränsad hämtning per jobbtitel."""
+    base = "https://www.offentligajobb.se/lediga-jobb/"
+    url = base + quote(slugify(q), safe="-") if q else base
+    r = fetch(url)
+    check(r, "Offentligajobb.se")
+    soup = soup_of(r.text)
+    jobs = offentligajobb_cards(soup)
+    page_text = soup.get_text(" ", strip=True).lower()
+    if not jobs and "arbetsgivare" in page_text and "titel" in page_text and "ansök" in page_text:
+        raise RuntimeError("Offentligajobb.se visar sökträffar men Nornix hittar inga direkta annonslänkar. Sidans länkstruktur behöver verifieras.")
+    return [j for j in jobs if not q or matches(j, q)]
+
+
 def search_public(q, a):
-    """Offentliga jobb: kommuner, regioner och myndigheter (AF:s offentliga arbetsgivare + Ledigajobbs offentliga lista)."""
-    out = search_af(q, a, public_only=True)
+    """Offentliga jobb: Arbetsförmedlingens offentliga arbetsgivare + Ledigajobbs offentliga lista."""
+    out = []
+    try:
+        out.extend(search_af(q, a, public_only=True))
+    except Exception as e:
+        log_error("Offentliga jobb via Arbetsförmedlingen (Ledigajobb fungerade ändå)", e)
     try:
         for j in lj_general(a, public=True):
             if matches(j, q):
                 j["source"] = "Offentliga jobb"
                 out.append(j)
     except Exception as e:
-        log_error("Offentliga jobb via Ledigajobb (AF-delen fungerade ändå)", e)
+        log_error("Offentliga jobb via Ledigajobb (övriga delar fungerade ändå)", e)
     return out
+
+
+def search_offentligajobb(q, a):
+    """Separat, preliminär hämtning från Offentligajobb.se."""
+    return cached(("offentligajobb", norm(q), a["hours"]),
+                  lambda: offentligajobb_fetch(q, a), ttl=900)
 
 
 def search_indeed(q, a):
@@ -1426,13 +1563,14 @@ def search_jooble(q, a):
     return out
 
 
-FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Ledigajobb": search_ledigajobb,
+FUNCS = {"Arbetsförmedlingen": search_af, "JobAd Links": search_jobadlinks, "Offentliga jobb": search_public, "Offentligajobb.se": search_offentligajobb, "Ledigajobb": search_ledigajobb,
          "LinkedIn": search_linkedin, "Indeed": search_indeed, "Jooble": search_jooble}
-WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
+WORKERS = {"Arbetsförmedlingen": 4, "JobAd Links": 2, "Offentliga jobb": 2, "Offentligajobb.se": 1, "Ledigajobb": 2, "LinkedIn": 1, "Indeed": 1, "Jooble": 1}
 BROWSER_URL = {  # för sajter som blockerar: öppna samma sökning i din egen webbläsare
     "Arbetsförmedlingen": lambda t, a: f"https://arbetsformedlingen.se/platsbanken/annonser?q={quote_plus(t)}",
     "JobAd Links": lambda t, a: "https://links.api.jobtechdev.se/",
     "Offentliga jobb": lambda t, a: "https://ledigajobb.se/offentliga-jobb/1?cat=Public",
+    "Offentligajobb.se": lambda t, a: "https://www.offentligajobb.se/lediga-jobb/" + quote(slugify(t), safe="-") if t else "https://www.offentligajobb.se/lediga-jobb/",
     "Ledigajobb": lambda t, a: f"https://ledigajobb.se/pr/{quote(slugify(t))}-jobb" if t else "https://ledigajobb.se/lediga-jobb",
     "LinkedIn": lambda t, a: f"https://www.linkedin.com/jobs/search/?keywords={quote_plus(t)}&location=Sweden&f_TPR=r{a['hours'] * 3600}&sortBy=DD",
     "Indeed": lambda t, a: f"https://se.indeed.com/jobs?q={quote_plus(t)}&fromage={max(1, -(-a['hours'] // 24))}&sort=date",
@@ -1506,28 +1644,252 @@ def rss_jobs(text, name, base):
     return out
 
 
+def _element_attrs_text(element, *keys):
+    """Normalisera BeautifulSoup-attribut (class/rel kan vara listor)."""
+    values = []
+    for key in keys:
+        value = element.get(key)
+        if isinstance(value, (list, tuple)):
+            values.extend(str(part) for part in value)
+        elif value:
+            values.append(str(value))
+    return " ".join(values).lower()
+
+
+def _inside_navigation(anchor):
+    """Ignorera länkar i sidhuvud, menyer, brödsmulor och sidfot."""
+    for parent in [anchor, *list(anchor.parents)[:8]]:
+        if parent.name in ("nav", "header", "footer"):
+            return True
+        attrs = _element_attrs_text(parent, "id", "class", "role", "aria-label")
+        if parent.get("role") == "navigation" or re.search(
+                r"(?:^|[\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\s_-])",
+                attrs):
+            return True
+        if parent.name in ("body", "html"):
+            break
+    return False
+
+
+def _job_card_link(anchor):
+    """Kräv ett tydligt enskilt annonskort, inte en övergripande lista eller filterpanel."""
+    card_class = re.compile(
+        r"(?:^|[\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\s_-])|"
+        r"(?:^|[\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\s_-])",
+        re.I)
+    for parent in [anchor, *list(anchor.parents)[:6]]:
+        if parent.name in ("body", "html"):
+            break
+        attrs = _element_attrs_text(parent, "id", "class")
+        data = " ".join(f"{key}={value}" for key, value in parent.attrs.items() if key.startswith("data-")).lower()
+        if card_class.search(attrs) or re.search(r"data-(?:job|vacancy|position|posting)(?:-id)?=", data):
+            return True
+    return False
+
+
+def _has_job_identifier(url):
+    """Unikt jobb-ID i annonslänk, t.ex. UUID på Randstads individuella annonser."""
+    parsed = urlparse(url)
+    path = unquote(parsed.path)
+    if not JOB_HINT.search(path):
+        return False
+    if re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", path, re.I):
+        return True
+    if re.search(r"(?:^|[/_-])(?:job|jobb|vacancy|position|posting)?[_-]?\d{5,}(?:[/_.-]|$)", path, re.I):
+        return True
+    return bool(re.search(r"(?:^|&)(?:jobid|job_id|vacancyid|positionid|postingid|requisitionid)=([^&]{4,})", parsed.query, re.I))
+
+
+def _source_date(value):
+    """Tolkar vanliga svenska publiceringsdatum och relativa tider på jobbsidor."""
+    if not value:
+        return None
+    parsed = any_date(value)
+    if parsed:
+        return parsed
+    text = html.unescape(str(value)).strip().casefold()
+    today = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if re.search(r"\b(idag|today)\b", text):
+        return today
+    if re.search(r"\b(igår|yesterday)\b", text):
+        return today - dt.timedelta(days=1)
+    relative = re.search(r"(?:för\s+)?(\d+)\s+(minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan", text)
+    if relative:
+        amount, unit = int(relative.group(1)), relative.group(2)
+        seconds = amount * (60 if unit.startswith(("min",)) else 3600 if unit.startswith("tim") else 86400 if unit in ("dag", "dagar", "dygn") else 604800)
+        return dt.datetime.now() - dt.timedelta(seconds=seconds)
+    months = {"jan": 1, "januari": 1, "feb": 2, "februari": 2, "mar": 3, "mars": 3,
+              "apr": 4, "april": 4, "maj": 5, "jun": 6, "juni": 6, "jul": 7, "juli": 7,
+              "aug": 8, "augusti": 8, "sep": 9, "sept": 9, "september": 9, "okt": 10,
+              "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
+    m = re.search(r"\b(\d{1,2})\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\.?[, ]+((?:19|20)\d{2}))?\b", text)
+    if m:
+        month = months.get(m.group(2).rstrip("."))
+        year = int(m.group(3)) if m.group(3) else today.year
+        try:
+            d = dt.datetime(year, month, int(m.group(1)))
+            if not m.group(3) and d > today + dt.timedelta(days=45):
+                d = d.replace(year=year - 1)
+            return d
+        except (ValueError, TypeError):
+            return None
+    m = re.search(r"\b(\d{1,2})[./](\d{1,2})(?:[./]((?:19|20)?\d{2}))?\b", text)
+    if m:
+        day, month = int(m.group(1)), int(m.group(2))
+        year = int(m.group(3)) if m.group(3) else today.year
+        if year < 100:
+            year += 2000
+        try:
+            d = dt.datetime(year, month, day)
+            if not m.group(3) and d > today + dt.timedelta(days=45):
+                d = d.replace(year=year - 1)
+            return d
+        except ValueError:
+            return None
+    return None
+
+
+def _source_card_date(element):
+    """Hämtar publiceringstid från kortets tidstaggar, metadata eller synliga datum."""
+    nodes = [element] + list(element.find_all(True, limit=80))
+    for node in nodes:
+        for key in ("datetime", "content", "data-published", "data-published-at",
+                    "data-publication-date", "data-date", "data-posted", "data-created-at"):
+            date = _source_date(node.get(key))
+            if date:
+                return date
+    text = " ".join(element.stripped_strings)
+    published = re.search(r"(?:publicerad|publicerades|posted)\s*:?\s*([^|•]{1,60})", text, re.I)
+    if published:
+        date = _source_date(published.group(1))
+        if date:
+            return date
+    relative = re.search(r"(?:för\s+)?\d+\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan", text, re.I)
+    if relative:
+        date = _source_date(relative.group(0))
+        if date:
+            return date
+    # Randstad shows a standalone Swedish long date on its listing cards.
+    long_date = re.search(r"\b\d{1,2}\s+(?:jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(?:19|20)\d{2}\b", text, re.I)
+    if long_date:
+        return _source_date(long_date.group(0))
+    # Jobbsafari cards can display "published – application deadline" as a date range.
+    date_range = re.search(r"\b(\d{1,2}[./]\d{1,2})\s*[–—-]\s*\d{1,2}[./]\d{1,2}\b", text)
+    if date_range:
+        return _source_date(date_range.group(1))
+    return None
+
+
+def _job_card_context(anchor, base):
+    """Klättra bara inom det minsta enskilda annonskortet för att hitta datum."""
+    best = anchor
+    for parent in [anchor, *list(anchor.parents)[:8]]:
+        if parent.name in ("body", "html"):
+            break
+        hrefs = set()
+        for link in parent.find_all("a", href=True):
+            target = urljoin(base, link["href"])
+            if _has_job_identifier(target) or _job_card_link(link):
+                hrefs.add(target)
+        if len(hrefs) > 1:
+            break
+        if len(hrefs) == 1:
+            best = parent
+            if _source_card_date(parent):
+                return parent
+    return best
+
+
+def _job_card_title(anchor, context):
+    """Välj rubriken för annonsen, inte hela kortets text eller metadata."""
+    heading = anchor.find(["h1", "h2", "h3", "h4", "h5", "h6"])
+    if heading:
+        title = " ".join(heading.get_text(" ").split())
+        if 3 <= len(title) < 160:
+            return title
+    heading = anchor.find_parent(["h1", "h2", "h3", "h4", "h5", "h6"])
+    if heading:
+        title = " ".join(heading.get_text(" ").split())
+        if 3 <= len(title) < 160:
+            return title
+    for parent in [anchor, *list(anchor.parents)[:6]]:
+        if parent is context:
+            headings = parent.find_all(["h1", "h2", "h3", "h4", "h5", "h6"], limit=3)
+            if len(headings) == 1:
+                title = " ".join(headings[0].get_text(" ").split())
+                if 3 <= len(title) < 160:
+                    return title
+            break
+        if parent.name in ("body", "html"):
+            break
+    for attr in ("aria-label", "title"):
+        title = " ".join(str(anchor.get(attr) or "").split())
+        if 3 <= len(title) < 160:
+            return title
+    parts = [" ".join(x.split()) for x in anchor.stripped_strings]
+    return next((x for x in parts if 3 <= len(x) < 160 and x.casefold() not in NAV_TEXT), "")
+
+
 def link_jobs(soup, name, base):
-    """Sista utväg: länkar som ser ut som annonser. Ungefärligt och utan datum."""
+    """Försiktig reservparser: kräver annons-ID eller tydlig annonskortstruktur."""
     seen, out = set(), []
     for a in soup.find_all("a", href=True):
-        text, href = " ".join(a.get_text(" ").split()), urljoin(base, a["href"])
-        if (not 8 < len(text) < 160 or text.lower() in NAV_TEXT or href in seen or href.rstrip("/") == base.rstrip("/")
-                or href.startswith(("mailto:", "tel:", "javascript:")) or not JOB_HINT.search(href)):
+        href = urljoin(base, a["href"])
+        low_text = " ".join(a.get_text(" ").split()).casefold()
+        if (low_text in NAV_TEXT or low_text in
+                {"se jobbdetaljer", "läs mer", "read more", "view job", "job details", "apply now", "ansök nu"}
+                or href in seen or href.rstrip("/") == base.rstrip("/")
+                or href.startswith(("mailto:", "tel:", "javascript:")) or not JOB_HINT.search(href)
+                or _inside_navigation(a)):
             continue
+        # A URL that merely contains /jobb/ is not an ad. Category and filter pages
+        # are only accepted when the anchor is inside a recognisable job card.
+        if not (_has_job_identifier(href) or _job_card_link(a)):
+            continue
+        context = _job_card_context(a, base)
+        title = _job_card_title(a, context)
+        if not 3 <= len(title) < 160:
+            continue
+        published = _source_card_date(context)
+        card_text = " ".join(context.stripped_strings).casefold()
+        relative_time = bool(re.search(
+            r"(?:för\s+)?\d+\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan",
+            card_text))
         seen.add(href)
-        out.append(job(text, name, "", None, href, "Egna sidor", note="Datum okänt"))
+        out.append(job(title, name, "", published, href, "Egna sidor", note="" if published else "Datum okänt",
+                       date_only=bool(published) and not relative_time))
     return out
 
 
 # ───────── Arbetsgivares karriärsidor: igenkänning av vanliga rekryteringssystem (öppna, publika flöden) ─────────
 LOCAL = lambda t: t.split("}")[-1]
 ATS_LABEL = {"teamtailor": "Teamtailor", "lever": "Lever", "greenhouse": "Greenhouse", "ashby": "Ashby", "workable": "Workable",
-             "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi"}
+             "smartrecruiters": "SmartRecruiters", "recruitee": "Recruitee", "personio": "Personio", "varbi": "Varbi",
+             "visma": "Visma Recruit", "jobylon": "Jobylon", "pinpoint": "Pinpoint", "recright": "Recright"}
+# Curated employer quick-add list; new Teamtailor and Varbi boards are rechecked periodically.
 SUGGESTED_EMPLOYERS = [
     ("Spotify", "https://jobs.lever.co/spotify"), ("SATS", "https://sats.teamtailor.com/jobs"), ("Oatly", "https://careers.oatly.com"),
-    ("Polestar", "teamtailor:polestar"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
+    ("Polestar", "https://polestar.teamtailor.com/jobs"), ("Tibber", "https://jobs.tibber.com"), ("Lunar", "https://jobs.lunar.app"),
     ("Teamtailor", "https://career.teamtailor.com/jobs"), ("Karolinska institutet", "https://ki.varbi.com"),
     ("Örebro universitet", "https://www.oru.se/om-universitetet/jobba-hos-oss/lediga-jobb/"),
+    ("Uppsala universitet", "https://uu.varbi.com"), ("Region Stockholm", "https://regionstockholm.varbi.com"),
+    ("Västra Götalandsregionen", "https://vgregion.varbi.com"), ("Länsstyrelserna", "https://lansstyrelsen.varbi.com"),
+    ("Veterankraft", "https://veterankraftab.teamtailor.com/jobs"), ("Vardaga", "https://vardaga.teamtailor.com/jobs"),
+    ("Job&Talent", "https://jobandtalent.teamtailor.com/jobs"), ("Forenede Care", "https://forenadecare.teamtailor.com/jobs"),
+    ("Nexer Group", "https://nexergroup.teamtailor.com/jobs"), ("Attendo Sverige", "https://attendosverige.teamtailor.com/jobs"),
+    ("Centio", "https://centio.teamtailor.com/jobs"), ("Agito Sverige", "https://agitosverige.teamtailor.com/jobs"),
+    ("Prevas", "https://prevas.teamtailor.com/jobs"), ("Svevia", "https://svevia.teamtailor.com/jobs"),
+    ("Securitas", "https://securitas.teamtailor.com/jobs"), ("Telenor", "https://telenorsharedservices.teamtailor.com/jobs"),
+    ("Werksta", "https://werkstasweden.teamtailor.com/jobs"), ("Assistansbolaget", "https://assistansbolaget.teamtailor.com/jobs"),
+    ("Ersta diakoni", "https://erstadiakoni.teamtailor.com/jobs"), ("Academic Work", "https://awsweden.teamtailor.com/jobs"),
+    ("Avanza", "https://avanzabankab.teamtailor.com/jobs"), ("SBAB", "https://sbab.teamtailor.com/jobs"),
+    ("Cambio", "https://cambio.teamtailor.com/jobs"), ("Mecenat", "https://mecenat.teamtailor.com/jobs"),
+    ("Victoriahem", "https://victoriahem.teamtailor.com/jobs"), ("Balder", "https://balder.teamtailor.com/jobs"),
+    ("Malmö stad", "https://malmo.se/ledigajobb/"),
+    ("Uppsala kommun", "https://www.uppsala.se/jobb/lediga-jobb/"),
+    ("Göteborgs Stad", "https://goteborg.se/wps/portal/start/jobba-i-goteborgs-stad/lediga-jobb/"),
+    ("Region Uppsala", "https://regionuppsala.se/ledigajobb"),
+    ("Region Örebro län", "https://www.regionorebrolan.se/sv/jobb-och-utbildning/sok-jobb-hos-oss/lediga-jobb/"),
 ]
 
 
@@ -1643,7 +2005,16 @@ def ats_teamtailor(origin, name):
 
 
 def ats_varbi(origin, name):
-    """Varbi används av många universitet, regioner och kommuner. Startsidan listar de lediga jobben."""
+    """Varbi används av många universitet, regioner och kommuner. Prova deras publika RSS-flöde först."""
+    origin = origin.rstrip("/")
+    try:
+        r = fetch(origin + "/what:rssfeed/")
+        if r.status_code == 200:
+            jobs = rss_jobs(r.text, name, origin + "/what:rssfeed/")
+            if jobs:
+                return jobs
+    except Exception:
+        pass
     r = fetch(origin + "/")
     check(r, name)
     out, seen = [], set()
@@ -1655,19 +2026,264 @@ def ats_varbi(origin, name):
     return out
 
 
+def _xml_first(node, *names):
+    wanted = set(names)
+    for child in node.iter():
+        if LOCAL(child.tag) in wanted and child.text and child.text.strip():
+            return child.text.strip()
+    return ""
+
+
+def visma_xml_jobs(text, name, base):
+    """Visma Recruit AssignmentList XML – kundspecifika, publika jobbflöden."""
+    root = ET.fromstring(text.encode("utf-8", "ignore"))
+    out = []
+    for assignment in root.iter():
+        if LOCAL(assignment.tag) != "Assignment":
+            continue
+        title = _xml_first(assignment, "AssignmentTitle", "Title", "JobTitle")
+        if not title:
+            continue
+        company = _xml_first(assignment, "AccountName", "CompanyName", "EmployerName") or name
+        place = _xml_first(assignment, "Municipality", "City", "Location", "Workplace", "WorkPlace", "Region")
+        guid = _xml_first(assignment, "Guid")
+        ad_url = _xml_first(assignment, "ReadMoreUrl", "WebPageUrl", "ExternalUrl", "Url")
+        if not ad_url and guid:
+            ad_url = f"https://recruit.visma.com/spa/public/apply?guidAssignment={quote(guid)}&description=true"
+        ad_url = urljoin(base, ad_url) if ad_url else base
+        published = any_date(_xml_first(assignment, "PublishStartDate", "Created", "Modified"))
+        deadline = any_date(_xml_first(assignment, "ApplicationEndDate", "PublishEndDate"))
+        emp = _xml_first(assignment, "EmploymentType", "EmploymentTypeName")
+        description = " ".join(_txt(_xml_first(assignment, field)) for field in
+                               ("AdDescription", "WorkDescr", "DepartmentDescr", "Qualifications", "AdditionalInfo") if _xml_first(assignment, field))
+        out.append(job(title, company, place, published, ad_url, "Egna sidor", description[:220],
+                       date_only=True, det={"text": description, "deadline": deadline, "emp": emp}))
+    return out
+
+
+def jobylon_xml_jobs(text, name, base):
+    """Jobylons dokumenterade XML Feed API."""
+    root = ET.fromstring(text.encode("utf-8", "ignore"))
+    out = []
+    nodes = [root] if LOCAL(root.tag) == "job" else [x for x in root.iter() if LOCAL(x.tag) == "job"]
+    for node in nodes:
+        title = _xml_first(node, "title")
+        if not title:
+            continue
+        company_node = next((x for x in node if LOCAL(x.tag) == "company"), None)
+        company = _xml_first(company_node, "name") if company_node is not None else ""
+        locations = next((x for x in node if LOCAL(x.tag) == "locations"), None)
+        location_node = next((x for x in locations if LOCAL(x.tag) == "location"), None) if locations is not None else None
+        place = ""
+        if location_node is not None:
+            place = _where(_xml_first(location_node, "city_short", "city", "municipality"),
+                           _xml_first(location_node, "area_1_short", "area_1"))
+        urls = next((x for x in node if LOCAL(x.tag) == "urls"), None)
+        ad_url = _xml_first(urls, "ad") if urls is not None else ""
+        apply_url = _xml_first(urls, "apply") if urls is not None else ""
+        ad_url = ad_url or apply_url
+        if not ad_url:
+            continue
+        visibility = _xml_first(node, "visibility")
+        if visibility and visibility.lower() != "external":
+            continue
+        description = " ".join(_txt(_xml_first(node, field)) for field in ("descr", "skills") if _xml_first(node, field))
+        deadline = any_date(_xml_first(node, "to_date"))
+        published = any_date(_xml_first(node, "dt_created", "from_date"))
+        emp = _xml_first(node, "employment_type")
+        categories_node = next((x for x in node if LOCAL(x.tag) == "categories"), None)
+        departments_node = next((x for x in node if LOCAL(x.tag) == "departments"), None)
+        categories = [x.text.strip() for x in categories_node.iter() if LOCAL(x.tag) == "text" and x.text and x.text.strip()] if categories_node is not None else []
+        departments = [x.text.strip() for x in departments_node.iter() if LOCAL(x.tag) == "descr" and x.text and x.text.strip()] if departments_node is not None else []
+        tags = " ".join(x for x in (_xml_first(node, "workspace_type"), _xml_first(node, "function"),
+                                    _xml_first(node, "experience"), emp, *categories, *departments) if x)
+        apply_url = urljoin(base, apply_url) if apply_url else ""
+        out.append(job(title, company or name, place, published, urljoin(base, ad_url), "Egna sidor",
+                       description[:220], tags=tags, date_only=True,
+                       det={"text": description, "deadline": deadline, "emp": emp,
+                            "apply_url": apply_url}))
+    return out
+
+
+def jobylon_json_jobs(data, name, base):
+    """Jobylons dokumenterade JSON-format (listan med jobbobjekt)."""
+    if isinstance(data, dict):
+        data = data.get("results") or data.get("jobs") or data.get("data") or []
+    if not isinstance(data, list):
+        return []
+    out = []
+    for item in data:
+        if not isinstance(item, dict) or not item.get("title"):
+            continue
+        visibility = item.get("visibility")
+        if visibility and str(visibility).lower() != "external":
+            continue
+        company = item.get("company") or {}
+        company = company.get("name") if isinstance(company, dict) else company
+        locations = item.get("locations") or []
+        place_parts = []
+        for entry in locations:
+            loc = entry.get("location", entry) if isinstance(entry, dict) else {}
+            if isinstance(loc, dict):
+                city = loc.get("city_short") or loc.get("city") or loc.get("municipality") or ""
+                area = loc.get("area_1_short") or loc.get("area_1") or ""
+                place_parts.append(_where(city, area))
+        urls = item.get("urls") or {}
+        ad_url = (urls.get("ad") or urls.get("apply")) if isinstance(urls, dict) else ""
+        apply_url = urls.get("apply") if isinstance(urls, dict) else ""
+        if not ad_url:
+            continue
+        description = _txt(item.get("descr") or item.get("summary") or "")
+        if item.get("skills"):
+            description = " ".join(x for x in (description, _txt(item.get("skills"))) if x)
+        categories, departments = [], []
+        for entry in item.get("categories") or []:
+            category = entry.get("category", entry) if isinstance(entry, dict) else entry
+            if isinstance(category, dict):
+                categories.append(category.get("text") or category.get("name") or "")
+            elif category:
+                categories.append(str(category))
+        for entry in item.get("departments") or []:
+            department = entry.get("department", entry) if isinstance(entry, dict) else entry
+            if isinstance(department, dict):
+                departments.append(department.get("descr") or department.get("name") or "")
+            elif department:
+                departments.append(str(department))
+        emp = item.get("employment_type") or ""
+        tags = " ".join(str(x) for x in (item.get("workspace_type"), item.get("function"),
+                                         item.get("experience"), emp, *categories, *departments) if x)
+        apply_url = urljoin(base, apply_url) if apply_url else ""
+        out.append(job(item.get("title"), company or name, "; ".join(dict.fromkeys(place_parts)),
+                       any_date(item.get("dt_created") or item.get("from_date")), urljoin(base, ad_url),
+                       "Egna sidor", description[:220], tags=tags, date_only=True,
+                       det={"text": description, "deadline": any_date(item.get("to_date")),
+                            "emp": emp, "apply_url": apply_url}))
+    return out
+
+
+def ats_visma(url, name):
+    r = fetch(url)
+    check(r, name)
+    jobs = visma_xml_jobs(r.text, name, url)
+    if not jobs:
+        raise RuntimeError(f"{name}: Visma Recruit-flödet innehöll inga läsbara annonser")
+    return jobs
+
+
+def ats_jobylon(url, name):
+    r = fetch(url)
+    check(r, name)
+    ctype = (r.headers.get("content-type") or "").lower()
+    if "json" in ctype or r.text.lstrip().startswith(("[", "{")):
+        jobs = jobylon_json_jobs(r.json(), name, url)
+    else:
+        jobs = jobylon_xml_jobs(r.text, name, url)
+    if not jobs:
+        raise RuntimeError(f"{name}: Jobylon-flödet innehöll inga läsbara annonser")
+    return jobs
+
+
+def pinpoint_jobs(data, name, base):
+    """Normaliserar Pinpoints dokumenterade publika postings.json-flöde."""
+    rows = data.get("data", []) if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for item in rows:
+        if not isinstance(item, dict) or not item.get("title"):
+            continue
+        job_data = item.get("job") if isinstance(item.get("job"), dict) else {}
+        department = item.get("department") or job_data.get("department") or {}
+        division = item.get("division") or job_data.get("division") or {}
+        location = item.get("location") or {}
+        department = department.get("name", "") if isinstance(department, dict) else str(department)
+        division = division.get("name", "") if isinstance(division, dict) else str(division)
+        location = location.get("name", "") if isinstance(location, dict) else str(location)
+        raw_url = item.get("url") or item.get("path")
+        if not raw_url:
+            continue
+        ad_url = urljoin(base.rstrip("/") + "/", str(raw_url))
+        employment = item.get("employment_type_text") or item.get("employment_type") or ""
+        workplace = item.get("workplace_type_text") or item.get("workplace_type") or ""
+        description = " ".join(_txt(item.get(field) or "") for field in
+                               ("description", "key_responsibilities", "skills_knowledge_expertise", "benefits")
+                               if item.get(field))
+        tags = " ".join(str(x) for x in (department, division, employment, workplace) if x)
+        salary = item.get("compensation") if item.get("compensation_visible", True) else ""
+        out.append(job(item["title"], name, location,
+                       any_date(item.get("published_at") or item.get("created_at") or item.get("date_posted")),
+                       ad_url, "Egna sidor", description[:220], tags=tags, date_only=True,
+                       det={"text": description, "deadline": any_date(item.get("deadline_at")),
+                            "emp": employment, "salary": salary or "", "apply_url": item.get("apply_url") or ad_url}))
+    return out
+
+
+def ats_pinpoint(origin, name):
+    """Hämtar Pinpoints officiella publika JSON-flöde utan API-nyckel."""
+    pu = urlparse(origin)
+    base = f"{pu.scheme or 'https'}://{pu.netloc}"
+    if re.search(r"/(?:[a-z]{2}(?:-[A-Z]{2})?/)?postings\.json/?$", pu.path, re.I):
+        feed_url = origin
+    else:
+        locale = next((part for part in pu.path.split("/") if re.fullmatch(r"[a-z]{2}(?:-[A-Z]{2})?", part)), "")
+        feed_url = f"{base}/{locale + '/' if locale else ''}postings.json"
+    # Pinpoint documents these parameters so candidate applications are attributed to the job-board source.
+    data = api_json(feed_url, {"utm_medium": "job_board", "utm_source": "Nornix"})
+    jobs = pinpoint_jobs(data, name, base)
+    if not jobs:
+        raise RuntimeError(f"{name}: Pinpoint-flödet innehöll inga läsbara annonser")
+    return jobs
+
+
+def recright_jobs(data, name, base):
+    """Normaliserar Recrights dokumenterade JSON Job Feed."""
+    rows = data.get("jobs", data.get("data", [])) if isinstance(data, dict) else data
+    if not isinstance(rows, list):
+        return []
+    out = []
+    for item in rows:
+        if not isinstance(item, dict) or not item.get("title"):
+            continue
+        ad = item.get("adUrl") or item.get("url") or item.get("applyUrl")
+        if not ad:
+            continue
+        ad_url = urljoin(base, ad)
+        apply_url = urljoin(base, item.get("applyUrl") or ad)
+        description = _txt(item.get("description") or "")
+        out.append(job(item["title"], item.get("company") or name, item.get("location") or "",
+                       any_date(item.get("publishTime")), ad_url, "Egna sidor", description[:220],
+                       date_only=True, det={"text": description, "deadline": any_date(item.get("endTime")),
+                                            "apply_url": apply_url}))
+    return out
+
+
+def ats_recright(feed_url, name):
+    """Hämtar Recrights kundspecifika, publika JSON Job Feed."""
+    data = api_json(feed_url)
+    jobs = recright_jobs(data, name, feed_url)
+    if not jobs:
+        raise RuntimeError(f"{name}: Recright-flödet innehöll inga läsbara annonser")
+    return jobs
+
+
 ATS_FUNCS = {"lever": ats_lever, "greenhouse": ats_greenhouse, "ashby": ats_ashby, "workable": ats_workable,
-             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio}
+             "smartrecruiters": ats_smartrecruiters, "recruitee": ats_recruitee, "personio": ats_personio,
+             "visma": ats_visma, "jobylon": ats_jobylon, "pinpoint": ats_pinpoint, "recright": ats_recright}
 
 
 def detect_ats(url):
     """Känner igen rekryteringssystem på adressen. 'teamtailor:polestar' fungerar också (för egna domäner)."""
-    m = re.match(r"^(teamtailor|lever|greenhouse|ashby|workable|smartrecruiters|recruitee|personio):\s*(\S+)$", url.strip(), re.I)
+    m = re.match(r"^(teamtailor|lever|greenhouse|ashby|workable|smartrecruiters|recruitee|personio|pinpoint|recright):\s*(\S+)$", url.strip(), re.I)
     if m:
         return m.group(1).lower(), m.group(2)
     u = urlparse(url if "://" in url else "https://" + url)
     host, path = u.netloc.lower(), [p for p in u.path.split("/") if p]
     if host.endswith(".teamtailor.com"):
         return "teamtailor", f"https://{host}"
+    if host.endswith(".pinpointhq.com"):
+        return "pinpoint", f"{u.scheme}://{host}{u.path}"
+    if host in ("recright.com", "www.recright.com") and re.fullmatch(r"/api/v1/careers/[^/]+/feed/?", u.path, re.I):
+        return "recright", url
     if host in ("jobs.lever.co", "jobs.eu.lever.co") and path:
         return "lever", path[0]
     if host in ("boards.greenhouse.io", "job-boards.greenhouse.io", "boards.eu.greenhouse.io", "job-boards.eu.greenhouse.io") and path:
@@ -1685,6 +2301,10 @@ def detect_ats(url):
         return "personio", m.group(1)
     if host.endswith(".varbi.com"):
         return "varbi", f"https://{host}"
+    if host == "recruit.visma.com" and "/external/feeds/assignmentlist.ashx" in u.path.lower():
+        return "visma", url
+    if "jobylon" in host and "/feeds/" in u.path.lower():
+        return "jobylon", url
     return None
 
 
@@ -1693,7 +2313,9 @@ def sniff_ats(text):
     for kind, rx in (("greenhouse", r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([\w-]+)"),
                      ("lever", r"jobs(?:\.eu)?\.lever\.co/([\w-]+)"), ("workable", r"apply\.workable\.com/([\w-]+)"),
                      ("ashby", r"jobs\.ashbyhq\.com/([\w-]+)"), ("smartrecruiters", r"jobs\.smartrecruiters\.com/([\w-]+)"),
-                     ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)")):
+                     ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)"),
+                     ("pinpoint", r"https?://([\w-]+)\.pinpointhq\.com"),
+                     ("recright", r"(https?://(?:www\.)?recright\.com/api/v1/careers/[\w-]+/feed/?)")):
         m = re.search(rx, text)
         if m and m.group(1) not in ("embed", "www", "api"):
             return kind, m.group(1)
@@ -1704,6 +2326,9 @@ def run_ats(kind, arg, name):
     if kind == "teamtailor":
         origin = arg if arg.startswith("http") else (f"https://{arg}" if "." in arg else f"https://{arg}.teamtailor.com")
         return ats_teamtailor(origin, name)
+    if kind == "pinpoint":
+        origin = arg if arg.startswith("http") else f"https://{arg}.pinpointhq.com"
+        return ats_pinpoint(origin, name)
     if kind == "varbi":
         return ats_varbi(arg, name)
     return ATS_FUNCS[kind](arg, name)
@@ -1718,11 +2343,30 @@ def read_custom(name, url):
     check(r, name)
     text, ctype = r.text, (r.headers.get("content-type") or "").lower()
     head = text.lstrip()[:400].lower()
-    if "<rss" in head or "<feed" in head or "xml" in ctype:
+    if "json" in ctype or head.startswith(("[", "{")):
+        try:
+            jobs = jobylon_json_jobs(json.loads(text), name, url)
+            if jobs:
+                return jobs, "Jobylon"
+        except Exception:
+            pass
+    if "<rss" in head or "<feed" in head or "xml" in ctype or head.startswith("<"):
         try:
             jobs = rss_jobs(text, name, url)
             if jobs:
                 return jobs, "RSS"
+        except Exception:
+            pass
+        try:
+            jobs = visma_xml_jobs(text, name, url)
+            if jobs:
+                return jobs, "Visma Recruit"
+        except Exception:
+            pass
+        try:
+            jobs = jobylon_xml_jobs(text, name, url)
+            if jobs:
+                return jobs, "Jobylon"
         except Exception:
             pass
     soup, low, pu = soup_of(text), text.lower(), urlparse(url)
@@ -1757,8 +2401,42 @@ def read_custom(name, url):
     if jobs:
         return jobs, "länkar (ungefärligt)"
     js = "javascript" in low or len(soup.find_all("a")) < 15
-    raise RuntimeError(f"{name}: hittade inga annonser" + (" – sidan verkar ritas av JavaScript och kan inte läsas utan webbläsare" if js else ""))
+    reason = (" – sidan verkar delvis kräva JavaScript eller ett separat jobbflöde" if js else
+              " – vanliga meny- och kategorilänkar ignorerades eftersom de inte kunde verifieras som annonser")
+    raise RuntimeError(f"{name}: hittade inga identifierbara jobbannonser{reason}. Lägg till en direkt jobblista eller ett publikt ATS-/RSS-flöde om arbetsgivaren erbjuder ett.")
 
+
+
+
+
+# Inbyggda publika jobbsajter. Hämtas högst en gång per 15 minuter och filtreras lokalt.
+BUILTIN_JOB_SITES = {
+    "Randstad": "https://www.randstad.se/jobb/",
+    "Jobbsafari": "https://jobbsafari.se/Lediga-jobb",
+    "Academic Work": "https://www.academicwork.se/lediga-jobb",
+    "StudentConsulting": "https://www.studentconsulting.com/sv/lediga-jobb/?page=1",
+    "Lernia": "https://www.lernia.se/Jobb/",
+    "Manpower": "https://www.manpower.se/sv/lediga-jobb",
+}
+
+
+def search_builtin_site(q, a, site):
+    """Återanvänder den säkra HTML/JSON-LD-tolkaren för en färdig webbplats."""
+    url = BUILTIN_JOB_SITES[site]
+
+    def load():
+        jobs, _fmt = read_custom(site, url)
+        for item in jobs:
+            item["source"] = site
+        return jobs
+
+    return cached(("builtin-job-site", site, url), load, ttl=900)
+
+
+for _site in BUILTIN_JOB_SITES:
+    FUNCS[_site] = lambda q, a, site=_site: search_builtin_site(q, a, site)
+    WORKERS[_site] = 1
+    BROWSER_URL[_site] = lambda t, a, site=_site: BUILTIN_JOB_SITES[site]
 
 # ───────── Distansjobb (internationella, öppna flöden) ─────────
 REMOTE_OK_RX = re.compile(r"worldwide|anywhere|global|europe|emea|\beu\b|european|sweden|sverige|nordic|scandinavia|stockholm|gothenburg|göteborg|malm[öo]|uppsala|^remote$", re.I)
@@ -1806,8 +2484,64 @@ def rb_wwr():
     return out
 
 
+def himalayas_jobs(data):
+    """Normaliserar Himalayas JSON-API och följer dess attribution- och utgångsregler."""
+    jobs = data.get("jobs", []) if isinstance(data, dict) else []
+    out = []
+    for item in jobs:
+        if not isinstance(item, dict):
+            continue
+        title, apply_link = item.get("title"), item.get("applicationLink")
+        if not title or not apply_link:
+            continue
+        expiry = item.get("expiryDate")
+        deadline = dt.datetime.fromtimestamp(expiry) if isinstance(expiry, (int, float)) else any_date(expiry)
+        if deadline and deadline <= dt.datetime.now():
+            continue
+        pub = item.get("pubDate")
+        published = dt.datetime.fromtimestamp(pub) if isinstance(pub, (int, float)) else any_date(pub)
+        restrictions = item.get("locationRestrictions") or []
+        if isinstance(restrictions, str):
+            restrictions = [restrictions]
+        place = ", ".join(str(x) for x in restrictions if x) or "Worldwide"
+        if not remote_location_ok(place):
+            continue
+        description = _txt(item.get("description") or item.get("excerpt") or "")
+        categories = item.get("categories") if isinstance(item.get("categories"), list) else []
+        parents = item.get("parentCategories") if isinstance(item.get("parentCategories"), list) else []
+        seniority = item.get("seniority") if isinstance(item.get("seniority"), list) else []
+        tags = " ".join(str(x) for x in categories + parents + seniority if x)
+        employment = item.get("employmentType") or ""
+        if employment:
+            tags = " ".join(x for x in (tags, employment) if x)
+        salary = ""
+        lo, hi, currency = item.get("minSalary"), item.get("maxSalary"), item.get("currency") or ""
+        if lo is not None or hi is not None:
+            def salary_number(value):
+                return f"{value:,.0f}" if isinstance(value, (int, float)) else str(value)
+            amount = salary_number(lo) if lo is not None else ""
+            if hi is not None:
+                amount = f"{amount}–{salary_number(hi)}" if amount else salary_number(hi)
+            salary = " ".join(x for x in (amount, currency, item.get("salaryPeriod") or "annual") if x)
+        guid = item.get("guid") or apply_link
+        source_url = guid if str(guid).startswith(("http://", "https://")) else urljoin("https://himalayas.app/", str(guid).lstrip("/"))
+        out.append(job(title, item.get("companyName"), place, published, source_url, "Distansjobb",
+                       item.get("excerpt") or description[:220], tags="remote " + tags, det={
+                           "text": description, "deadline": deadline, "emp": employment,
+                           "salary": salary, "guid": guid, "source_credit": "Himalayas", "apply_url": apply_link
+                       }))
+    return out
+
+
+def rb_himalayas(q):
+    params = {"country": "SE", "sort": "recent", "ai_training": "hide"}
+    if q:
+        params["q"] = q
+    return himalayas_jobs(api_json("https://himalayas.app/jobs/api/search", params))
+
+
 def search_remote(q, a):
-    """Distansjobb från fyra öppna flöden (RemoteOK, Arbeitnow, Jobicy, We Work Remotely). Sparas i 30 minuter."""
+    """Distansjobb från fyra öppna flöden och Himalayas publika API. Källorna cachas var för sig."""
     out, errs = [], []
     for fn in (rb_remoteok, rb_arbeitnow, rb_jobicy, rb_wwr):
         try:
@@ -1817,6 +2551,11 @@ def search_remote(q, a):
         except Exception as e:
             log_error(f"Distansjobb {fn.__name__}", e)
             errs.append(str(e))
+    try:
+        out += cached(("rb", "himalayas", norm(q)), lambda: rb_himalayas(q), 3600)
+    except Exception as e:
+        log_error("Distansjobb Himalayas", e)
+        errs.append(str(e))
     out = [j for j in out if remote_location_ok(j["place"])]
     if not out and errs:
         raise RuntimeError("; ".join(errs)[:300])
@@ -1843,7 +2582,7 @@ WORKERS["Egna sidor"] = 1
 BROWSER_URL["Egna sidor"] = lambda t, a: (a.get("custom") or [{"url": "https://www.google.com"}])[0]["url"]
 FUNCS["Distansjobb"] = search_remote
 WORKERS["Distansjobb"] = 1
-BROWSER_URL["Distansjobb"] = lambda t, a: "https://remoteok.com/"
+BROWSER_URL["Distansjobb"] = lambda t, a: "https://himalayas.app/jobs"
 
 
 # JSON persistence is implemented in nornix_storage.py.
@@ -2072,7 +2811,10 @@ class DetailDialog(ctk.CTkToplevel):
         self.geometry("880x760")
         ctk.CTkLabel(self, text=j["title"], font=ctk.CTkFont(size=20, weight="bold"), wraplength=800, justify="left").pack(anchor="w", padx=20, pady=(18, 2))
         ctk.CTkLabel(self, text=" · ".join(x for x in (j["company"], j["place"]) if x) or "Arbetsgivare ej angiven", text_color="#c3c9d9").pack(anchor="w", padx=20)
-        facts = [("Källa", T(j["source"]) + (T("  🏛 offentlig arbetsgivare") if j["public"] else "")), ("Publicerad", age_text(j))]
+        source_label = T(j["source"])
+        if det.get("source_credit"):
+            source_label += " · " + str(det["source_credit"])
+        facts = [("Källa", source_label + (T("  🏛 offentlig arbetsgivare") if j["public"] else "")), ("Publicerad", age_text(j))]
         d = deadline_days(j)
         if det.get("deadline"):
             facts.append(("Sista ansökningsdag", f"{det['deadline']:%Y-%m-%d}  ({deadline_label(d)})"))
@@ -2521,9 +3263,7 @@ class CustomDialog(ctk.CTkToplevel):
         self.title("Egna jobbsidor")
         self.geometry("840x800")
         ctk.CTkLabel(self, text="Egna jobbsidor", font=ctk.CTkFont(size=20, weight="bold")).pack(anchor="w", padx=20, pady=(16, 2))
-        ctk.CTkLabel(self, text="En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, "
-                     "Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi, samt RSS och annonsdata för Google (JSON-LD). Har arbetsgivaren en egen "
-                     "domän kan du skriva till exempel teamtailor:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar.",
+        ctk.CTkLabel(self, text=T("En rad per sida: Namn | adress. Klistra in adressen till en arbetsgivares karriärsida eller jobblista. Nornix känner igen Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio och Varbi. Kundspecifika Visma Recruit XML-flöden och Jobylon XML/JSON-flöden stöds, liksom Pinpoints postings.json och Recrights JSON Job Feed. RSS, ReachMee-flöden och annonsdata för Google (JSON-LD) stöds också. Har arbetsgivaren en egen domän kan du skriva till exempel teamtailor:namn eller pinpoint:namn. Sidor som ritas av JavaScript går tyvärr inte att läsa. Använd “Testa” för att se vad som fungerar."),
                      text_color="#8b93a7", wraplength=780, justify="left", font=ctk.CTkFont(size=12)).pack(anchor="w", padx=20)
         self.box = ctk.CTkTextbox(self, height=150)
         self.box.pack(fill="x", padx=20, pady=10)
@@ -2575,7 +3315,10 @@ class CustomDialog(ctk.CTkToplevel):
         for c in items:
             try:
                 jobs, fmt = read_custom(c["name"], c["url"])
-                self.msgs.append(T(f"✔ {c['name']}: {len(jobs)} annonser ({T(fmt)})"))
+                if jobs:
+                    self.msgs.append(T(f"✔ {c['name']}: {len(jobs)} annonser ({T(fmt)})"))
+                else:
+                    self.msgs.append(T(f"⚠ {c['name']}: inga jobbannonser hittades – sidan gav inget verifierbart annonsinnehåll"))
             except Exception as e:
                 self.msgs.append(T(f"✖ {c['name']}: {T(str(e))}"))
         self.busy = False
@@ -2727,6 +3470,35 @@ def selftest():
         except Exception as e:
             res.append((f"{name} ({type(e).__name__}: {e})", False))
     jb = lambda **k: job(k.pop("title", "x"), k.pop("company", ""), k.pop("place", ""), None, "u", "X", **k)
+    t("titelformatering", lambda: display_title("  administratör inom HR  ") == "Administratör inom HR"
+      and display_title("HR-generalist") == "HR-generalist" and display_title("iOS-utvecklare") == "IOS-utvecklare")
+    def source_date_fixture():
+        today = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        exact = _source_date("18 december 2026")
+        relative = _source_date("för 6 minuter sedan")
+        return (exact == dt.datetime(2026, 12, 18)
+                and _source_date("Idag") == today
+                and _source_date("Igår") == today - dt.timedelta(days=1)
+                and relative is not None and 0 <= (dt.datetime.now() - relative).total_seconds() <= 420
+                and _source_card_date(soup_of("<article>29/10 – 7/12</article>")) == dt.datetime(dt.datetime.now().year, 10, 29)
+                and _source_card_date(soup_of("<article>Publicerad 18 december 2026</article>")) == dt.datetime(2026, 12, 18))
+    t("svenska datum och relativa publiceringstider", source_date_fixture)
+    def built_in_site_card_fixture():
+        sample = soup_of('''
+            <article class="job-card"><h3><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">kommunikatör till Östhammar</a></h3><span>Publicerad 18 december 2026</span></article>
+            <article class="job-card"><a href="/sv/lediga-jobb/malmo/kundtjanstmedarbetare/88553"><h3>kundtjänstmedarbetare till växande IT-företag</h3><span>Publicerad Idag</span></a></article>
+            <article class="job-card"><a href="/jobb/administration/administrator-8890241/">administratör</a><span>Publicerad 29/10 – 7/12</span></article>
+            <article class="job-card"><a href="/sv/lediga-jobb/lagermedarbetare/88554"><h3>lagermedarbetare</h3><span>för 6 minuter sedan</span></a></article>
+        ''')
+        randstad = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
+        return (len(randstad) == 4
+                and randstad[0]["title"] == "Kommunikatör till Östhammar"
+                and randstad[0]["date"] == dt.datetime(2026, 12, 18)
+                and randstad[1]["title"] == "Kundtjänstmedarbetare till växande IT-företag"
+                and randstad[1]["date"] is not None and randstad[1]["date_only"]
+                and randstad[2]["date"] == dt.datetime(dt.datetime.now().year, 10, 29)
+                and randstad[3]["date"] is not None and not randstad[3]["date_only"])
+    t("datum och rubriker i jobbkort", built_in_site_card_fixture)
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
     t("titelmatchning", lambda: matches(jb(title="Senior HR Generalist"), "HR-generalist") and not matches(jb(title="Kock"), "Rekryterare"))
     t("rekryter-stam", lambda: matches(jb(title="Rekryteringsansvarig"), "Rekryterare"))
@@ -2745,17 +3517,92 @@ def selftest():
     t("CV-nyckelord", lambda: "excel" in cv_suggest("Jag kan Excel och rekrytering, Excel dagligen")[0])
     t("översättning", lambda: U(T("Alla källor")) == "Alla källor" and T("Idag") in ("Idag", "Today"))
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
-    t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
+    t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES)
+      and set(BUILTIN_JOB_SITES) <= set(MAIN_SOURCES)
+      and all(SOURCE_DEFAULTS.get(s) is False for s in ("Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower"))
+      and SOURCE_DEFAULTS.get("Randstad") is True)
+    t("arbetsgivarförslag unika", lambda: len(SUGGESTED_EMPLOYERS) == len({name for name, _ in SUGGESTED_EMPLOYERS}) == len({url for _, url in SUGGESTED_EMPLOYERS}) and all(url.startswith("https://") for _, url in SUGGESTED_EMPLOYERS))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
+    t("Offentligajobb.se normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5) and jobs[0]["public"] and jobs[0]["source"] == "Offentligajobb.se")(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
+    def visma_fixture():
+        jobs = visma_xml_jobs('<Assignments><Assignment><Guid>abc-123</Guid><AccountName>Exempel kommun</AccountName><PublishStartDate>2026-12-10</PublishStartDate><ApplicationEndDate>2027-01-05</ApplicationEndDate><Localization><AssignmentTitle>Administratör</AssignmentTitle><City>Strängnäs</City></Localization><ReadMoreUrl>https://example.se/job/1</ReadMoreUrl><AdDescription>Administrativt arbete</AdDescription></Assignment></Assignments>', "Exempel", "https://recruit.visma.com/feed.xml")
+        return len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5)
+    t("Visma Recruit XML", visma_fixture)
+    def jobylon_xml_fixture():
+        jobs = jobylon_xml_jobs('<jobs><job><title>HR-administratör</title><company><name>Exempel AB</name></company><locations><location><city_short>Stockholm</city_short><area_1_short>Stockholms län</area_1_short></location></locations><categories><category><text>Administration</text></category></categories><departments><department><descr>HR</descr></department></departments><urls><ad>https://example.se/job/1</ad><apply>https://example.se/apply/1</apply></urls><visibility>external</visibility></job></jobs>', "Exempel", "https://feed.jobylon.com/feeds/hash/")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1" and jobs[0]["det"]["apply_url"] == "https://example.se/apply/1" and "Administration" in jobs[0]["tags"] and "HR" in jobs[0]["tags"]
+    t("Jobylon XML", jobylon_xml_fixture)
+    def jobylon_json_fixture():
+        jobs = jobylon_json_jobs([{"title":"HR-administratör","company":{"name":"Exempel AB"},"locations":[{"location":{"city_short":"Stockholm","area_1_short":"Stockholms län"}}],"urls":{"ad":"https://example.se/job/1","apply":"https://example.se/apply/1"},"categories":[{"category":{"text":"Administration"}}],"departments":[{"department":{"descr":"HR"}}],"visibility":"external"}], "Exempel", "https://feed.jobylon.com/feeds/hash/")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm, Stockholms län" and jobs[0]["url"] == "https://example.se/job/1" and jobs[0]["det"]["apply_url"] == "https://example.se/apply/1" and "Administration" in jobs[0]["tags"] and "HR" in jobs[0]["tags"]
+    t("Jobylon JSON", jobylon_json_fixture)
+    def pinpoint_fixture():
+        jobs = pinpoint_jobs({"data": [{
+            "title": "HR-administratör", "url": "/en/postings/abc-123", "description": "<p>Administrativt arbete</p>",
+            "employment_type_text": "Full Time", "workplace_type_text": "Hybrid",
+            "deadline_at": "2027-01-05", "compensation": "35 000 SEK / month",
+            "department": {"name": "HR"}, "location": {"name": "Stockholm"},
+            "job": {"division": {"name": "People"}}, "compensation_visible": True
+        }]}, "Exempel AB", "https://exempel.pinpointhq.com")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm" and jobs[0]["url"] == "https://exempel.pinpointhq.com/en/postings/abc-123" and jobs[0]["det"]["emp"] == "Full Time" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5) and "Hybrid" in jobs[0]["tags"]
+    t("Pinpoint postings.json", pinpoint_fixture)
+    t("Pinpoint inbäddad URL", lambda: sniff_ats('<script src="https://acme.pinpointhq.com/careers.js">') == ("pinpoint", "acme"))
+    def recright_fixture():
+        jobs = recright_jobs([{
+            "title": "HR-koordinator", "description": "<p>Personaladministration</p>",
+            "publishTime": "2026-12-10", "endTime": "2027-01-10",
+            "location": "Stockholm", "adUrl": "/career/hr-koordinator",
+            "applyUrl": "/apply/123"
+        }], "Exempel AB", "https://jobs.example.se/feed")
+        return len(jobs) == 1 and jobs[0]["title"] == "HR-koordinator" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm" and jobs[0]["url"] == "https://jobs.example.se/career/hr-koordinator" and jobs[0]["det"]["apply_url"] == "https://jobs.example.se/apply/123" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 10)
+    t("Recright JSON Job Feed", recright_fixture)
+    t("Recright inbäddat flöde", lambda: sniff_ats('<a href="https://www.recright.com/api/v1/careers/acme/feed">Jobs</a>') == ("recright", "https://www.recright.com/api/v1/careers/acme/feed"))
+    def himalayas_fixture():
+        jobs = himalayas_jobs({"jobs": [
+            {"title": "HR Operations Specialist", "companyName": "Example Co", "locationRestrictions": ["Sweden"], "timezoneRestrictions": [1], "pubDate": 1796860800, "expiryDate": 1799452800, "applicationLink": "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api", "guid": "https://himalayas.app/companies/example/jobs/hr-operations", "description": "<p>Remote HR operations role</p>", "employmentType": "Full Time", "categories": ["Human Resources"], "minSalary": 40000, "maxSalary": 50000, "currency": "EUR", "salaryPeriod": "monthly"},
+            {"title": "US only role", "companyName": "Example Co", "locationRestrictions": ["United States"], "applicationLink": "https://himalayas.app/companies/example/jobs/us-only", "expiryDate": 1799452800},
+            {"title": "Expired role", "companyName": "Example Co", "locationRestrictions": [], "applicationLink": "https://himalayas.app/companies/example/jobs/expired", "expiryDate": 1767225600}
+        ]})
+        return len(jobs) == 1 and jobs[0]["source"] == "Distansjobb" and jobs[0]["det"]["source_credit"] == "Himalayas" and jobs[0]["url"] == "https://himalayas.app/companies/example/jobs/hr-operations" and jobs[0]["det"]["apply_url"] == "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 9) and jobs[0]["det"]["salary"] == "40,000–50,000 EUR monthly"
+    t("Himalayas API attribution and fields", himalayas_fixture)
     t("JobAd Links Elasticsearch-träff", lambda: (lambda j: bool(j and j["title"] == "Controller" and j["url"] == "https://example.se/controller"))(
         jobadlink_job({"_source": {"headline": "Controller", "source_links": [{"url": "https://example.se/controller"}]}})))
     t("JobAd Links väljer URL, inte källnamn", lambda: (lambda j: bool(j and j["url"] == "https://example.se/job/1"))(
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
+    t("inbyggda jobbsajter registrerade och synliga", lambda: set(BUILTIN_JOB_SITES) == {
+        "Randstad", "Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower"}
+      and all(s in SOURCES and s in MAIN_SOURCES and s in FUNCS and s in WORKERS and s in BROWSER_URL for s in BUILTIN_JOB_SITES)
+      and SOURCE_DEFAULTS.get("Randstad") is True
+      and all(SOURCE_DEFAULTS.get(s) is False for s in ("Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower"))
+      and "Jobbsafari" in SOURCE_WARN and "Offentligajobb.se" in SOURCES and "Offentliga Jobb" not in SOURCES)
+    def generic_job_link_fixture():
+        sample = soup_of('''
+            <nav><a href="/jobb/produktion/">produktion</a><a href="/jobb/lager-och-logistik/">lager och logistik</a></nav>
+            <div class="main-menu"><a href="/jobb/menyannons_219d260f-894a-405d-a52a-066d68313e7b/">Menyannons med ID</a></div>
+            <section id="filters"><a href="/jobb/s-ekonomi/">ekonomi och finans</a></section>
+            <div class="job-listings"><a href="/jobb/s-lager/">lager som filter</a></div>
+            <article class="job-card"><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">Kommunikatör till Östhammar</a></article>
+            <article class="job-listing"><a href="/career/hr-generalist">HR Generalist</a></article>
+        ''')
+        found = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
+        return ([x["title"] for x in found] == ["Kommunikatör till Östhammar", "HR Generalist"]
+                and "produktion" not in [x["title"] for x in found]
+                and "ekonomi och finans" not in [x["title"] for x in found]
+                and "Menyannons med ID" not in [x["title"] for x in found]
+                and "lager som filter" not in [x["title"] for x in found])
+    t("egna sidor skiljer annonser från kategorilänkar", generic_job_link_fixture)
+    t("Randstad UUID känns igen som annons-ID", lambda: _has_job_identifier("https://www.randstad.se/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/") and not _has_job_identifier("https://www.randstad.se/jobb/produktion/"))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
-      and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi" and detect_ats("https://example.com") is None)
+      and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi"
+      and detect_ats("https://recruit.visma.com/External/Feeds/AssignmentList.ashx?guidGroup=abc")[0] == "visma"
+      and detect_ats("https://emp.jobylon.com/feeds/abc/")[0] == "jobylon"
+      and detect_ats("https://acme.pinpointhq.com/en/jobs") == ("pinpoint", "https://acme.pinpointhq.com/en/jobs")
+      and detect_ats("pinpoint:acme") == ("pinpoint", "acme")
+      and detect_ats("https://www.recright.com/api/v1/careers/acme/feed") == ("recright", "https://www.recright.com/api/v1/careers/acme/feed")
+      and detect_ats("https://example.com") is None)
     t("distansjobb för Sverige", lambda: remote_location_ok("Worldwide") and remote_location_ok("Europe") and not remote_location_ok("USA only") and remote_location_ok(""))
     t("ISO-datum med tidszon", lambda: parse_date("2026-01-01T12:30:45.123+02:00") == dt.datetime.fromisoformat("2026-01-01T12:30:45.123+02:00").astimezone().replace(tzinfo=None))
     t("ISO-datum med Z", lambda: parse_date("2026-01-01T12:30:45Z") == dt.datetime.fromisoformat("2026-01-01T12:30:45+00:00").astimezone().replace(tzinfo=None))
@@ -2763,6 +3610,8 @@ def selftest():
     t("dubbletter skiljer på ort", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":""}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Eskilstuna","url":""}))
     t("olika annonslänkar hålls isär", lambda: job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/1"}) != job_dedupe_keys({"title":"Administratör","company":"Kommunen","place":"Strängnäs","url":"https://example.com/job/2"}))
     t("samma annonslänk dedupliceras", lambda: job_dedupe_keys({"title":"A","company":"B","place":"C","url":"https://example.com/job/1"}) == job_dedupe_keys({"title":"X","company":"Y","place":"Z","url":"https://example.com/job/1"}))
+    t("spårningsparametrar ger inte dubbletter", lambda: job_dedupe_keys({"url":"https://example.com/job/1?utm_source=feed&fbclid=abc"}) == job_dedupe_keys({"url":"https://EXAMPLE.com/job/1/?utm_medium=job_board"}))
+    t("meningsfulla URL-parametrar skiljer annonser", lambda: job_dedupe_keys({"url":"https://example.com/job?id=1"}) != job_dedupe_keys({"url":"https://example.com/job?id=2"}))
     t("API-nyckel maskeras", lambda: "[REDACTED]" in redact_sensitive("https://jooble.org/api/test-secret") and "test-secret" not in redact_sensitive("https://jooble.org/api/test-secret"))
     def storage_roundtrip():
         import tempfile
@@ -3246,8 +4095,10 @@ class App(ctk.CTk):
         ctk.CTkLabel(s1, text="Ignorerar titlarna – visar alla nya annonser på vald plats", text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10)
         self.section(s1, "Jobbtitlar")
-        self.titles_box = ctk.CTkFrame(s1, fg_color="transparent")
+        # Keep an empty title list compact; the frame grows and shrinks with its child rows.
+        self.titles_box = ctk.CTkFrame(s1, fg_color="transparent", height=1)
         self.titles_box.pack(fill="x", padx=4)
+        self.titles_box.pack_propagate(True)
         for t, c in st.get("titles", {}).items():
             self.add_title(t, c)
         row = ctk.CTkFrame(s1, fg_color="transparent")
@@ -3264,7 +4115,7 @@ class App(ctk.CTk):
         self.adv_open = False
         self.adv_src = ctk.CTkFrame(s1, fg_color="transparent")  # extra källor – dolda tills man vill se dem
         for s in MAIN_SOURCES:
-            self._source_row(s1, s, st, True)
+            self._source_row(s1, s, st, SOURCE_DEFAULTS.get(s, True))
         self.adv_btn = ctk.CTkButton(s1, text="Visa fler källor ▾", fg_color="transparent", text_color="#8b93a7", anchor="w", command=self.toggle_adv_sources)
         self.adv_btn.pack(fill="x", padx=4, pady=(4, 0))
         for s in SOURCES:
@@ -3935,6 +4786,8 @@ class App(ctk.CTk):
             lb.pack(side="left", padx=(6, 0))
             return lb
         TkLabel(meta, text=f" {j['source']} ", bg=BADGE[j["source"]], fg="white", font=self.f_badge).pack(side="left")
+        if (j.get("det") or {}).get("source_credit"):
+            chip(str(j["det"]["source_credit"]), "#0d9488")
         if j.get("new"):
             chip("NY", "#16a34a")
         favchip = chip("⭐ följer", "#a16207") if fav else None
