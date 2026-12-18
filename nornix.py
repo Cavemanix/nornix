@@ -1617,13 +1617,65 @@ def rss_jobs(text, name, base):
     return out
 
 
+def _inside_navigation(anchor):
+    """Ignorera länkar i sidhuvud, menyer, brödsmulor och sidfot."""
+    for parent in [anchor, *list(anchor.parents)[:8]]:
+        if parent.name in ("nav", "header", "footer"):
+            return True
+        attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class", "role", "aria-label")).lower()
+        if parent.get("role") == "navigation" or re.search(
+                r"(?:^|[\\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\\s_-])",
+                attrs):
+            return True
+        if parent.name in ("body", "html"):
+            break
+    return False
+
+
+def _job_card_link(anchor):
+    """Kräv ett tydligt annonskort när länken saknar ett unikt annons-ID."""
+    for parent in [anchor, *list(anchor.parents)[:6]]:
+        if parent.name in ("body", "html"):
+            break
+        attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class")).lower()
+        data = " ".join(f"{key}={value}" for key, value in parent.attrs.items() if key.startswith("data-")).lower()
+        if re.search(r"(?:job|vacanc|position|posting).{0,20}(?:card|listing|item|result)|"
+                     r"(?:card|listing|item|result).{0,20}(?:job|vacanc|position|posting)", attrs):
+            return True
+        if re.search(r"data-(?:job|vacancy|position|posting)(?:-id)?=", data):
+            return True
+    return False
+
+
+def _has_job_identifier(url):
+    """Unikt jobb-ID i annonslänk, t.ex. UUID på Randstads individuella annonser."""
+    parsed = urlparse(url)
+    path = unquote(parsed.path)
+    if not JOB_HINT.search(path):
+        return False
+    if re.search(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", path, re.I):
+        return True
+    if re.search(r"(?:^|[/_-])(?:job|jobb|vacancy|position|posting)?[_-]?\d{5,}(?:[/_.-]|$)", path, re.I):
+        return True
+    return bool(re.search(r"(?:^|&)(?:jobid|job_id|vacancyid|positionid|postingid|requisitionid)=([^&]{4,})", parsed.query, re.I))
+
+
 def link_jobs(soup, name, base):
-    """Sista utväg: länkar som ser ut som annonser. Ungefärligt och utan datum."""
+    """Försiktig reservparser: kräver annons-ID eller tydlig annonskortstruktur."""
     seen, out = set(), []
     for a in soup.find_all("a", href=True):
-        text, href = " ".join(a.get_text(" ").split()), urljoin(base, a["href"])
-        if (not 8 < len(text) < 160 or text.lower() in NAV_TEXT or href in seen or href.rstrip("/") == base.rstrip("/")
-                or href.startswith(("mailto:", "tel:", "javascript:")) or not JOB_HINT.search(href)):
+        text = " ".join(a.get_text(" ").split())
+        href = urljoin(base, a["href"])
+        low_text = text.casefold()
+        if (not 3 <= len(text) < 160 or low_text in NAV_TEXT or low_text in
+                {"se jobbdetaljer", "läs mer", "read more", "view job", "job details", "apply now", "ansök nu"}
+                or href in seen or href.rstrip("/") == base.rstrip("/")
+                or href.startswith(("mailto:", "tel:", "javascript:")) or not JOB_HINT.search(href)
+                or _inside_navigation(a)):
+            continue
+        # A URL that merely contains /jobb/ is not an ad. Category and filter pages
+        # are only accepted when the anchor is inside a recognisable job card.
+        if not (_has_job_identifier(href) or _job_card_link(a)):
             continue
         seen.add(href)
         out.append(job(text, name, "", None, href, "Egna sidor", note="Datum okänt"))
@@ -2170,7 +2222,9 @@ def read_custom(name, url):
     if jobs:
         return jobs, "länkar (ungefärligt)"
     js = "javascript" in low or len(soup.find_all("a")) < 15
-    raise RuntimeError(f"{name}: hittade inga annonser" + (" – sidan verkar ritas av JavaScript och kan inte läsas utan webbläsare" if js else ""))
+    reason = (" – sidan verkar delvis kräva JavaScript eller ett separat jobbflöde" if js else
+              " – vanliga meny- och kategorilänkar ignorerades eftersom de inte kunde verifieras som annonser")
+    raise RuntimeError(f"{name}: hittade inga identifierbara jobbannonser{reason}. Lägg till en direkt jobblista eller ett publikt ATS-/RSS-flöde om arbetsgivaren erbjuder ett.")
 
 
 # ───────── Distansjobb (internationella, öppna flöden) ─────────
@@ -3050,7 +3104,10 @@ class CustomDialog(ctk.CTkToplevel):
         for c in items:
             try:
                 jobs, fmt = read_custom(c["name"], c["url"])
-                self.msgs.append(T(f"✔ {c['name']}: {len(jobs)} annonser ({T(fmt)})"))
+                if jobs:
+                    self.msgs.append(T(f"✔ {c['name']}: {len(jobs)} annonser ({T(fmt)})"))
+                else:
+                    self.msgs.append(T(f"⚠ {c['name']}: inga jobbannonser hittades – sidan gav inget verifierbart annonsinnehåll"))
             except Exception as e:
                 self.msgs.append(T(f"✖ {c['name']}: {T(str(e))}"))
         self.busy = False
@@ -3272,6 +3329,19 @@ def selftest():
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
+    def generic_job_link_fixture():
+        sample = soup_of('''
+            <nav><a href="/jobb/produktion/">produktion</a><a href="/jobb/lager-och-logistik/">lager och logistik</a></nav>
+            <section id="filters"><a href="/jobb/s-ekonomi/">ekonomi och finans</a></section>
+            <article class="job-card"><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">Kommunikatör till Östhammar</a></article>
+            <article class="job-listing"><a href="/career/hr-generalist">HR Generalist</a></article>
+        ''')
+        found = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
+        return ([x["title"] for x in found] == ["Kommunikatör till Östhammar", "HR Generalist"]
+                and "produktion" not in [x["title"] for x in found]
+                and "ekonomi och finans" not in [x["title"] for x in found])
+    t("egna sidor skiljer annonser från kategorilänkar", generic_job_link_fixture)
+    t("Randstad UUID känns igen som annons-ID", lambda: _has_job_identifier("https://www.randstad.se/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/") and not _has_job_identifier("https://www.randstad.se/jobb/produktion/"))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
       and detect_ats("https://acme.recruitee.com/") == ("recruitee", "acme") and detect_ats("https://ki.varbi.com")[0] == "varbi"
       and detect_ats("https://recruit.visma.com/External/Feeds/AssignmentList.ashx?guidGroup=abc")[0] == "visma"
