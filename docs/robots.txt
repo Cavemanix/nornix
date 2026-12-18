@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://cavemanix.github.io/nornix/sitemap.xml
