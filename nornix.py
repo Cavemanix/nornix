@@ -1624,7 +1624,7 @@ def _inside_navigation(anchor):
             return True
         attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class", "role", "aria-label")).lower()
         if parent.get("role") == "navigation" or re.search(
-                r"(?:^|[\\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\\s_-])",
+                r"(?:^|[\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\s_-])",
                 attrs):
             return True
         if parent.name in ("body", "html"):
