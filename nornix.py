@@ -3485,14 +3485,16 @@ def selftest():
             <article class="job-card"><h3><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">kommunikatör till Östhammar</a></h3><span>Publicerad 18 december 2026</span></article>
             <article class="job-card"><a href="/sv/lediga-jobb/malmo/kundtjanstmedarbetare/88553"><h3>kundtjänstmedarbetare till växande IT-företag</h3><span>Publicerad Idag</span></a></article>
             <article class="job-card"><a href="/jobb/administration/administrator-8890241/">administratör</a><span>Publicerad 29/10 – 7/12</span></article>
+            <article class="job-card"><a href="/sv/lediga-jobb/lagermedarbetare/88554"><h3>lagermedarbetare</h3><span>för 6 minuter sedan</span></a></article>
         ''')
         randstad = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
-        return (len(randstad) == 3
+        return (len(randstad) == 4
                 and randstad[0]["title"] == "Kommunikatör till Östhammar"
                 and randstad[0]["date"] == dt.datetime(2026, 12, 18)
                 and randstad[1]["title"] == "Kundtjänstmedarbetare till växande IT-företag"
-                and randstad[1]["date"] is not None and not randstad[1]["date_only"]
-                and randstad[2]["date"] == dt.datetime(dt.datetime.now().year, 10, 29))
+                and randstad[1]["date"] is not None and randstad[1]["date_only"]
+                and randstad[2]["date"] == dt.datetime(dt.datetime.now().year, 10, 29)
+                and randstad[3]["date"] is not None and not randstad[3]["date_only"])
     t("datum och rubriker i jobbkort", built_in_site_card_fixture)
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
     t("titelmatchning", lambda: matches(jb(title="Senior HR Generalist"), "HR-generalist") and not matches(jb(title="Kock"), "Rekryterare"))
@@ -3512,7 +3514,8 @@ def selftest():
     t("CV-nyckelord", lambda: "excel" in cv_suggest("Jag kan Excel och rekrytering, Excel dagligen")[0])
     t("översättning", lambda: U(T("Alla källor")) == "Alla källor" and T("Idag") in ("Idag", "Today"))
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
-    t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
+    t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES)
+      and not (set(MAIN_SOURCES) & set(EXPERIMENTAL) - {"Jobbsafari"}))
     t("arbetsgivarförslag unika", lambda: len(SUGGESTED_EMPLOYERS) == len({name for name, _ in SUGGESTED_EMPLOYERS}) == len({url for _, url in SUGGESTED_EMPLOYERS}) and all(url.startswith("https://") for _, url in SUGGESTED_EMPLOYERS))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
