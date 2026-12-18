@@ -4095,8 +4095,10 @@ class App(ctk.CTk):
         ctk.CTkLabel(s1, text="Ignorerar titlarna – visar alla nya annonser på vald plats", text_color="#8b93a7",
                      font=ctk.CTkFont(size=11), wraplength=250, justify="left").pack(anchor="w", padx=10)
         self.section(s1, "Jobbtitlar")
-        self.titles_box = ctk.CTkFrame(s1, fg_color="transparent")
+        # Keep an empty title list compact; the frame grows and shrinks with its child rows.
+        self.titles_box = ctk.CTkFrame(s1, fg_color="transparent", height=1)
         self.titles_box.pack(fill="x", padx=4)
+        self.titles_box.pack_propagate(True)
         for t, c in st.get("titles", {}).items():
             self.add_title(t, c)
         row = ctk.CTkFrame(s1, fg_color="transparent")
