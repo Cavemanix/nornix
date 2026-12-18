@@ -33,7 +33,8 @@ With customizable search profiles, personalized job matching, advanced filters a
 
 ## Features
 
-- **Multi-source job search** – Gather job listings from multiple sources in one place, including Arbetsförmedlingen, JobAd Links and public employers.
+- **Multi-source job search** – Search six built-in job boards (Randstad, Jobbsafari, Academic Work, StudentConsulting, Lernia and Manpower), plus Arbetsförmedlingen, JobAd Links, public-sector listings and remote-job feeds.
+- **Employer career pages** – Add your own pages and use public feeds from recruitment systems including Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi, Pinpoint, Visma Recruit, Jobylon and Recright.
 - **Personalized job matching** – Use custom keywords and CV-based keyword extraction to identify relevant opportunities.
 - **Advanced filtering** – Narrow down results based on location, employment type, working hours, remote work and other preferences.
 - **Nationwide coverage** – Search across all 21 Swedish counties and 290 municipalities.
@@ -47,7 +48,7 @@ With customizable search profiles, personalized job matching, advanced filters a
 
 ## Installation
 
-Nornix 1.4 is currently distributed as a standalone Windows installer.
+Nornix 1.5 is currently distributed as a standalone Windows installer.
 
 **System requirements:**
 - Windows 10 or Windows 11
@@ -104,7 +105,7 @@ Nornix is an independent project and is not affiliated with Arbetsförmedlingen,
 
 ## Other Platforms
 
-The native macOS distribution is paused for Nornix 1.4. Mac-specific development work is retained in the codebase, but no official macOS package is currently published or supported for this release.
+The native macOS distribution is paused for Nornix 1.5. Mac-specific development work is retained in the codebase, but no official macOS package is currently published or supported for this release.
 
 Linux users can run Nornix from its source code using Python.
 
