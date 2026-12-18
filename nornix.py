@@ -1617,14 +1617,26 @@ def rss_jobs(text, name, base):
     return out
 
 
+def _element_attrs_text(element, *keys):
+    """Normalisera BeautifulSoup-attribut (class/rel kan vara listor)."""
+    values = []
+    for key in keys:
+        value = element.get(key)
+        if isinstance(value, (list, tuple)):
+            values.extend(str(part) for part in value)
+        elif value:
+            values.append(str(value))
+    return " ".join(values).lower()
+
+
 def _inside_navigation(anchor):
     """Ignorera länkar i sidhuvud, menyer, brödsmulor och sidfot."""
     for parent in [anchor, *list(anchor.parents)[:8]]:
         if parent.name in ("nav", "header", "footer"):
             return True
-        attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class", "role", "aria-label")).lower()
+        attrs = _element_attrs_text(parent, "id", "class", "role", "aria-label")
         if parent.get("role") == "navigation" or re.search(
-                r"(?:^|[\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\s_-])",
+                r"(?:^|[\\s_-])(?:site[-_ ]?nav|navigation|navbar|main[-_ ]?menu|site[-_ ]?menu|breadcrumb|footer|header)(?:$|[\\s_-])",
                 attrs):
             return True
         if parent.name in ("body", "html"):
@@ -1635,13 +1647,13 @@ def _inside_navigation(anchor):
 def _job_card_link(anchor):
     """Kräv ett tydligt enskilt annonskort, inte en övergripande lista eller filterpanel."""
     card_class = re.compile(
-        r"(?:^|[\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\s_-])|"
-        r"(?:^|[\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\s_-])",
+        r"(?:^|[\\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\\s_-])|"
+        r"(?:^|[\\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\\s_-])",
         re.I)
     for parent in [anchor, *list(anchor.parents)[:6]]:
         if parent.name in ("body", "html"):
             break
-        attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class")).lower()
+        attrs = _element_attrs_text(parent, "id", "class")
         data = " ".join(f"{key}={value}" for key, value in parent.attrs.items() if key.startswith("data-")).lower()
         if card_class.search(attrs) or re.search(r"data-(?:job|vacancy|position|posting)(?:-id)?=", data):
             return True
