@@ -1850,7 +1850,7 @@ def link_jobs(soup, name, base):
         published = _source_card_date(context)
         card_text = " ".join(context.stripped_strings).casefold()
         relative_time = bool(re.search(
-            r"(?:för\\s+)?\\d+\\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan",
+            r"(?:för\s+)?\d+\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan",
             card_text))
         seen.add(href)
         out.append(job(title, name, "", published, href, "Egna sidor", note="" if published else "Datum okänt",
@@ -2409,11 +2409,11 @@ def read_custom(name, url):
 # Inbyggda publika jobbsajter. Hämtas högst en gång per 15 minuter och filtreras lokalt.
 BUILTIN_JOB_SITES = {
     "Randstad": "https://www.randstad.se/jobb/",
-    "Jobbsafari": "https://jobbsafari.se/lediga-jobb",
+    "Jobbsafari": "https://jobbsafari.se/Lediga-jobb",
     "Academic Work": "https://www.academicwork.se/lediga-jobb",
     "StudentConsulting": "https://www.studentconsulting.com/sv/lediga-jobb/?page=1",
     "Lernia": "https://www.lernia.se/Jobb/",
-    "Manpower": "https://www.manpower.se/sv/all-jobs",
+    "Manpower": "https://www.manpower.se/sv/lediga-jobb",
 }
 
 
@@ -3491,7 +3491,7 @@ def selftest():
                 and randstad[0]["title"] == "Kommunikatör till Östhammar"
                 and randstad[0]["date"] == dt.datetime(2026, 12, 18)
                 and randstad[1]["title"] == "Kundtjänstmedarbetare till växande IT-företag"
-                and randstad[1]["date"] is not None
+                and randstad[1]["date"] is not None and not randstad[1]["date_only"]
                 and randstad[2]["date"] == dt.datetime(dt.datetime.now().year, 10, 29))
     t("datum och rubriker i jobbkort", built_in_site_card_fixture)
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
