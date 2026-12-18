@@ -1635,8 +1635,8 @@ def _inside_navigation(anchor):
 def _job_card_link(anchor):
     """Kräv ett tydligt enskilt annonskort, inte en övergripande lista eller filterpanel."""
     card_class = re.compile(
-        r"(?:^|[\\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\\s_-])|"
-        r"(?:^|[\\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\\s_-])",
+        r"(?:^|[\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\s_-])|"
+        r"(?:^|[\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\s_-])",
         re.I)
     for parent in [anchor, *list(anchor.parents)[:6]]:
         if parent.name in ("body", "html"):
