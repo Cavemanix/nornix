@@ -1633,16 +1633,17 @@ def _inside_navigation(anchor):
 
 
 def _job_card_link(anchor):
-    """Kräv ett tydligt annonskort när länken saknar ett unikt annons-ID."""
+    """Kräv ett tydligt enskilt annonskort, inte en övergripande lista eller filterpanel."""
+    card_class = re.compile(
+        r"(?:^|[\\s_-])(?:job|vacanc(?:y|ies)|position|posting)[_-]?(?:card|listing|item|result)(?:$|[\\s_-])|"
+        r"(?:^|[\\s_-])(?:card|listing|item|result)[_-]?(?:job|vacanc(?:y|ies)|position|posting)(?:$|[\\s_-])",
+        re.I)
     for parent in [anchor, *list(anchor.parents)[:6]]:
         if parent.name in ("body", "html"):
             break
         attrs = " ".join(str(parent.get(key) or "") for key in ("id", "class")).lower()
         data = " ".join(f"{key}={value}" for key, value in parent.attrs.items() if key.startswith("data-")).lower()
-        if re.search(r"(?:job|vacanc|position|posting).{0,20}(?:card|listing|item|result)|"
-                     r"(?:card|listing|item|result).{0,20}(?:job|vacanc|position|posting)", attrs):
-            return True
-        if re.search(r"data-(?:job|vacancy|position|posting)(?:-id)?=", data):
+        if card_class.search(attrs) or re.search(r"data-(?:job|vacancy|position|posting)(?:-id)?=", data):
             return True
     return False
 
@@ -3332,14 +3333,18 @@ def selftest():
     def generic_job_link_fixture():
         sample = soup_of('''
             <nav><a href="/jobb/produktion/">produktion</a><a href="/jobb/lager-och-logistik/">lager och logistik</a></nav>
+            <div class="main-menu"><a href="/jobb/menyannons_219d260f-894a-405d-a52a-066d68313e7b/">Menyannons med ID</a></div>
             <section id="filters"><a href="/jobb/s-ekonomi/">ekonomi och finans</a></section>
+            <div class="job-listings"><a href="/jobb/s-lager/">lager som filter</a></div>
             <article class="job-card"><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">Kommunikatör till Östhammar</a></article>
             <article class="job-listing"><a href="/career/hr-generalist">HR Generalist</a></article>
         ''')
         found = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
         return ([x["title"] for x in found] == ["Kommunikatör till Östhammar", "HR Generalist"]
                 and "produktion" not in [x["title"] for x in found]
-                and "ekonomi och finans" not in [x["title"] for x in found])
+                and "ekonomi och finans" not in [x["title"] for x in found]
+                and "Menyannons med ID" not in [x["title"] for x in found]
+                and "lager som filter" not in [x["title"] for x in found])
     t("egna sidor skiljer annonser från kategorilänkar", generic_job_link_fixture)
     t("Randstad UUID känns igen som annons-ID", lambda: _has_job_identifier("https://www.randstad.se/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/") and not _has_job_identifier("https://www.randstad.se/jobb/produktion/"))
     t("rekryteringssystem", lambda: detect_ats("https://jobs.lever.co/spotify") == ("lever", "spotify") and detect_ats("teamtailor:polestar") == ("teamtailor", "polestar")
