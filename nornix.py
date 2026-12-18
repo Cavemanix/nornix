@@ -1654,6 +1654,11 @@ SUGGESTED_EMPLOYERS = [
     ("Avanza", "https://avanzabankab.teamtailor.com/jobs"), ("SBAB", "https://sbab.teamtailor.com/jobs"),
     ("Cambio", "https://cambio.teamtailor.com/jobs"), ("Mecenat", "https://mecenat.teamtailor.com/jobs"),
     ("Victoriahem", "https://victoriahem.teamtailor.com/jobs"), ("Balder", "https://balder.teamtailor.com/jobs"),
+    ("Malmö stad", "https://malmo.se/ledigajobb/"),
+    ("Uppsala kommun", "https://www.uppsala.se/jobb/lediga-jobb/"),
+    ("Göteborgs Stad", "https://goteborg.se/wps/portal/start/jobba-i-goteborgs-stad/lediga-jobb/"),
+    ("Region Uppsala", "https://regionuppsala.se/ledigajobb"),
+    ("Region Örebro län", "https://www.regionorebrolan.se/sv/jobb-och-utbildning/sok-jobb-hos-oss/lediga-jobb/"),
 ]
 
 
@@ -3214,6 +3219,7 @@ def selftest():
     t("översättning", lambda: U(T("Alla källor")) == "Alla källor" and T("Idag") in ("Idag", "Today"))
     t("distans/hybrid", lambda: work_mode(jb(snippet="Vi erbjuder hybridarbete")) == "Hybrid" and work_mode(jb(title="Remote HR")) == "Distans" and work_mode(jb(title="Kock")) is None)
     t("källstandard", lambda: set(MAIN_SOURCES) <= set(SOURCES) and not set(MAIN_SOURCES) & set(EXPERIMENTAL))
+    t("arbetsgivarförslag unika", lambda: len(SUGGESTED_EMPLOYERS) == len({name for name, _ in SUGGESTED_EMPLOYERS}) == len({url for _, url in SUGGESTED_EMPLOYERS}) and all(url.startswith("https://") for _, url in SUGGESTED_EMPLOYERS))
     t("JobAd Links normalisering", lambda: (lambda j: bool(j and j["title"] == "HR-administratör" and j["company"] == "Exempel AB" and j["place"] == "Stockholm" and j["url"] == "https://example.se/jobb/1"))(
         jobadlink_job({"headline": "HR-administratör", "employer": {"name": "Exempel AB"}, "workplace_address": {"municipality": "Stockholm"}, "publication_date": "2026-12-01", "url": "https://example.se/jobb/1"})))
     t("Offentliga Jobb normalisering", lambda: (lambda jobs: len(jobs) == 1 and jobs[0]["title"] == "Administratör" and jobs[0]["company"] == "Exempel kommun" and jobs[0]["place"] == "Svenljunga, Västra Götalands län" and jobs[0]["date"] == dt.datetime(2026, 12, 10) and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5) and jobs[0]["public"])(offentligajobb_cards(soup_of('<div><a href="/arbetsgivare/exempel">Exempel kommun</a><a href="/jobad/administrator_svenljunga-v%C3%A4stra-g%C3%B6talands-l%C3%A4n-sverige_12345678-1234-1234-1234-123456789012">Administratör</a><p>Arbetsuppgifter och ansvar. 2026-12-10 2027-01-05</p></div>'))))
