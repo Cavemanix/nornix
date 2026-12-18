@@ -689,15 +689,19 @@ DEFAULT_TITLES = ["HR-generalist", "HR-administratör", "HR-koordinator",
 STEMS = {"hr-generalist": "hr generalist", "hr-administratör": "hr administratör",
          "hr-koordinator": "hr koordinator", "administratör": "administratör",
          "rekryterare": "rekryter", "handläggare": "handläggare", "analytiker": "analytiker"}
-SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Offentliga Jobb", "Ledigajobb", "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
-MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb"]  # visas från början
-EXPERIMENTAL = ["LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
+SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Offentliga Jobb", "Ledigajobb",
+           "Randstad", "Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower",
+           "LinkedIn", "Indeed", "Jooble", "Egna sidor", "Distansjobb"]  # prioritetsordning
+MAIN_SOURCES = ["Arbetsförmedlingen", "JobAd Links", "Offentliga jobb", "Ledigajobb", "Randstad", "Jobbsafari"]
+SOURCE_DEFAULTS = {"Jobbsafari": False}  # visas direkt, men kräver aktivt val och villkorsbekräftelse
+EXPERIMENTAL = ["Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower", "LinkedIn", "Indeed", "Jooble"]  # av som standard, extra försiktiga
 COOLDOWN_MIN = 30  # en experimentell källa som säger ifrån pausas så här länge
 SOURCE_WARN = {
     "LinkedIn": "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Aktivera ändå?",
     "Indeed": "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser. Aktivera ändå?",
     "Jooble": "Jooble blockerar automatiska sökningar utan API-nyckel, så utan nyckel ger den här källan oftast inga annonser. Aktivera ändå?",
     "Offentliga Jobb": "Offentliga Jobb saknar ett öppet API och vi har inte verifierat sajtens villkor. Nornix läser publika söksidor med låg frekvens. Aktivera ändå?",
+    "Jobbsafari": "Jobbsafaris aktuella villkor tillåter vanliga länkar till enskilda annonser men begränsar systematisk hämtning, kopiering och användning av innehållet i en konkurrerande eller liknande tjänst utan uttryckligt skriftligt godkännande. Läs villkoren och aktivera bara om du har rätt att använda källan. Aktivera ändå?",
 }
 SOURCE_INFO = [
     ("Arbetsförmedlingen", "✅ Öppet API", "Hämtas via Arbetsförmedlingens öppna API (JobTech), som är gjort för just den här typen av användning. Ingen inloggning eller nyckel behövs."),
@@ -705,6 +709,12 @@ SOURCE_INFO = [
     ("Offentliga jobb", "✅ Öppet API + jobbsajt", "Annonser från kommuner, regioner och myndigheter. Bygger på Arbetsförmedlingens öppna API (arbetsgivare med organisationsnummer som börjar på 2) och Ledigajobbs lista över offentliga jobb."),
     ("Offentliga Jobb", "⚠ Preliminär webbintegration", "Offentliga Jobb har aktiva publika annonser men saknar ett öppet API. Nornix läser en publik söksida per jobbtitel och cachar i 15 minuter. Den direkta annonslänken är ännu inte verifierad i en lokal Nornix-körning. Vi har inte fått särskilt tillstånd eller verifierat sajtens villkor; använd måttligt och stäng av källan om webbplatsen invänder."),
     ("Ledigajobb", "⚠ Läser publika sidor", "Det finns inget öppet API utan nyckel, så Nornix läser Ledigajobbs vanliga, publika sidor. Nornix går försiktigt fram (få anrop och svaren sparas i 10 minuter), men vi har inget tillstånd från sajten och har inte gått igenom deras villkor. Läs dem själv och använd måttligt. Du kan stänga av källan när som helst."),
+    ("Randstad", "✅ Publik jobblista", "Randstads publika jobblista har individuella annonslänkar och publiceringsdatum. Nornix hämtar en begränsad sida åt gången och cachar resultatet i 15 minuter. Randstads robots.txt tillåter publik åtkomst till sajten."),
+    ("Jobbsafari", "⚠ Valfri – kontrollera villkoren", "Jobbsafari har en publik jobblista med individuella annonser och publicerings-/ansökningsdatum. Jobbsafaris aktuella villkor begränsar dock systematisk hämtning, kopiering och presentation av innehållet i en liknande tjänst utan skriftligt godkännande. Källan är därför avstängd från början och kräver aktiv bekräftelse."),
+    ("Academic Work", "⚠ Publik jobblista – experimentell", "Academic Works publika jobblista visar annonser och relativa publiceringstider. Sökresultaten kan vara JavaScript-beroende och Nornix kan därför bara fånga den del som finns i sidans publika HTML."),
+    ("StudentConsulting", "⚠ Publik jobblista – experimentell", "StudentConsultings publika jobblista innehåller individuella annonslänkar och publiceringsdatum. Nornix läser den första publika resultatsidan och cachar i 15 minuter."),
+    ("Lernia", "⚠ Publik jobblista – experimentell", "Lernias publika jobblista innehåller individuella annonser och orter. Listan visar ibland bara markeringen Nytt jobb i stället för ett exakt publiceringsdatum."),
+    ("Manpower", "⚠ Delvis publik lista – experimentell", "Manpowers publika lista visar en begränsad mängd annonser utan JavaScript. Den fullständiga jobbsökningen kräver JavaScript, så Nornix kan inte garantera att alla aktiva jobb visas."),
     ("LinkedIn", "🚫 Experimentell – avstängd från början", "LinkedIns användarvillkor förbjuder automatisk hämtning. Nornix läser bara LinkedIns publika söksida utan inloggning och hämtar få annonser, men LinkedIn kan blockera dig när som helst, och du använder källan på eget ansvar. Om LinkedIn säger ifrån pausas källan i 30 minuter."),
     ("Indeed", "🚫 Experimentell – fungerar oftast inte", "Indeed har skydd mot automatiska sökningar, så den här källan ger oftast inga annonser."),
     ("Jooble", "🚫 Experimentell – kräver nyckel", "Jooble blockerar automatiska sökningar utan API-nyckel. Med en egen gratisnyckel (som du ansöker om hos Jooble) fungerar den via Joobles officiella API."),
@@ -717,6 +727,8 @@ FAIR_USE = [
     "Nornix loggar aldrig in på något konto och skickar ingen personlig information till sajterna – bara dina sökord.",
     "Svar sparas i 10 minuter, så en ny sökning med andra filter belastar inte sajterna igen.",
     "Antalet samtidiga anrop är begränsat per sajt, med korta pauser emellan.",
+    "De inbyggda webblistorna cachas i 15 minuter så att samma sajt inte hämtas en gång per jobbtitel.",
+    "Vissa sajter visar bara en del av sina annonser i vanlig HTML och kan kräva JavaScript för fullständiga sökresultat.",
     "Om en experimentell sajt säger ifrån (till exempel HTTP 403 eller 429) pausas just den källan i 30 minuter. Automatisk sökning vid start hoppar över dem helt.",
     "Allt du sparar – sökningar, CV-ord, ansökningar – ligger bara på din dator. CV-texten sparas inte.",
     "Du ansvarar själv för att följa varje sajts villkor. Om en sajt ber dig sluta, stäng av källan.",
@@ -730,7 +742,9 @@ HELP_STEPS = [
 ]
 
 BADGE = {"Arbetsförmedlingen": "#2563eb", "JobAd Links": "#0f766e", "Offentliga jobb": "#be185d", "Offentliga Jobb": "#be185d", "Indeed": "#7c3aed", "Ledigajobb": "#059669",
-         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488", "Himalayas": "#0d9488"}
+         "Jooble": "#d97706", "LinkedIn": "#0a66c2", "Egna sidor": "#0ea5e9", "Distansjobb": "#0d9488", "Himalayas": "#0d9488",
+         "Randstad": "#2563eb", "Jobbsafari": "#ca8a04", "Academic Work": "#0891b2", "StudentConsulting": "#0f766e",
+         "Lernia": "#7c3aed", "Manpower": "#dc2626"}
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                          "(KHTML, like Gecko) Chrome/124.0 Safari/537.36",
            "Accept-Language": "sv-SE,sv;q=0.9,en;q=0.6"}
@@ -893,10 +907,20 @@ def work_mode(j):
     return "Hybrid" if HYBRID_RX.search(text) else None
 
 
+def display_title(value):
+    """Gör titlar lättlästa utan att ändra resten av stavningen eller förstöra akronymer."""
+    title = " ".join((value or "").split())
+    match = re.search(r"[^\\W\\d_]", title, re.UNICODE)
+    if match:
+        start, end = match.span()
+        title = title[:start] + title[start:end].upper() + title[end:]
+    return title
+
+
 def job(title, company, place, date, url, source, snippet="", **kw):
-    d = dict(title=" ".join((title or "").split()), company=(company or "").strip(),
-             place=(place or "").strip(), date=date, url=url, source=source,
-             snippet=(snippet or "").strip(), note="", tags="", lan="", date_only=False, public=False, det={}, geo=None, km=None)
+    d = dict(title=display_title(title), company=" ".join((company or "").split()),
+             place=" ".join((place or "").split()), date=date, url=url, source=source,
+             snippet=" ".join((snippet or "").split()), note="", tags="", lan="", date_only=False, public=False, det={}, geo=None, km=None)
     d.update(kw)
     return d
 
@@ -1673,14 +1697,113 @@ def _has_job_identifier(url):
     return bool(re.search(r"(?:^|&)(?:jobid|job_id|vacancyid|positionid|postingid|requisitionid)=([^&]{4,})", parsed.query, re.I))
 
 
+def _source_date(value):
+    """Tolkar vanliga svenska publiceringsdatum och relativa tider på jobbsidor."""
+    if not value:
+        return None
+    parsed = any_date(value)
+    if parsed:
+        return parsed
+    text = html.unescape(str(value)).strip().casefold()
+    today = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+    if re.search(r"\\b(idag|today)\\b", text):
+        return today
+    if re.search(r"\\b(igår|yesterday)\\b", text):
+        return today - dt.timedelta(days=1)
+    relative = re.search(r"(?:för\\s+)?(\\d+)\\s+(minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan", text)
+    if relative:
+        amount, unit = int(relative.group(1)), relative.group(2)
+        seconds = amount * (60 if unit.startswith(("min",)) else 3600 if unit.startswith("tim") else 86400 if unit in ("dag", "dagar", "dygn") else 604800)
+        return dt.datetime.now() - dt.timedelta(seconds=seconds)
+    months = {"jan": 1, "januari": 1, "feb": 2, "februari": 2, "mar": 3, "mars": 3,
+              "apr": 4, "april": 4, "maj": 5, "jun": 6, "juni": 6, "jul": 7, "juli": 7,
+              "aug": 8, "augusti": 8, "sep": 9, "sept": 9, "september": 9, "okt": 10,
+              "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
+    m = re.search(r"\\b(\\d{1,2})\\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\\.?[, ]+((?:19|20)\\d{2}))?\\b", text)
+    if m:
+        month = months.get(m.group(2).rstrip("."))
+        year = int(m.group(3)) if m.group(3) else today.year
+        try:
+            d = dt.datetime(year, month, int(m.group(1)))
+            if not m.group(3) and d > today + dt.timedelta(days=45):
+                d = d.replace(year=year - 1)
+            return d
+        except (ValueError, TypeError):
+            return None
+    m = re.search(r"\\b(\\d{1,2})[./](\\d{1,2})(?:[./]((?:19|20)?\\d{2}))?\\b", text)
+    if m:
+        day, month = int(m.group(1)), int(m.group(2))
+        year = int(m.group(3)) if m.group(3) else today.year
+        if year < 100:
+            year += 2000
+        try:
+            d = dt.datetime(year, month, day)
+            if not m.group(3) and d > today + dt.timedelta(days=45):
+                d = d.replace(year=year - 1)
+            return d
+        except ValueError:
+            return None
+    return None
+
+
+def _source_card_date(element):
+    """Hämtar publiceringstid från kortets tidstaggar, metadata eller synliga datum."""
+    nodes = [element] + list(element.find_all(True, limit=80))
+    for node in nodes:
+        for key in ("datetime", "content", "data-published", "data-published-at",
+                    "data-publication-date", "data-date", "data-posted", "data-created-at"):
+            date = _source_date(node.get(key))
+            if date:
+                return date
+    text = " ".join(element.stripped_strings)
+    published = re.search(r"(?:publicerad|publicerades|posted)\\s*:?\\s*([^|•]{1,60})", text, re.I)
+    if published:
+        date = _source_date(published.group(1))
+        if date:
+            return date
+    relative = re.search(r"(?:för\\s+)?\\d+\\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan", text, re.I)
+    if relative:
+        date = _source_date(relative.group(0))
+        if date:
+            return date
+    # Randstad shows a standalone Swedish long date on its listing cards.
+    long_date = re.search(r"\\b\\d{1,2}\\s+(?:jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(?:19|20)\\d{2}\\b", text, re.I)
+    if long_date:
+        return _source_date(long_date.group(0))
+    # Jobbsafari cards can display "published – application deadline" as a date range.
+    date_range = re.search(r"\\b(\\d{1,2}[./]\\d{1,2})\\s*[–—-]\\s*\\d{1,2}[./]\\d{1,2}\\b", text)
+    if date_range:
+        return _source_date(date_range.group(1))
+    return None
+
+
+def _job_card_context(anchor, base):
+    """Klättra bara inom det minsta enskilda annonskortet för att hitta datum."""
+    best = anchor
+    for parent in [anchor, *list(anchor.parents)[:8]]:
+        if parent.name in ("body", "html"):
+            break
+        hrefs = set()
+        for link in parent.find_all("a", href=True):
+            target = urljoin(base, link["href"])
+            if _has_job_identifier(target) or _job_card_link(link):
+                hrefs.add(target)
+        if len(hrefs) > 1:
+            break
+        if len(hrefs) == 1:
+            best = parent
+            if _source_card_date(parent):
+                return parent
+    return best
+
+
 def link_jobs(soup, name, base):
     """Försiktig reservparser: kräver annons-ID eller tydlig annonskortstruktur."""
     seen, out = set(), []
     for a in soup.find_all("a", href=True):
-        text = " ".join(a.get_text(" ").split())
         href = urljoin(base, a["href"])
-        low_text = text.casefold()
-        if (not 3 <= len(text) < 160 or low_text in NAV_TEXT or low_text in
+        low_text = " ".join(a.get_text(" ").split()).casefold()
+        if (low_text in NAV_TEXT or low_text in
                 {"se jobbdetaljer", "läs mer", "read more", "view job", "job details", "apply now", "ansök nu"}
                 or href in seen or href.rstrip("/") == base.rstrip("/")
                 or href.startswith(("mailto:", "tel:", "javascript:")) or not JOB_HINT.search(href)
@@ -1690,8 +1813,18 @@ def link_jobs(soup, name, base):
         # are only accepted when the anchor is inside a recognisable job card.
         if not (_has_job_identifier(href) or _job_card_link(a)):
             continue
+        heading = a.find(["h1", "h2", "h3", "h4"])
+        title = " ".join(heading.get_text(" ").split()) if heading else " ".join(a.get_text(" ").split())
+        if not 3 <= len(title) < 160:
+            parts = [" ".join(x.split()) for x in a.stripped_strings]
+            title = next((x for x in parts if 3 <= len(x) < 160 and x.casefold() not in NAV_TEXT), "")
+        if not 3 <= len(title) < 160:
+            continue
+        context = _job_card_context(a, base)
+        published = _source_card_date(context)
         seen.add(href)
-        out.append(job(text, name, "", None, href, "Egna sidor", note="Datum okänt"))
+        out.append(job(title, name, "", published, href, "Egna sidor", note="" if published else "Datum okänt",
+                       date_only=bool(published)))
     return out
 
 
@@ -2239,6 +2372,38 @@ def read_custom(name, url):
               " – vanliga meny- och kategorilänkar ignorerades eftersom de inte kunde verifieras som annonser")
     raise RuntimeError(f"{name}: hittade inga identifierbara jobbannonser{reason}. Lägg till en direkt jobblista eller ett publikt ATS-/RSS-flöde om arbetsgivaren erbjuder ett.")
 
+
+
+
+
+# Inbyggda publika jobbsajter. Hämtas högst en gång per 15 minuter och filtreras lokalt.
+BUILTIN_JOB_SITES = {
+    "Randstad": "https://www.randstad.se/jobb/",
+    "Jobbsafari": "https://jobbsafari.se/lediga-jobb",
+    "Academic Work": "https://www.academicwork.se/lediga-jobb",
+    "StudentConsulting": "https://www.studentconsulting.com/sv/lediga-jobb/?page=1",
+    "Lernia": "https://www.lernia.se/Jobb/",
+    "Manpower": "https://www.manpower.se/sv/all-jobs",
+}
+
+
+def search_builtin_site(q, a, site):
+    """Återanvänder den säkra HTML/JSON-LD-tolkaren för en färdig webbplats."""
+    url = BUILTIN_JOB_SITES[site]
+
+    def load():
+        jobs, _fmt = read_custom(site, url)
+        for item in jobs:
+            item["source"] = site
+        return jobs
+
+    return cached(("builtin-job-site", site, url), load, ttl=900)
+
+
+for _site in BUILTIN_JOB_SITES:
+    FUNCS[_site] = lambda q, a, site=_site: search_builtin_site(q, a, site)
+    WORKERS[_site] = 1
+    BROWSER_URL[_site] = lambda t, a, site=_site: BUILTIN_JOB_SITES[site]
 
 # ───────── Distansjobb (internationella, öppna flöden) ─────────
 REMOTE_OK_RX = re.compile(r"worldwide|anywhere|global|europe|emea|\beu\b|european|sweden|sverige|nordic|scandinavia|stockholm|gothenburg|göteborg|malm[öo]|uppsala|^remote$", re.I)
@@ -3877,7 +4042,7 @@ class App(ctk.CTk):
         self.adv_open = False
         self.adv_src = ctk.CTkFrame(s1, fg_color="transparent")  # extra källor – dolda tills man vill se dem
         for s in MAIN_SOURCES:
-            self._source_row(s1, s, st, True)
+            self._source_row(s1, s, st, SOURCE_DEFAULTS.get(s, True))
         self.adv_btn = ctk.CTkButton(s1, text="Visa fler källor ▾", fg_color="transparent", text_color="#8b93a7", anchor="w", command=self.toggle_adv_sources)
         self.adv_btn.pack(fill="x", padx=4, pady=(4, 0))
         for s in SOURCES:
