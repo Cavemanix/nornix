@@ -2082,7 +2082,9 @@ def sniff_ats(text):
     for kind, rx in (("greenhouse", r"(?:boards|job-boards)(?:\.eu)?\.greenhouse\.io/(?:embed/job_board(?:/js)?\?for=)?([\w-]+)"),
                      ("lever", r"jobs(?:\.eu)?\.lever\.co/([\w-]+)"), ("workable", r"apply\.workable\.com/([\w-]+)"),
                      ("ashby", r"jobs\.ashbyhq\.com/([\w-]+)"), ("smartrecruiters", r"jobs\.smartrecruiters\.com/([\w-]+)"),
-                     ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)")):
+                     ("recruitee", r"([\w-]+)\.recruitee\.com"), ("personio", r"([\w-]+)\.jobs\.personio\.(?:de|com)"),
+                     ("pinpoint", r"https?://([\w-]+)\.pinpointhq\.com"),
+                     ("recright", r"(https?://(?:www\.)?recright\.com/api/v1/careers/[^\s\"'<>]+/feed/?")):
         m = re.search(rx, text)
         if m and m.group(1) not in ("embed", "www", "api"):
             return kind, m.group(1)
@@ -3245,6 +3247,7 @@ def selftest():
         }]}, "Exempel AB", "https://exempel.pinpointhq.com")
         return len(jobs) == 1 and jobs[0]["title"] == "HR-administratör" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm" and jobs[0]["url"] == "https://exempel.pinpointhq.com/en/postings/abc-123" and jobs[0]["det"]["emp"] == "Full Time" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 5) and "Hybrid" in jobs[0]["tags"]
     t("Pinpoint postings.json", pinpoint_fixture)
+    t("Pinpoint inbäddad URL", lambda: sniff_ats('<script src="https://acme.pinpointhq.com/careers.js">') == ("pinpoint", "acme"))
     def recright_fixture():
         jobs = recright_jobs([{
             "title": "HR-koordinator", "description": "<p>Personaladministration</p>",
@@ -3254,6 +3257,7 @@ def selftest():
         }], "Exempel AB", "https://jobs.example.se/feed")
         return len(jobs) == 1 and jobs[0]["title"] == "HR-koordinator" and jobs[0]["company"] == "Exempel AB" and jobs[0]["place"] == "Stockholm" and jobs[0]["url"] == "https://jobs.example.se/career/hr-koordinator" and jobs[0]["det"]["apply_url"] == "https://jobs.example.se/apply/123" and jobs[0]["det"]["deadline"] == dt.datetime(2027, 1, 10)
     t("Recright JSON Job Feed", recright_fixture)
+    t("Recright inbäddat flöde", lambda: sniff_ats('<a href="https://www.recright.com/api/v1/careers/acme/feed">Jobs</a>') == ("recright", "https://www.recright.com/api/v1/careers/acme/feed"))
     def himalayas_fixture():
         jobs = himalayas_jobs({"jobs": [
             {"title": "HR Operations Specialist", "companyName": "Example Co", "locationRestrictions": ["Sweden"], "timezoneRestrictions": [1], "pubDate": 1796860800, "expiryDate": 1799452800, "applicationLink": "https://himalayas.app/companies/example/jobs/hr-operations?utm_source=api", "guid": "https://himalayas.app/companies/example/jobs/hr-operations", "description": "<p>Remote HR operations role</p>", "employmentType": "Full Time", "categories": ["Human Resources"], "minSalary": 40000, "maxSalary": 50000, "currency": "EUR", "salaryPeriod": "monthly"},
