@@ -910,7 +910,7 @@ def work_mode(j):
 def display_title(value):
     """Gör titlar lättlästa utan att ändra resten av stavningen eller förstöra akronymer."""
     title = " ".join((value or "").split())
-    match = re.search(r"[^\\W\\d_]", title, re.UNICODE)
+    match = re.search(r"[^\W\d_]", title, re.UNICODE)
     if match:
         start, end = match.span()
         title = title[:start] + title[start:end].upper() + title[end:]
@@ -1706,11 +1706,11 @@ def _source_date(value):
         return parsed
     text = html.unescape(str(value)).strip().casefold()
     today = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
-    if re.search(r"\\b(idag|today)\\b", text):
+    if re.search(r"\b(idag|today)\b", text):
         return today
-    if re.search(r"\\b(igår|yesterday)\\b", text):
+    if re.search(r"\b(igår|yesterday)\b", text):
         return today - dt.timedelta(days=1)
-    relative = re.search(r"(?:för\\s+)?(\\d+)\\s+(minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan", text)
+    relative = re.search(r"(?:för\s+)?(\d+)\s+(minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan", text)
     if relative:
         amount, unit = int(relative.group(1)), relative.group(2)
         seconds = amount * (60 if unit.startswith(("min",)) else 3600 if unit.startswith("tim") else 86400 if unit in ("dag", "dagar", "dygn") else 604800)
@@ -1719,7 +1719,7 @@ def _source_date(value):
               "apr": 4, "april": 4, "maj": 5, "jun": 6, "juni": 6, "jul": 7, "juli": 7,
               "aug": 8, "augusti": 8, "sep": 9, "sept": 9, "september": 9, "okt": 10,
               "oktober": 10, "nov": 11, "november": 11, "dec": 12, "december": 12}
-    m = re.search(r"\\b(\\d{1,2})\\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\\.?[, ]+((?:19|20)\\d{2}))?\\b", text)
+    m = re.search(r"\b(\d{1,2})\s+(jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)(?:\.?[, ]+((?:19|20)\d{2}))?\b", text)
     if m:
         month = months.get(m.group(2).rstrip("."))
         year = int(m.group(3)) if m.group(3) else today.year
@@ -1730,7 +1730,7 @@ def _source_date(value):
             return d
         except (ValueError, TypeError):
             return None
-    m = re.search(r"\\b(\\d{1,2})[./](\\d{1,2})(?:[./]((?:19|20)?\\d{2}))?\\b", text)
+    m = re.search(r"\b(\d{1,2})[./](\d{1,2})(?:[./]((?:19|20)?\d{2}))?\b", text)
     if m:
         day, month = int(m.group(1)), int(m.group(2))
         year = int(m.group(3)) if m.group(3) else today.year
@@ -1756,22 +1756,22 @@ def _source_card_date(element):
             if date:
                 return date
     text = " ".join(element.stripped_strings)
-    published = re.search(r"(?:publicerad|publicerades|posted)\\s*:?\\s*([^|•]{1,60})", text, re.I)
+    published = re.search(r"(?:publicerad|publicerades|posted)\s*:?\s*([^|•]{1,60})", text, re.I)
     if published:
         date = _source_date(published.group(1))
         if date:
             return date
-    relative = re.search(r"(?:för\\s+)?\\d+\\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan", text, re.I)
+    relative = re.search(r"(?:för\s+)?\d+\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\s+sedan", text, re.I)
     if relative:
         date = _source_date(relative.group(0))
         if date:
             return date
     # Randstad shows a standalone Swedish long date on its listing cards.
-    long_date = re.search(r"\\b\\d{1,2}\\s+(?:jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)\\.?\\s+(?:19|20)\\d{2}\\b", text, re.I)
+    long_date = re.search(r"\b\d{1,2}\s+(?:jan(?:uari)?|feb(?:ruari)?|mar(?:s)?|apr(?:il)?|maj|jun(?:i)?|jul(?:i)?|aug(?:usti)?|sep(?:t|tember)?|okt(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.?\s+(?:19|20)\d{2}\b", text, re.I)
     if long_date:
         return _source_date(long_date.group(0))
     # Jobbsafari cards can display "published – application deadline" as a date range.
-    date_range = re.search(r"\\b(\\d{1,2}[./]\\d{1,2})\\s*[–—-]\\s*\\d{1,2}[./]\\d{1,2}\\b", text)
+    date_range = re.search(r"\b(\d{1,2}[./]\d{1,2})\s*[–—-]\s*\d{1,2}[./]\d{1,2}\b", text)
     if date_range:
         return _source_date(date_range.group(1))
     return None
