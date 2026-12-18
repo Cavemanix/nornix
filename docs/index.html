@@ -4,25 +4,25 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0b1020">
-<meta name="description" content="Nornix 1.4 samlar jobbannonser från flera källor i ett kostnadsfritt Windows-program. Filtrera, hitta relevanta möjligheter och håll ordning på dina ansökningar.">
+<meta name="description" content="Nornix 1.5 samlar jobbannonser från flera jobbsajter och arbetsgivare i ett kostnadsfritt Windows-program. Sök, filtrera och håll ordning på dina ansökningar på ett ställe.">
 <meta name="author" content="Cavemanix">
 <meta name="robots" content="index, follow">
 <link rel="canonical" href="https://cavemanix.github.io/nornix/">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Nornix">
-<meta property="og:title" content="Nornix 1.4 – jobbsökandet, samlat på ett ställe">
+<meta property="og:title" content="Nornix 1.5 – fler jobbkällor, ett enklare jobbsökande">
 <meta property="og:description" content="Ett kostnadsfritt Windows-program som samlar jobbannonser, hjälper dig hitta relevanta möjligheter och håller ordning på dina ansökningar.">
 <meta property="og:url" content="https://cavemanix.github.io/nornix/">
 <meta property="og:image" content="https://cavemanix.github.io/nornix/screenshots/1-sok.webp">
 <meta property="og:image:alt" content="Nornix visar en samlad lista med jobbannonser och sökfilter.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Nornix 1.4 – jobbsökandet, samlat på ett ställe">
+<meta name="twitter:title" content="Nornix 1.5 – fler jobbkällor, ett enklare jobbsökande">
 <meta name="twitter:description" content="Gratis jobbsökarprogram för Windows. Flera källor, smarta filter och ansökningsspårning.">
 <meta name="twitter:image" content="https://cavemanix.github.io/nornix/screenshots/1-sok.webp">
-<title>Nornix 1.4 – hitta jobbannonser från flera källor</title>
+<title>Nornix 1.5 – hitta jobbannonser från flera källor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%232563eb'/%3E%3Cpath d='M18 48V16h8l12 20V16h8v32h-8L26 28v20z' fill='white'/%3E%3C/svg%3E">
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nornix","softwareVersion":"1.4","applicationCategory":"BusinessApplication","operatingSystem":"Windows 10, Windows 11","description":"Ett kostnadsfritt Windows-program som samlar jobbannonser från flera källor och hjälper användaren organisera sitt jobbsökande.","url":"https://cavemanix.github.io/nornix/","downloadUrl":"https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe","author":{"@type":"Person","name":"Cavemanix"},"offers":{"@type":"Offer","price":"0","priceCurrency":"SEK"}}
+{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Nornix","softwareVersion":"1.5","applicationCategory":"BusinessApplication","operatingSystem":"Windows 10, Windows 11","description":"Ett kostnadsfritt Windows-program som samlar jobbannonser från flera källor och hjälper användaren organisera sitt jobbsökande.","url":"https://cavemanix.github.io/nornix/","downloadUrl":"https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe","author":{"@type":"Person","name":"Cavemanix"},"offers":{"@type":"Offer","price":"0","priceCurrency":"SEK"}}
 </script>
 <style>
 :root{color-scheme:dark;--bg:#0b1020;--soft:#10182b;--card:#141f34;--raised:#192640;--text:#f2f5fb;--muted:#aab6cb;--quiet:#7f8da7;--line:rgba(167,187,220,.16);--blue:#60a5fa;--green:#6ee7a2;--shadow:0 28px 80px rgba(0,0,0,.34);--max:1160px}
@@ -56,11 +56,11 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <header>
 <nav class="wrap" aria-label="Huvudnavigation">
 <a class="brand" href="#top" aria-label="Nornix startsida"><span class="mark" aria-hidden="true">N</span><span>Nornix</span></a>
-<div class="navlinks"><a href="#funktioner">Funktioner</a><a href="#skarmbilder">Skärmbilder</a><a href="#kallor">Jobbkällor</a><a href="#integritet">Integritet</a><a href="#fragor">Frågor</a></div>
+<div class="navlinks"><a href="#funktioner">Funktioner</a><a href="#skarmbilder">Skärmbilder</a><a href="#kallor">Jobbkällor</a><a href="#nyheter">Nyheter</a><a href="#integritet">Integritet</a><a href="#fragor">Frågor</a></div>
 <div class="navactions">
-<a class="btn small" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner 1.4 <span aria-hidden="true">↓</span></a>
+<a class="btn small secondary" href="en/">English</a><a class="btn small" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner 1.5 <span aria-hidden="true">↓</span></a>
 <details class="mobile"><summary aria-label="Öppna navigering">Meny</summary><div class="mobile-panel">
-<a href="#funktioner">Funktioner</a><a href="#skarmbilder">Skärmbilder</a><a href="#kallor">Jobbkällor</a><a href="#sa-funkar-det">Så fungerar det</a><a href="#integritet">Integritet</a><a href="#fragor">Vanliga frågor</a><a href="https://github.com/Cavemanix/nornix">Visa källkoden på GitHub</a>
+<a href="#funktioner">Funktioner</a><a href="#skarmbilder">Skärmbilder</a><a href="#kallor">Jobbkällor</a><a href="#sa-funkar-det">Så fungerar det</a><a href="#integritet">Integritet</a><a href="#nyheter">Nyheter i 1.5</a><a href="#fragor">Vanliga frågor</a><a href="en/">English version</a><a href="https://github.com/Cavemanix/nornix">Visa källkoden på GitHub</a>
 </div></details>
 </div>
 </nav>
@@ -70,15 +70,15 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <section class="hero" style="border-top:0">
 <div class="hero-grid">
 <div>
-<div class="eyebrow"><span class="dot" aria-hidden="true"></span>Nornix 1.4 är släppt</div>
-<h1>Jobbsökandet, <span>samlat på ett ställe.</span></h1>
-<p class="lead">Nornix samlar jobbannonser från flera källor i ett och samma Windows-program. Hitta nya möjligheter, filtrera fram det som passar och håll ordning på dina ansökningar utan att hoppa mellan en massa flikar.</p>
-<div class="actions"><a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner Nornix 1.4 <span aria-hidden="true">↓</span></a><a class="btn secondary" href="https://github.com/Cavemanix/nornix/releases/tag/v1.4">Visa version 1.4</a></div>
+<div class="eyebrow"><span class="dot" aria-hidden="true"></span>Nornix 1.5 är släppt</div>
+<h1>Fler möjligheter. <span>Mindre letande.</span></h1>
+<p class="lead">Med Nornix söker du bland jobbannonser från flera jobbsajter och arbetsgivare i ett och samma Windows-program. Anpassa jobbtitlar och plats, filtrera fram relevanta möjligheter och håll koll på dina ansökningar – utan att hoppa mellan en massa flikar.</p>
+<div class="actions"><a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner Nornix 1.5 <span aria-hidden="true">↓</span></a><a class="btn secondary" href="https://github.com/Cavemanix/nornix/releases/tag/v1.5">Visa versionsanteckningar</a></div>
 <p class="note"><strong>Gratis att använda</strong> · Windows 10 och 11 · Ingen Python-installation eller användarregistrering behövs</p>
 </div>
 <div class="visual"><div class="screen">
 <a href="screenshots/1-sok.webp" aria-label="Öppna en större bild av Nornix huvudfönster"><img src="screenshots/1-sok.webp" width="1600" height="840" alt="Nornix huvudfönster med jobblista, sökfilter och sidomeny"></a>
-<div class="screen-caption"><strong>En samlad vy över ditt jobbsökande</strong><span>Gränssnittet i Nornix 1.4</span></div>
+<div class="screen-caption"><strong>En samlad vy över ditt jobbsökande</strong><span>Skärmbild från Nornix</span></div>
 </div></div>
 </div>
 <div class="proof" aria-label="Kort om Nornix">
@@ -88,7 +88,7 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <section id="funktioner">
 <div class="heading"><p class="kicker">Mer överblick, mindre letande</p><h2>Verktyg som gör jobbsökandet enklare</h2><p>Från första sökningen till uppföljningen – Nornix samlar de viktigaste delarna i ett och samma program.</p></div>
 <div class="features">
-<article class="feature"><div class="icon" aria-hidden="true">🔎</div><h3>Flera jobbkällor</h3><p>Sök bland annonser från Arbetsförmedlingen, JobAd Links, offentliga jobb och Ledigajobb. Lägg även till egna arbetsgivarsidor.</p></article>
+<article class="feature"><div class="icon" aria-hidden="true">🔎</div><h3>Flera jobbkällor</h3><p>Sök på Randstad, Jobbsafari, Academic Work, StudentConsulting, Lernia och Manpower. Komplettera med öppna API:er, distansjobb och egna arbetsgivarsidor.</p></article>
 <article class="feature"><div class="icon" aria-hidden="true">🎯</div><h3>Matchning mot dina önskemål</h3><p>Välj ord som är viktiga för dig eller importera ditt CV lokalt. Nornix visar hur väl varje annons matchar dina sökord.</p></article>
 <article class="feature"><div class="icon" aria-hidden="true">🆕</div><h3>Håll koll på nya annonser</h3><p>Se vilka annonser som tillkommit sedan förra sökningen och dölj sådant du redan har tittat på.</p></article>
 <article class="feature"><div class="icon" aria-hidden="true">⚙️</div><h3>Filter som går att anpassa</h3><p>Sortera och filtrera på bland annat ort, anställningsform, omfattning, sista ansökningsdag och distansarbete.</p></article>
@@ -100,7 +100,7 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 </div>
 </section>
 <section class="showcase" id="skarmbilder">
-<div class="heading"><p class="kicker">Se programmet i bruk</p><h2>En närmare titt på Nornix</h2><p>Skärmbilderna är tagna direkt från programmet och visar några av funktionerna i version 1.4.</p></div>
+<div class="heading"><p class="kicker">Se programmet i bruk</p><h2>En närmare titt på Nornix</h2><p>Skärmbilderna visar programmets faktiska gränssnitt och centrala arbetsflöden. Jobbkällorna har utökats ytterligare i 1.5.</p></div>
 <div class="shots">
 <figure class="shot"><a href="screenshots/2-annons.webp"><img src="screenshots/2-annons.webp" width="1600" height="840" alt="Annonsfönstret med arbetsgivare, sista ansökningsdag, anställningsform och annonsinformation" loading="lazy"></a><figcaption><strong>Annonsdetaljer</strong> – samla informationen och öppna originalannonsen när du vill läsa mer.</figcaption></figure>
 <figure class="shot"><a href="screenshots/3-ansokningar.webp"><img src="screenshots/3-ansokningar.webp" width="1600" height="840" alt="Ansökningsspåraren med kolumner för Intressant, Ansökt, Intervju och Erbjudande" loading="lazy"></a><figcaption><strong>Mina ansökningar</strong> – följ varje möjlighet från första intresse till avslut.</figcaption></figure>
@@ -111,14 +111,14 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <section id="kallor">
 <div class="heading"><p class="kicker">Var annonserna kommer ifrån</p><h2>Flera vägar till nästa möjlighet</h2><p>Nornix kombinerar öppna API:er med publika jobbsidor och flöden från arbetsgivarnas rekryteringssystem. Alla källor fungerar inte på samma sätt.</p></div>
 <div class="sources">
-<article class="source"><h3>🏛 Arbetsförmedlingen</h3><p>Jobbannonser hämtas via Arbetsförmedlingens publika JobTech-API. Det krävs varken konto eller egen API-nyckel.</p><span class="source-label">Öppet API</span></article>
-<article class="source"><h3>🔗 JobAd Links</h3><p>Ger korta annonsuppgifter och länkar vidare till originalannonser hos anslutna jobbsajter. Hela annonstexten finns hos den ursprungliga publicisten.</p><span class="source-label">Öppet API · Ny källa i 1.4</span></article>
-<article class="source"><h3>🏢 Offentliga jobb och Ledigajobb</h3><p>Kompletterande annonser från offentliga arbetsgivare och Ledigajobbs publika listor. Hämtningen kan påverkas om en webbplats ändrar sin struktur eller begränsar trafik.</p><span class="source-label">Publika API:er och webbsidor</span></article>
-<article class="source"><h3>🧩 Egna arbetsgivarsidor</h3><p>Lägg till karriärsidor och använd publika jobbflöden från bland annat Teamtailor, Lever, Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee, Personio och Varbi.</p><span class="source-label">Valfria källor som du själv lägger till</span></article>
-<article class="source"><h3>🌍 Distansjobb</h3><p>Valfria internationella flöden från RemoteOK, Arbeitnow, Jobicy och We Work Remotely. Nornix filtrerar efter annonser som verkar möjliga att söka från Sverige.</p><span class="source-label">Öppna flöden</span></article>
-<article class="source"><h3>⚠️ Experimentella källor</h3><p>LinkedIn, Indeed och Jooble är avstängda från början. De kan begränsa automatiska förfrågningar; Jooble kräver en egen API-nyckel för API-sökning.</p><span class="source-label">Valfria · Använd med försiktighet</span></article>
+<article class="source"><h3>🧭 Inbyggda jobbsajter</h3><p>Sex fristående jobbsajter finns direkt under Webbplatser: Randstad, Jobbsafari, Academic Work, StudentConsulting, Lernia och Manpower. Randstad är aktiv från start; övriga är valfria och flera är experimentella.</p><span class="source-label">Sex färdiga webbplatser i 1.5</span></article>
+<article class="source"><h3>🏛 Öppna jobbdatabaser</h3><p>Arbetsförmedlingens JobTech-API och JobAd Links ger strukturerade annonsuppgifter utan att du behöver en egen API-nyckel. JobAd Links länkar vidare till originalannonsen.</p><span class="source-label">Öppna API:er</span></article>
+<article class="source"><h3>🧩 Egna arbetsgivarsidor</h3><p>Lägg till karriärsidor och publika flöden från Teamtailor, Lever, Greenhouse, Workable, Ashby, SmartRecruiters, Recruitee, Personio, Varbi och Pinpoint. Även Visma Recruit, Jobylon, Recright, ReachMee, RSS och Google JobPosting stöds.</p><span class="source-label">Egna sidor · ATS · RSS · JSON-LD</span></article>
+<article class="source"><h3>🏢 Offentliga jobb</h3><p>Källan Offentliga jobb samlar annonser från offentliga arbetsgivare via Arbetsförmedlingens API och Ledigajobb. Offentligajobb.se är en separat, valfri webbintegration – det är inte samma källa.</p><span class="source-label">Offentliga arbetsgivare</span></article>
+<article class="source"><h3>🌍 Distansjobb</h3><p>Internationella flöden från RemoteOK, Arbeitnow, Jobicy och We Work Remotely kompletteras med Himalayas publika API. Nornix filtrerar efter annonser som verkar möjliga att söka från Sverige.</p><span class="source-label">Distansjobb · Sverige-filter</span></article>
+<article class="source"><h3>⚠️ Experimentella källor</h3><p>LinkedIn, Indeed och Jooble är avstängda från början. Även vissa inbyggda jobbsajter är valfria. Jobbsafari kräver särskild bekräftelse; dess villkor begränsar systematisk hämtning och återanvändning.</p><span class="source-label">Kontrollera villkor och aktivera medvetet</span></article>
 </div>
-<p class="fine">Nornix är ett fristående projekt och är inte anslutet till eller godkänt av Arbetsförmedlingen eller de andra nämnda tjänsterna. Du ansvarar själv för att följa respektive webbplats användarvillkor.</p>
+<p class="fine">Nornix är ett fristående projekt och är inte anslutet till eller godkänt av Arbetsförmedlingen, jobbsajterna eller rekryteringssystemen. Vissa webbplatser kan ändra struktur, begränsa automatiska förfrågningar eller kräva särskilt tillstånd. Resultaten är därför inte alltid fullständiga. Jobbsafari är avstängd från start och kräver aktiv bekräftelse; kontrollera alltid respektive sajts villkor.</p>
 </section>
 <section id="sa-funkar-det">
 <div class="heading"><p class="kicker">Kom igång</p><h2>Från installation till första sökningen</h2><p>Du behöver inte installera Python eller skapa ett konto. Installera programmet och välj vad du vill leta efter.</p></div>
@@ -127,6 +127,15 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <article class="step"><h3>Välj titlar och plats</h3><p>Lägg till jobbtitlar, välj kommuner eller län och markera vilka källor du vill söka i.</p></article>
 <article class="step"><h3>Sök och följ upp</h3><p>Gå igenom resultaten, spara intressanta annonser och håll ordning på dina ansökningar.</p></article>
 </div>
+</section>
+<section id="nyheter">
+<div class="heading"><p class="kicker">Utvecklingen fortsätter</p><h2>Vad är nytt i Nornix 1.5?</h2><p>Den senaste versionen fokuserar på fler vägar till riktiga jobbannonser och smidigare sökning.</p></div>
+<div class="steps">
+<article class="step"><h3>Fler färdiga jobbsajter</h3><p>Randstad, Jobbsafari, Academic Work, StudentConsulting, Lernia och Manpower finns nu direkt i webbplatslistan. De valfria källorna kan aktiveras separat.</p></article>
+<article class="step"><h3>Fler rekryteringssystem</h3><p>Egna sidor stöder fler ATS- och flödesformat, bland annat Pinpoint, Recright, Visma Recruit och Jobylon – utöver de tidigare integrationerna.</p></article>
+<article class="step"><h3>Mer träffsäkra annonser</h3><p>Förbättrad tolkning av annonstitlar och publiceringsdatum, bättre filtrering av vanliga kategorilänkar och smartare dubbletthantering.</p></article>
+</div>
+<p class="fine">Läs hela ändringsloggen i <a href="https://github.com/Cavemanix/nornix/releases/tag/v1.5">Nornix 1.5 release notes</a>.</p>
 </section>
 <section id="integritet">
 <div class="heading"><p class="kicker">Dina uppgifter</p><h2>Lokalt sparat – med tydlig information om externa tjänster</h2><p>Nornix har ingen användarregistrering. Dina inställningar och ditt ansökningsarbete sparas på din egen dator.</p></div>
@@ -142,20 +151,23 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 <section id="fragor">
 <div class="heading"><p class="kicker">Bra att veta</p><h2>Vanliga frågor</h2><p>Lite praktisk information innan du börjar.</p></div>
 <div class="faq">
-<details><summary>Kostar Nornix något?</summary><p>Nej. Nornix 1.4 är gratis att ladda ner och använda. Programmet har ingen prenumeration och ingen inbyggd reklam.</p></details>
-<details><summary>Vilka datorer fungerar det på?</summary><p>Den officiella 1.4-installationen är avsedd för Windows 10 och Windows 11. Du behöver inte installera Python separat.</p></details>
+<details><summary>Kostar Nornix något?</summary><p>Nej. Nornix 1.5 är gratis att ladda ner och använda. Programmet har ingen prenumeration och ingen inbyggd reklam.</p></details>
+<details><summary>Vilka datorer fungerar det på?</summary><p>Den officiella 1.5-installationen är avsedd för Windows 10 och Windows 11. Du behöver inte installera Python separat.</p></details>
 <details><summary>Varför visar Windows SmartScreen en varning?</summary><p>Installationsprogrammet är inte digitalt kodsignerat. Windows kan därför visa en varning när filen laddas ner eller körs. Kontrollera att du hämtat den från Nornix officiella releasesida och att filen heter Nornix-Setup.exe innan du väljer att fortsätta.</p></details>
 <details><summary>Skickas mitt CV någonstans?</summary><p>Nej. CV-filen läses lokalt för att föreslå nyckelord. Du väljer själv vilka ord som ska användas; CV-texten laddas inte upp till jobbkällorna.</p></details>
 <details><summary>Var sparas mina inställningar och ansökningar?</summary><p>För Windows-installationen sparas de i <code>%LOCALAPPDATA%\Nornix</code>. Avinstallation raderar inte automatiskt den mappen. Använd programmets funktion för säkerhetskopiering om du vill kunna återställa dina data.</p></details>
+<details><summary>Är alla jobbsajter aktiva från start?</summary><p>Nej. Randstad är aktiv som standard. Övriga inbyggda sajter kan aktiveras separat och vissa är experimentella. Jobbsafari kräver en särskild bekräftelse eftersom sajtens villkor begränsar systematisk hämtning och återanvändning av innehåll. Kontrollera alltid villkoren innan du aktiverar en källa.</p></details>
+<details><summary>Kan jag lägga till egna arbetsgivare?</summary><p>Ja. Under Inställningar → Egna jobbsidor kan du lägga till en karriärsida eller ett känt rekryteringsflöde. Nornix stöder bland annat Teamtailor, Varbi, Pinpoint, Visma Recruit, Jobylon och Recright samt RSS och JobPosting-data. Sidor som kräver JavaScript kan vara svåra att läsa direkt.</p></details>
+<details><summary>Varför visas inte alla annonser från en webbplats?</summary><p>Vissa jobbsajter laddar resultat med JavaScript, begränsar automatiska förfrågningar eller ändrar sin sidstruktur. Nornix kan därför bara visa annonser som källan faktiskt gör tillgängliga och som går att tolka. Kontrollera källstatus och prova gärna webbplatsens egen sökning också.</p></details>
 <details><summary>Vad är skillnaden mellan JobAd Links och en vanlig jobbannons?</summary><p>JobAd Links visar korta uppgifter om annonsen och en länk till originalpubliceringen. För hela annonstexten och själva ansökan behöver du öppna originalannonsen.</p></details>
 <details><summary>Hur uppdaterar jag programmet?</summary><p>Nornix kan kontrollera om en ny version finns och visa en uppdateringsknapp i programmet. Du kan också hämta den senaste installationsfilen från <a href="https://github.com/Cavemanix/nornix/releases">GitHub Releases</a>.</p></details>
-<details><summary>Finns det en Mac-version?</summary><p>Nej, den officiella distributionen för Nornix 1.4 är endast för Windows. macOS-distributionen är pausad för den här versionen.</p></details>
+<details><summary>Finns det en Mac-version?</summary><p>Nej, den officiella distributionen för Nornix 1.5 är endast för Windows. macOS-distributionen är pausad för den här versionen.</p></details>
 <details><summary>Jag hittar inga annonser – vad kan jag prova?</summary><p>Testa att söka med ett längre tidsintervall, fler jobbtitlar eller ett större geografiskt område. Kontrollera också vilka källor som är aktiverade. Vissa webbplatser kan tillfälligt begränsa automatiska förfrågningar.</p></details>
 </div>
 </section>
 <section style="border-top:0;padding-top:24px;padding-bottom:0">
-<div class="final"><p class="kicker">Nornix 1.4 · Windows</p><h2>Lite mindre letande. Lite mer tid för nästa steg.</h2><p>Prova Nornix och samla jobbsökandet på ett ställe. Gratis att använda och utan krav på registrering.</p>
-<a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner Nornix 1.4 <span aria-hidden="true">↓</span></a>
+<div class="final"><p class="kicker">Nornix 1.5 · Windows</p><h2>Fler möjligheter. Mindre letande.</h2><p>Prova Nornix och samla jobbsökandet på ett ställe. Gratis att använda och utan krav på registrering.</p>
+<a class="btn" href="https://github.com/Cavemanix/nornix/releases/latest/download/Nornix-Setup.exe">Ladda ner Nornix 1.5 <span aria-hidden="true">↓</span></a>
 <a class="btn secondary" href="https://github.com/Cavemanix/nornix">Visa projektet på GitHub</a>
 </div>
 </section>
@@ -163,7 +175,7 @@ footer{margin-top:82px;padding:34px 0 40px;border-top:1px solid var(--line);colo
 </main>
 <footer><div class="wrap">
 <div class="foot-top"><div class="foot-brand">Nornix <span style="color:var(--quiet);font-weight:600">1.4</span></div><div class="footlinks"><a href="https://github.com/Cavemanix/nornix">Källkod</a><a href="https://github.com/Cavemanix/nornix/releases">Alla versioner</a><a href="https://github.com/Cavemanix/nornix/issues">Rapportera problem</a></div></div>
-<p class="foot-bottom">Skapad av Cavemanix som ett fristående projekt. Nornix är inte anslutet till Arbetsförmedlingen, de nämnda jobbsajterna eller rekryteringssystemen. Information om jobbkällor och externa tjänster kan ändras över tid.</p>
+<p class="foot-bottom">Skapad av Cavemanix som ett fristående projekt. Nornix är inte anslutet till Arbetsförmedlingen, de nämnda jobbsajterna eller rekryteringssystemen. Information om jobbkällor och externa tjänster kan ändras över tid. <a href="en/">English version</a>.</p>
 </div></footer>
 </body>
 </html>
