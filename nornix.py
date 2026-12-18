@@ -1797,6 +1797,36 @@ def _job_card_context(anchor, base):
     return best
 
 
+def _job_card_title(anchor, context):
+    """Välj rubriken för annonsen, inte hela kortets text eller metadata."""
+    heading = anchor.find(["h1", "h2", "h3", "h4", "h5", "h6"])
+    if heading:
+        title = " ".join(heading.get_text(" ").split())
+        if 3 <= len(title) < 160:
+            return title
+    heading = anchor.find_parent(["h1", "h2", "h3", "h4", "h5", "h6"])
+    if heading:
+        title = " ".join(heading.get_text(" ").split())
+        if 3 <= len(title) < 160:
+            return title
+    for parent in [anchor, *list(anchor.parents)[:6]]:
+        if parent is context:
+            headings = parent.find_all(["h1", "h2", "h3", "h4", "h5", "h6"], limit=3)
+            if len(headings) == 1:
+                title = " ".join(headings[0].get_text(" ").split())
+                if 3 <= len(title) < 160:
+                    return title
+            break
+        if parent.name in ("body", "html"):
+            break
+    for attr in ("aria-label", "title"):
+        title = " ".join(str(anchor.get(attr) or "").split())
+        if 3 <= len(title) < 160:
+            return title
+    parts = [" ".join(x.split()) for x in anchor.stripped_strings]
+    return next((x for x in parts if 3 <= len(x) < 160 and x.casefold() not in NAV_TEXT), "")
+
+
 def link_jobs(soup, name, base):
     """Försiktig reservparser: kräver annons-ID eller tydlig annonskortstruktur."""
     seen, out = set(), []
@@ -1813,18 +1843,18 @@ def link_jobs(soup, name, base):
         # are only accepted when the anchor is inside a recognisable job card.
         if not (_has_job_identifier(href) or _job_card_link(a)):
             continue
-        heading = a.find(["h1", "h2", "h3", "h4"])
-        title = " ".join(heading.get_text(" ").split()) if heading else " ".join(a.get_text(" ").split())
-        if not 3 <= len(title) < 160:
-            parts = [" ".join(x.split()) for x in a.stripped_strings]
-            title = next((x for x in parts if 3 <= len(x) < 160 and x.casefold() not in NAV_TEXT), "")
+        context = _job_card_context(a, base)
+        title = _job_card_title(a, context)
         if not 3 <= len(title) < 160:
             continue
-        context = _job_card_context(a, base)
         published = _source_card_date(context)
+        card_text = " ".join(context.stripped_strings).casefold()
+        relative_time = bool(re.search(
+            r"(?:för\\s+)?\\d+\\s+(?:minut|minuter|min|timme|timmar|tim|dag|dagar|dygn|vecka|veckor)\\s+sedan",
+            card_text))
         seen.add(href)
         out.append(job(title, name, "", published, href, "Egna sidor", note="" if published else "Datum okänt",
-                       date_only=bool(published)))
+                       date_only=bool(published) and not relative_time))
     return out
 
 
@@ -3437,6 +3467,33 @@ def selftest():
         except Exception as e:
             res.append((f"{name} ({type(e).__name__}: {e})", False))
     jb = lambda **k: job(k.pop("title", "x"), k.pop("company", ""), k.pop("place", ""), None, "u", "X", **k)
+    t("titelformatering", lambda: display_title("  administratör inom HR  ") == "Administratör inom HR"
+      and display_title("HR-generalist") == "HR-generalist" and display_title("iOS-utvecklare") == "IOS-utvecklare")
+    def source_date_fixture():
+        today = dt.datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
+        exact = _source_date("18 december 2026")
+        relative = _source_date("för 6 minuter sedan")
+        return (exact == dt.datetime(2026, 12, 18)
+                and _source_date("Idag") == today
+                and _source_date("Igår") == today - dt.timedelta(days=1)
+                and relative is not None and 0 <= (dt.datetime.now() - relative).total_seconds() <= 420
+                and _source_card_date(soup_of("<article>29/10 – 7/12</article>")) == dt.datetime(dt.datetime.now().year, 10, 29)
+                and _source_card_date(soup_of("<article>Publicerad 18 december 2026</article>")) == dt.datetime(2026, 12, 18))
+    t("svenska datum och relativa publiceringstider", source_date_fixture)
+    def built_in_site_card_fixture():
+        sample = soup_of('''
+            <article class="job-card"><h3><a href="/jobb/kommunikator_uppsala_219d260f-894a-405d-a52a-066d68313e7b/">kommunikatör till Östhammar</a></h3><span>Publicerad 18 december 2026</span></article>
+            <article class="job-card"><a href="/sv/lediga-jobb/malmo/kundtjanstmedarbetare/88553"><h3>kundtjänstmedarbetare till växande IT-företag</h3><span>Publicerad Idag</span></a></article>
+            <article class="job-card"><a href="/jobb/administration/administrator-8890241/">administratör</a><span>Publicerad 29/10 – 7/12</span></article>
+        ''')
+        randstad = link_jobs(sample, "Randstad", "https://www.randstad.se/jobb/")
+        return (len(randstad) == 3
+                and randstad[0]["title"] == "Kommunikatör till Östhammar"
+                and randstad[0]["date"] == dt.datetime(2026, 12, 18)
+                and randstad[1]["title"] == "Kundtjänstmedarbetare till växande IT-företag"
+                and randstad[1]["date"] is not None
+                and randstad[2]["date"] == dt.datetime(dt.datetime.now().year, 10, 29))
+    t("datum och rubriker i jobbkort", built_in_site_card_fixture)
     t("norm", lambda: norm("HR-Generalist, Västerås") == "hr generalist västerås")
     t("titelmatchning", lambda: matches(jb(title="Senior HR Generalist"), "HR-generalist") and not matches(jb(title="Kock"), "Rekryterare"))
     t("rekryter-stam", lambda: matches(jb(title="Rekryteringsansvarig"), "Rekryterare"))
