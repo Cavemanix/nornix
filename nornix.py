@@ -3564,6 +3564,10 @@ def selftest():
         jobadlink_job({"headline": "Administratör", "source_links": {"label": "Indeed", "url": "https://example.se/job/1"}})))
     t("nya texter översätts", lambda: all(T(x) != x for x in ("Fler filter ▾", "Så funkar det")) if LANG == "en" else True)
     t("versionsjämförelse", lambda: is_newer("1.10", "1.9") and not is_newer("v1.0", "1.0") and not is_newer("senaste", "1.0") and parse_version("v2.1.3") == (2, 1, 3))
+    t("inbyggda jobbsajter registrerade", lambda: set(BUILTIN_JOB_SITES) == {
+        "Randstad", "Jobbsafari", "Academic Work", "StudentConsulting", "Lernia", "Manpower"}
+      and all(s in SOURCES and s in FUNCS and s in WORKERS and s in BROWSER_URL for s in BUILTIN_JOB_SITES)
+      and SOURCE_DEFAULTS.get("Jobbsafari") is False and "Jobbsafari" in SOURCE_WARN)
     def generic_job_link_fixture():
         sample = soup_of('''
             <nav><a href="/jobb/produktion/">produktion</a><a href="/jobb/lager-och-logistik/">lager och logistik</a></nav>
