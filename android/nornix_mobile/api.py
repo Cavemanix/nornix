@@ -40,16 +40,16 @@ def parse_search_queries(value: Any) -> list[str]:
     Commas, semicolons and line breaks separate titles. Empty input returns an
     empty list so the caller can deliberately request a broad search.
     """
-    raw = _text(value)
-    parts = [
-        part.strip()
-        for line in raw.replace(",", "\n").replace(";", "\n").splitlines()
-        for part in [line]
-        if part.strip()
-    ]
+    # Do not use _text() here: it collapses newlines, which are meaningful
+    # separators in the multi-title input field.
+    raw = str(value or "").replace("\r\n", "\n").replace("\r", "\n")
+    parts = []
+    for line in raw.split("\n"):
+        for candidate in line.replace(";", ",").split(","):
+            title = " ".join(candidate.split())
+            if title:
+                parts.append(title)
     return list(dict.fromkeys(parts))
-
-
 def _published_date(value: Any) -> str:
     raw = _text(value)
     if not raw:
