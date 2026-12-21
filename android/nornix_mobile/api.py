@@ -50,6 +50,8 @@ def parse_search_queries(value: Any) -> list[str]:
             if title:
                 parts.append(title)
     return list(dict.fromkeys(parts))
+
+
 def _published_date(value: Any) -> str:
     raw = _text(value)
     if not raw:
@@ -96,6 +98,7 @@ def normalize_job(hit: Any) -> dict[str, Any] | None:
         "date": publication,
         "url": url,
         "snippet": snippet,
+        "det": {"description": _text(description.get("text")), "deadline": _text(hit.get("application_deadline"))},
         "source": SOURCE_NAME,
     })
 
