@@ -12,6 +12,11 @@ on:
 permissions:
   contents: read
 
+# Keep only the newest Android build for this branch.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test-and-build:
     runs-on: ubuntu-24.04
