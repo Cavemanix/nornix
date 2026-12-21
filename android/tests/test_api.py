@@ -33,12 +33,12 @@ class NormalizeJobTests(unittest.TestCase):
 
     def test_parses_multiple_unique_search_titles(self):
         self.assertEqual(
-            parse_search_queries("Administratör, HR-koordinator\\nRekryterare; Administratör"),
+            parse_search_queries("Administratör, HR-koordinator\nRekryterare; Administratör"),
             ["Administratör", "HR-koordinator", "Rekryterare"],
         )
 
     def test_empty_search_field_means_broad_search(self):
-        self.assertEqual(parse_search_queries("  \\n ; , "), [])
+        self.assertEqual(parse_search_queries("  \n ; , "), [])
 
 
 if __name__ == "__main__":
