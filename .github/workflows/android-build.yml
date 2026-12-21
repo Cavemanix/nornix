@@ -53,7 +53,30 @@ jobs:
       - name: Install Python build tools
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          python -m pip install buildozer requests
+          python -m pip install buildozer==1.6.0 requests
+
+      - name: Work around prerelease Android Build Tools selection
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import buildozer.targets.android as android_target
+
+          source_path = Path(android_target.__file__)
+          source = source_path.read_text(encoding="utf-8")
+          old = "            version = package_name.split(';')[1]\n\n            build_tools_versions.append(parse(version))"
+          new = (
+              "            version = package_name.split(';')[1]\n"
+              "            # SDK package IDs use hyphens for prereleases (for example 38.0.0-rc2).\n"
+              "            # packaging.version removes that separator, producing an invalid sdkmanager ID.\n"
+              "            if '-' in version:\n"
+              "                continue\n\n"
+              "            build_tools_versions.append(parse(version))"
+          )
+          if old not in source:
+              raise SystemExit("Buildozer's SDK resolver changed; review this workaround before building.")
+          source_path.write_text(source.replace(old, new, 1), encoding="utf-8")
+          print("Buildozer will select stable Android Build Tools only.")
+          PY
 
       - name: Run unit tests
         working-directory: android
