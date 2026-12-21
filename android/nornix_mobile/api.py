@@ -43,7 +43,7 @@ def parse_search_queries(value: Any) -> list[str]:
     raw = _text(value)
     parts = [
         part.strip()
-        for line in raw.replace(",", "\\n").replace(";", "\\n").splitlines()
+        for line in raw.replace(",", "\n").replace(";", "\n").splitlines()
         for part in [line]
         if part.strip()
     ]
