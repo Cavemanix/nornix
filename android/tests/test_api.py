@@ -1,6 +1,6 @@
 import unittest
 
-from nornix_mobile.api import display_title, normalize_job
+from nornix_mobile.api import display_title, normalize_job, parse_search_queries
 
 
 class NormalizeJobTests(unittest.TestCase):
@@ -30,6 +30,15 @@ class NormalizeJobTests(unittest.TestCase):
 
     def test_title_formatting_only_changes_first_letter(self):
         self.assertEqual(display_title("  iT-SUPPORT  "), "IT-SUPPORT")
+
+    def test_parses_multiple_unique_search_titles(self):
+        self.assertEqual(
+            parse_search_queries("Administratör, HR-koordinator\\nRekryterare; Administratör"),
+            ["Administratör", "HR-koordinator", "Rekryterare"],
+        )
+
+    def test_empty_search_field_means_broad_search(self):
+        self.assertEqual(parse_search_queries("  \\n ; , "), [])
 
 
 if __name__ == "__main__":
