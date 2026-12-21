@@ -22,10 +22,12 @@ from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
 from nornix_mobile.api import search_jobs
+from nornix_mobile.models import normalize_job_record
+from nornix_mobile.settings import load_settings, save_settings
 from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs
 
 
-APP_VERSION = "0.1.0"
+APP_VERSION = "0.2.0"
 BG = (0.055, 0.067, 0.09, 1)
 SURFACE = (0.085, 0.105, 0.15, 1)
 CARD = (0.105, 0.13, 0.18, 1)
@@ -65,7 +67,13 @@ class NornixApp(App):
 
     def build(self) -> BoxLayout:
         self.saved_path = os.path.join(self.user_data_dir, "saved_jobs.json")
-        self.saved_jobs: list[dict[str, Any]] = load_saved_jobs(self.saved_path)
+        self.settings_path = os.path.join(self.user_data_dir, "settings.json")
+        self.settings = load_settings(self.settings_path)
+        self.search_hours = str(self.settings.get("hours", "48"))
+        self.saved_jobs = [
+            normalized for item in load_saved_jobs(self.saved_path)
+            if (normalized := normalize_job_record(item)) is not None
+        ]
         self.active_page = "search"
 
         root = BoxLayout(
@@ -91,7 +99,7 @@ class NornixApp(App):
             valign="middle",
         ))
         header.add_widget(Label(
-            text="ANDROID TEST  " + APP_VERSION,
+            text="v" + APP_VERSION,
             color=MUTED,
             font_size=sp(10),
             size_hint_x=None,
@@ -126,10 +134,13 @@ class NornixApp(App):
             12, MUTED, 42,
         ))
 
-        search_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        search_row = BoxLayout(size_hint_y=None, height=dp(76), spacing=dp(8))
+        saved_titles = self.settings.get("titles", {})
+        initial_query = "\n".join(title for title, enabled in saved_titles.items() if enabled)
         self.query_input = TextInput(
-            hint_text="Exempel: administratör, lager, IT-support",
-            multiline=False,
+            text=initial_query,
+            hint_text="En jobbtitel per rad, eller flera separerade med komma",
+            multiline=True,
             font_size=sp(14),
             foreground_color=TEXT,
             hint_text_color=MUTED,
@@ -137,9 +148,8 @@ class NornixApp(App):
             background_normal="",
             background_active="",
             background_color=SURFACE,
-            padding=(dp(12), dp(13)),
+            padding=(dp(12), dp(12)),
         )
-        self.query_input.bind(on_text_validate=lambda *_: self.start_search())
         self.search_button = _button("Sök", ACCENT, 14)
         self.search_button.size_hint_x = None
         self.search_button.width = dp(82)
@@ -147,6 +157,16 @@ class NornixApp(App):
         search_row.add_widget(self.query_input)
         search_row.add_widget(self.search_button)
         view.add_widget(search_row)
+
+        period_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+        period_row.add_widget(_left_label("Publicerad senaste:", 11, MUTED, 32))
+        self.period_buttons: dict[str, Button] = {}
+        for hours, label in (("24", "24 h"), ("48", "48 h"), ("72", "72 h"), ("168", "7 d")):
+            period_button = _button(label, ACCENT if hours == self.search_hours else SURFACE, 11)
+            period_button.bind(on_release=lambda _button, value=hours: self.set_search_hours(value))
+            self.period_buttons[hours] = period_button
+            period_row.add_widget(period_button)
+        view.add_widget(period_row)
 
         self.search_status = _left_label(
             "Skriv en jobbtitel eller lämna fältet tomt för en bred sökning.",
@@ -193,28 +213,76 @@ class NornixApp(App):
         self.results_box.clear_widgets()
         self.results_box.add_widget(_left_label(message, 13, MUTED, 64))
 
+    def set_search_hours(self, hours: str) -> None:
+        if hours not in {"24", "48", "72", "168"}:
+            return
+        self.search_hours = hours
+        self.settings["hours"] = hours
+        self.settings = save_settings(self.settings_path, self.settings)
+        for value, button in self.period_buttons.items():
+            button.background_color = ACCENT if value == hours else SURFACE
+
     def start_search(self) -> None:
-        query = self.query_input.text.strip()
+        raw_query = self.query_input.text.strip()
+        queries = list(dict.fromkeys(
+            part.strip()
+            for line in raw_query.replace(",", "\n").replace(";", "\n").splitlines()
+            for part in [line]
+            if part.strip()
+        ))
+        if raw_query and queries:
+            self.settings["titles"] = {title: True for title in queries}
+            self.settings = save_settings(self.settings_path, self.settings)
+        if not queries:
+            queries = [""]
         self.search_button.disabled = True
-        self.search_status.text = "Söker efter annonser…"
+        self.search_status.text = (
+            f"Söker efter {len(queries)} jobbtitlar…" if len(queries) > 1
+            else "Söker efter annonser…"
+        )
         self._show_search_message("Hämtar annonser från JobTech…")
-        threading.Thread(target=self._search_worker, args=(query,), daemon=True).start()
+        threading.Thread(
+            target=self._search_worker,
+            args=(queries, int(self.search_hours)),
+            daemon=True,
+        ).start()
 
-    def _search_worker(self, query: str) -> None:
-        try:
-            jobs = search_jobs(query)
-            Clock.schedule_once(lambda _dt, data=jobs: self._show_search_results(data), 0)
-        except Exception as exc:
-            message = str(exc) or exc.__class__.__name__
+    def _search_worker(self, queries: list[str], hours: int) -> None:
+        jobs: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        errors: list[str] = []
+        days = max(1, hours // 24)
+        for query in queries:
+            try:
+                for job in search_jobs(query, days=days):
+                    key = job_key(job)
+                    if key not in seen:
+                        seen.add(key)
+                        jobs.append(job)
+            except Exception as exc:
+                errors.append(str(exc) or exc.__class__.__name__)
+        if not jobs and errors:
+            message = "; ".join(errors[:2])
             Clock.schedule_once(lambda _dt, error=message: self._show_search_error(error), 0)
+            return
+        Clock.schedule_once(
+            lambda _dt, data=jobs, failures=errors: self._show_search_results(data, failures),
+            0,
+        )
 
-    def _show_search_results(self, jobs: list[dict[str, str]]) -> None:
+    def _show_search_results(
+        self,
+        jobs: list[dict[str, Any]],
+        errors: list[str] | None = None,
+    ) -> None:
         self.search_button.disabled = False
         count = len(jobs)
         self.search_status.text = (
             str(count) + (" annonser hämtade." if count != 1 else " annons hämtad.")
             if count else "Inga annonser hittades i tidsintervallet."
         )
+        if errors:
+            self.search_status.text += f" ({len(errors)} sökning(ar) misslyckades.)"
         self.results_box.clear_widgets()
         if not jobs:
             self.results_box.add_widget(_left_label(
@@ -251,7 +319,7 @@ class NornixApp(App):
             value for value in (
                 str(job.get("company") or ""),
                 str(job.get("place") or ""),
-                str(job.get("published") or "Datum okänt"),
+                str(job.get("date") or job.get("published") or "Datum okänt"),
             ) if value
         )
         card.add_widget(_left_label(meta, 10, MUTED, 28))
