@@ -21,7 +21,7 @@ from kivy.uix.scrollview import ScrollView
 from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
-from nornix_mobile.api import search_jobs
+from nornix_mobile.api import parse_search_queries, search_jobs
 from nornix_mobile.models import normalize_job_record
 from nornix_mobile.settings import load_settings, save_settings
 from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs
@@ -224,12 +224,7 @@ class NornixApp(App):
 
     def start_search(self) -> None:
         raw_query = self.query_input.text.strip()
-        queries = list(dict.fromkeys(
-            part.strip()
-            for line in raw_query.replace(",", "\n").replace(";", "\n").splitlines()
-            for part in [line]
-            if part.strip()
-        ))
+        queries = parse_search_queries(raw_query)
         if raw_query and queries:
             self.settings["titles"] = {title: True for title in queries}
             self.settings = save_settings(self.settings_path, self.settings)
