@@ -22,12 +22,14 @@ from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
 from nornix_mobile.api import parse_search_queries, search_jobs
-from nornix_mobile.models import normalize_job_record
+from nornix_mobile.models import normalize_job_record, create_tracker_entry, normalize_tracker_entry, TRACKING_STAGES
 from nornix_mobile.settings import load_settings, save_settings
-from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs
+from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document
+from kivy.uix.popup import Popup
+from kivy.uix.spinner import Spinner
 
 
-APP_VERSION = "0.2.0"
+APP_VERSION = "0.3.0"
 BG = (0.055, 0.067, 0.09, 1)
 SURFACE = (0.085, 0.105, 0.15, 1)
 CARD = (0.105, 0.13, 0.18, 1)
@@ -74,6 +76,12 @@ class NornixApp(App):
             normalized for item in load_saved_jobs(self.saved_path)
             if (normalized := normalize_job_record(item)) is not None
         ]
+        self.tracker_path = os.path.join(self.user_data_dir, "tracker.json")
+        raw_tracker = load_json_document(self.tracker_path, [])
+        self.tracker = [
+            entry for item in (raw_tracker if isinstance(raw_tracker, list) else [])
+            if (entry := normalize_tracker_entry(item)) is not None
+        ]
         self.active_page = "search"
 
         root = BoxLayout(
@@ -112,15 +120,19 @@ class NornixApp(App):
         nav = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
         self.search_nav = _button("Sök jobb", ACCENT)
         self.saved_nav = _button("Sparade", SURFACE)
+        self.tracker_nav = _button("Ansökningar", SURFACE)
+        self.tracker_nav.bind(on_release=lambda *_: self.show_page("tracker"))
         self.search_nav.bind(on_release=lambda *_: self.show_page("search"))
         self.saved_nav.bind(on_release=lambda *_: self.show_page("saved"))
         nav.add_widget(self.search_nav)
         nav.add_widget(self.saved_nav)
+        nav.add_widget(self.tracker_nav)
         root.add_widget(nav)
 
         self.content = BoxLayout(orientation="vertical")
         self.search_view = self._build_search_view()
         self.saved_view = self._build_saved_view()
+        self.tracker_view = self._build_tracker_view()
         root.add_widget(self.content)
 
         self.show_page("search")
@@ -202,7 +214,10 @@ class NornixApp(App):
     def show_page(self, page: str) -> None:
         self.active_page = page
         self.content.clear_widgets()
-        self.content.add_widget(self.search_view if page == "search" else self.saved_view)
+        self.content.add_widget({"search": self.search_view, "saved": self.saved_view, "tracker": self.tracker_view}[page])
+        self.tracker_nav.background_color = ACCENT if page == "tracker" else SURFACE
+        if page == "tracker":
+            self.refresh_tracker()
         self.search_nav.background_color = ACCENT if page == "search" else SURFACE
         self.saved_nav.background_color = ACCENT if page == "saved" else SURFACE
         self.saved_nav.text = "Sparade (" + str(len(self.saved_jobs)) + ")"
@@ -324,12 +339,99 @@ class NornixApp(App):
         actions = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
         save_button = _button("Ta bort" if saved else "Spara", SURFACE, 11)
         save_button.bind(on_release=lambda *_: self.toggle_saved(job))
-        open_button = _button("Öppna annons", ACCENT, 11)
-        open_button.bind(on_release=lambda *_: self.open_job(str(job.get("url") or "")))
+        open_button = _button("Detaljer", ACCENT, 11)
+        open_button.bind(on_release=lambda *_: self.show_details(job))
         actions.add_widget(save_button)
         actions.add_widget(open_button)
         card.add_widget(actions)
         return card
+
+    def _build_tracker_view(self) -> BoxLayout:
+        view = BoxLayout(orientation="vertical", spacing=dp(8))
+        view.add_widget(_left_label("Ansökningar", 21, TEXT, 34))
+        view.add_widget(_left_label("Följ dina jobbansökningar och deras status.", 12, MUTED, 38))
+        self.tracker_status = _left_label("", 12, MUTED, 28)
+        view.add_widget(self.tracker_status)
+        self.tracker_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
+        self.tracker_box.bind(minimum_height=self.tracker_box.setter("height"))
+        scroll = ScrollView(do_scroll_x=False)
+        scroll.add_widget(self.tracker_box)
+        view.add_widget(scroll)
+        return view
+
+    def refresh_tracker(self) -> None:
+        self.tracker_box.clear_widgets()
+        self.tracker_status.text = f"{len(self.tracker)} registrerade ansökningar."
+        if not self.tracker:
+            self.tracker_box.add_widget(_left_label(
+                "Öppna en annons och välj Lägg till i ansökningar.", 13, MUTED, 70))
+        for entry in reversed(self.tracker):
+            row = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(120), spacing=dp(4))
+            row.add_widget(_left_label(entry["title"], 15, TEXT, 32))
+            row.add_widget(_left_label(f'{entry["company"]}  ·  {entry["status"]}', 12, MUTED, 28))
+            button = _button("Ändra status", ACCENT, 12)
+            button.bind(on_release=lambda _button, item=entry: self.edit_tracker(item))
+            row.add_widget(button)
+            self.tracker_box.add_widget(row)
+
+    def show_details(self, job: dict[str, Any]) -> None:
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        body.add_widget(_left_label(str(job.get("title") or "Jobbannons"), 18, TEXT, 52))
+        body.add_widget(_left_label(" · ".join(str(job.get(k) or "") for k in ("company", "place", "source") if job.get(k)), 12, MUTED, 40))
+        scroll = ScrollView(do_scroll_x=False)
+        description = Label(text=str(job.get("snippet") or "Öppna annonsen för mer information."), color=TEXT,
+                            font_size=sp(14), size_hint_y=None, halign="left", valign="top")
+        description.bind(width=lambda w, v: setattr(w, "text_size", (v, None)))
+        description.bind(texture_size=lambda w, v: setattr(w, "height", v[1] + dp(12)))
+        scroll.add_widget(description)
+        body.add_widget(scroll)
+        popup = Popup(title="Annonsdetaljer", content=body, size_hint=(0.94, 0.85))
+        track = _button("Lägg till i ansökningar", SURFACE, 13)
+        track.size_hint_y = None
+        track.height = dp(44)
+        def add(*_):
+            key = job_key(job)
+            if not any(item["id"] == key for item in self.tracker):
+                entry = create_tracker_entry(job)
+                entry["id"] = key
+                self.tracker.append(entry)
+                save_json_document(self.tracker_path, self.tracker)
+            popup.dismiss()
+            self.show_page("tracker")
+        track.bind(on_release=add)
+        body.add_widget(track)
+        open_button = _button("Öppna originalannons", ACCENT, 13)
+        open_button.size_hint_y = None
+        open_button.height = dp(44)
+        open_button.bind(on_release=lambda *_: self.open_job(str(job.get("url") or "")))
+        body.add_widget(open_button)
+        popup.open()
+
+    def edit_tracker(self, entry: dict[str, Any]) -> None:
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        body.add_widget(_left_label(entry["title"], 16, TEXT, 38))
+        status = Spinner(text=entry["status"], values=TRACKING_STAGES, size_hint_y=None, height=dp(44))
+        body.add_widget(status)
+        notes = TextInput(text=entry.get("notes", ""), hint_text="Anteckningar", multiline=True)
+        body.add_widget(notes)
+        popup = Popup(title="Redigera ansökan", content=body, size_hint=(0.92, 0.7))
+        save = _button("Spara ändringar", ACCENT, 13)
+        save.size_hint_y = None
+        save.height = dp(44)
+        def commit(*_):
+            from datetime import date
+            if entry["status"] != status.text:
+                entry["status"] = status.text
+                entry.setdefault("log", []).append([date.today().isoformat(), status.text])
+                if status.text == "Ansökt" and not entry.get("applied"):
+                    entry["applied"] = date.today().isoformat()
+            entry["notes"] = notes.text
+            save_json_document(self.tracker_path, self.tracker)
+            popup.dismiss()
+            self.refresh_tracker()
+        save.bind(on_release=commit)
+        body.add_widget(save)
+        popup.open()
 
     def toggle_saved(self, job: dict[str, Any]) -> None:
         key = job_key(job)
