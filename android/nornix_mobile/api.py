@@ -34,6 +34,22 @@ def display_title(value: Any) -> str:
     return title
 
 
+def parse_search_queries(value: Any) -> list[str]:
+    """Split a mobile search field into unique desktop-style job-title queries.
+
+    Commas, semicolons and line breaks separate titles. Empty input returns an
+    empty list so the caller can deliberately request a broad search.
+    """
+    raw = _text(value)
+    parts = [
+        part.strip()
+        for line in raw.replace(",", "\\n").replace(";", "\\n").splitlines()
+        for part in [line]
+        if part.strip()
+    ]
+    return list(dict.fromkeys(parts))
+
+
 def _published_date(value: Any) -> str:
     raw = _text(value)
     if not raw:
