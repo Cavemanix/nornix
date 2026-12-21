@@ -1,18 +1,23 @@
-# Nornix for Android — prototype
+# Nornix for Android
 
-**Status: experimental proof of concept. Not a replacement for the Windows desktop app.**
+**Status: in development.** The Android app is being expanded toward feature parity with Nornix Desktop 1.5, using a separate mobile-first interface.
 
-This folder contains a separate Android UI built with Kivy. The desktop application uses Tkinter/CustomTkinter, so its existing interface cannot simply be packaged for Android. The Android app is intentionally isolated from the desktop files.
+The Windows desktop app uses Tkinter/CustomTkinter and cannot be packaged directly for Android. The Android app is a separate Kivy application. Development is isolated under this directory and the Android build workflow; the desktop app and published website are not part of the Android build.
 
-## Current prototype
+## Current working features
 
 - Search recent Swedish vacancies through Arbetsförmedlingen's public JobTech JobSearch API.
 - Display the title, employer, municipality, publication date and a short description.
 - Open the original vacancy in the device browser.
 - Save and remove vacancies locally on the Android device.
+- Store data in the app's private local data directory.
 - No Nornix backend, login or account is used.
 
-The search term is sent directly to the public JobTech API. Saved vacancies are stored in the app's private local data directory.
+## Feature parity
+
+See [PARITY_ROADMAP.md](PARITY_ROADMAP.md) for the full implementation plan and current status. The roadmap covers the desktop search workspace, all source groups, search profiles, filtering and sorting, matching, tracking, Market Radar, CV tools, settings and data portability.
+
+The Android app will use mobile navigation and native Android interactions rather than copying the desktop window layout or keyboard shortcuts.
 
 ## Build locally
 
@@ -28,10 +33,8 @@ The debug APK is written to `bin/`. See the [Kivy Android packaging guide](https
 
 ## GitHub Actions
 
-The Android prototype workflow runs unit tests and attempts to build a debug APK. When successful, the APK is uploaded as a workflow artifact for device testing. It does not create a release or publish anything to Google Play.
+The Android workflow runs unit tests and attempts to build a debug APK. When successful, the APK is uploaded as a workflow artifact for device testing. It does not create a release or publish anything to Google Play.
 
-## Current limitations
+## Data compatibility
 
-This is a first vertical slice, not feature parity with Nornix Desktop 1.5. The prototype currently has one search source and a basic saved-jobs list. Location filters, custom career pages, the other job boards, application tracking, search profiles, the market radar, data import/export and desktop settings are not implemented yet.
-
-The next development step is to separate the desktop app's source and matching logic into platform-neutral modules, then reuse those modules in the Android app where their dependencies are supported. The Android UI will remain its own mobile-first interface.
+Mobile job and application records are being aligned with the desktop JSON format. This is groundwork for a future import/export feature; direct transfer between desktop and Android is not yet available.
