@@ -1,0 +1,324 @@
+"""Nornix Android proof of concept.
+
+This is a separate Kivy UI. It deliberately does not import the desktop Tkinter UI.
+"""
+
+from __future__ import annotations
+
+import os
+import threading
+import webbrowser
+from typing import Any
+
+from kivy.app import App
+from kivy.clock import Clock
+from kivy.graphics import Color, RoundedRectangle
+from kivy.metrics import dp, sp
+from kivy.uix.boxlayout import BoxLayout
+from kivy.uix.button import Button
+from kivy.uix.label import Label
+from kivy.uix.scrollview import ScrollView
+from kivy.uix.textinput import TextInput
+from kivy.utils import platform
+
+from nornix_mobile.api import search_jobs
+from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs
+
+
+APP_VERSION = "0.1.0"
+BG = (0.055, 0.067, 0.09, 1)
+SURFACE = (0.085, 0.105, 0.15, 1)
+CARD = (0.105, 0.13, 0.18, 1)
+ACCENT = (0.16, 0.38, 0.88, 1)
+TEXT = (0.94, 0.96, 1, 1)
+MUTED = (0.66, 0.71, 0.80, 1)
+
+
+def _left_label(text: str, font_size: float = 14, color: tuple = TEXT, height: float = 34) -> Label:
+    label = Label(
+        text=text,
+        color=color,
+        font_size=sp(font_size),
+        halign="left",
+        valign="middle",
+        size_hint_y=None,
+        height=dp(height),
+    )
+    label.bind(size=lambda instance, size: setattr(instance, "text_size", (instance.width, None)))
+    return label
+
+
+def _button(text: str, background: tuple, font_size: int = 14) -> Button:
+    return Button(
+        text=text,
+        font_size=sp(font_size),
+        color=TEXT,
+        background_normal="",
+        background_down="",
+        background_color=background,
+        border=(0, 0, 0, 0),
+    )
+
+
+class NornixApp(App):
+    title = "Nornix"
+
+    def build(self) -> BoxLayout:
+        self.saved_path = os.path.join(self.user_data_dir, "saved_jobs.json")
+        self.saved_jobs: list[dict[str, Any]] = load_saved_jobs(self.saved_path)
+        self.active_page = "search"
+
+        root = BoxLayout(
+            orientation="vertical",
+            padding=(dp(16), dp(14), dp(16), dp(12)),
+            spacing=dp(10),
+        )
+        with root.canvas.before:
+            Color(*BG)
+            self._root_background = RoundedRectangle(pos=root.pos, size=root.size, radius=[0])
+        root.bind(
+            pos=lambda widget, value: setattr(self._root_background, "pos", value),
+            size=lambda widget, value: setattr(self._root_background, "size", value),
+        )
+
+        header = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        header.add_widget(Label(
+            text="NORNIX",
+            color=TEXT,
+            font_size=sp(23),
+            bold=True,
+            halign="left",
+            valign="middle",
+        ))
+        header.add_widget(Label(
+            text="ANDROID TEST  " + APP_VERSION,
+            color=MUTED,
+            font_size=sp(10),
+            size_hint_x=None,
+            width=dp(116),
+            halign="right",
+            valign="middle",
+        ))
+        root.add_widget(header)
+
+        nav = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
+        self.search_nav = _button("Sök jobb", ACCENT)
+        self.saved_nav = _button("Sparade", SURFACE)
+        self.search_nav.bind(on_release=lambda *_: self.show_page("search"))
+        self.saved_nav.bind(on_release=lambda *_: self.show_page("saved"))
+        nav.add_widget(self.search_nav)
+        nav.add_widget(self.saved_nav)
+        root.add_widget(nav)
+
+        self.content = BoxLayout(orientation="vertical")
+        self.search_view = self._build_search_view()
+        self.saved_view = self._build_saved_view()
+        root.add_widget(self.content)
+
+        self.show_page("search")
+        return root
+
+    def _build_search_view(self) -> BoxLayout:
+        view = BoxLayout(orientation="vertical", spacing=dp(8))
+        view.add_widget(_left_label("Hitta jobb", 21, TEXT, 34))
+        view.add_widget(_left_label(
+            "Sök bland aktuella annonser från Arbetsförmedlingens öppna JobTech-API.",
+            12, MUTED, 42,
+        ))
+
+        search_row = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        self.query_input = TextInput(
+            hint_text="Exempel: administratör, lager, IT-support",
+            multiline=False,
+            font_size=sp(14),
+            foreground_color=TEXT,
+            hint_text_color=MUTED,
+            cursor_color=ACCENT,
+            background_normal="",
+            background_active="",
+            background_color=SURFACE,
+            padding=(dp(12), dp(13)),
+        )
+        self.query_input.bind(on_text_validate=lambda *_: self.start_search())
+        self.search_button = _button("Sök", ACCENT, 14)
+        self.search_button.size_hint_x = None
+        self.search_button.width = dp(82)
+        self.search_button.bind(on_release=lambda *_: self.start_search())
+        search_row.add_widget(self.query_input)
+        search_row.add_widget(self.search_button)
+        view.add_widget(search_row)
+
+        self.search_status = _left_label(
+            "Skriv en jobbtitel eller lämna fältet tomt för en bred sökning.",
+            11, MUTED, 32,
+        )
+        view.add_widget(self.search_status)
+
+        self.results_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
+        self.results_box.bind(minimum_height=self.results_box.setter("height"))
+        self.results_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
+        self.results_scroll.add_widget(self.results_box)
+        view.add_widget(self.results_scroll)
+        self._show_search_message("Dina sökresultat visas här.")
+        return view
+
+    def _build_saved_view(self) -> BoxLayout:
+        view = BoxLayout(orientation="vertical", spacing=dp(8))
+        view.add_widget(_left_label("Sparade jobb", 21, TEXT, 34))
+        view.add_widget(_left_label(
+            "Sparade annonser lagras lokalt på den här enheten.",
+            12, MUTED, 32,
+        ))
+        self.saved_status = _left_label("", 11, MUTED, 28)
+        view.add_widget(self.saved_status)
+        self.saved_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
+        self.saved_box.bind(minimum_height=self.saved_box.setter("height"))
+        scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
+        scroll.add_widget(self.saved_box)
+        view.add_widget(scroll)
+        self.refresh_saved_view()
+        return view
+
+    def show_page(self, page: str) -> None:
+        self.active_page = page
+        self.content.clear_widgets()
+        self.content.add_widget(self.search_view if page == "search" else self.saved_view)
+        self.search_nav.background_color = ACCENT if page == "search" else SURFACE
+        self.saved_nav.background_color = ACCENT if page == "saved" else SURFACE
+        self.saved_nav.text = "Sparade (" + str(len(self.saved_jobs)) + ")"
+        if page == "saved":
+            self.refresh_saved_view()
+
+    def _show_search_message(self, message: str) -> None:
+        self.results_box.clear_widgets()
+        self.results_box.add_widget(_left_label(message, 13, MUTED, 64))
+
+    def start_search(self) -> None:
+        query = self.query_input.text.strip()
+        self.search_button.disabled = True
+        self.search_status.text = "Söker efter annonser…"
+        self._show_search_message("Hämtar annonser från JobTech…")
+        threading.Thread(target=self._search_worker, args=(query,), daemon=True).start()
+
+    def _search_worker(self, query: str) -> None:
+        try:
+            jobs = search_jobs(query)
+            Clock.schedule_once(lambda _dt, data=jobs: self._show_search_results(data), 0)
+        except Exception as exc:
+            message = str(exc) or exc.__class__.__name__
+            Clock.schedule_once(lambda _dt, error=message: self._show_search_error(error), 0)
+
+    def _show_search_results(self, jobs: list[dict[str, str]]) -> None:
+        self.search_button.disabled = False
+        count = len(jobs)
+        self.search_status.text = (
+            str(count) + (" annonser hämtade." if count != 1 else " annons hämtad.")
+            if count else "Inga annonser hittades i tidsintervallet."
+        )
+        self.results_box.clear_widgets()
+        if not jobs:
+            self.results_box.add_widget(_left_label(
+                "Prova en bredare sökning eller ett annat sökord.",
+                13, MUTED, 64,
+            ))
+            return
+        for job in jobs:
+            self.results_box.add_widget(self._job_card(job, saved=False))
+
+    def _show_search_error(self, message: str) -> None:
+        self.search_button.disabled = False
+        self.search_status.text = "Det gick inte att hämta annonser."
+        self._show_search_message("Kontrollera internetanslutningen och försök igen. " + message[:180])
+
+    def _job_card(self, job: dict[str, Any], saved: bool) -> BoxLayout:
+        card = BoxLayout(
+            orientation="vertical",
+            size_hint_y=None,
+            height=dp(166),
+            padding=(dp(12), dp(9), dp(12), dp(9)),
+            spacing=dp(3),
+        )
+        with card.canvas.before:
+            Color(*CARD)
+            background = RoundedRectangle(pos=card.pos, size=card.size, radius=[dp(10)])
+        card.bind(
+            pos=lambda widget, value, rect=background: setattr(rect, "pos", value),
+            size=lambda widget, value, rect=background: setattr(rect, "size", value),
+        )
+
+        card.add_widget(_left_label(str(job.get("title") or "Jobbannons"), 15, TEXT, 36))
+        meta = "  ·  ".join(
+            value for value in (
+                str(job.get("company") or ""),
+                str(job.get("place") or ""),
+                str(job.get("published") or "Datum okänt"),
+            ) if value
+        )
+        card.add_widget(_left_label(meta, 10, MUTED, 28))
+        snippet = str(job.get("snippet") or "").strip()
+        card.add_widget(_left_label(snippet or "Öppna annonsen för mer information.", 10, MUTED, 38))
+
+        actions = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
+        save_button = _button("Ta bort" if saved else "Spara", SURFACE, 11)
+        save_button.bind(on_release=lambda *_: self.toggle_saved(job))
+        open_button = _button("Öppna annons", ACCENT, 11)
+        open_button.bind(on_release=lambda *_: self.open_job(str(job.get("url") or "")))
+        actions.add_widget(save_button)
+        actions.add_widget(open_button)
+        card.add_widget(actions)
+        return card
+
+    def toggle_saved(self, job: dict[str, Any]) -> None:
+        key = job_key(job)
+        existing = next((item for item in self.saved_jobs if job_key(item) == key), None)
+        if existing:
+            self.saved_jobs = [item for item in self.saved_jobs if job_key(item) != key]
+            message = "Annonsen togs bort från sparade jobb."
+        else:
+            self.saved_jobs.append(dict(job))
+            message = "Annonsen sparades på enheten."
+        save_saved_jobs(self.saved_path, self.saved_jobs)
+        self.saved_nav.text = "Sparade (" + str(len(self.saved_jobs)) + ")"
+        self.refresh_saved_view()
+        if self.active_page == "search":
+            self.search_status.text = message
+
+    def refresh_saved_view(self) -> None:
+        if not hasattr(self, "saved_box"):
+            return
+        self.saved_box.clear_widgets()
+        count = len(self.saved_jobs)
+        self.saved_status.text = str(count) + (" sparade annonser." if count != 1 else " sparad annons.")
+        if not count:
+            self.saved_box.add_widget(_left_label(
+                "Du har inte sparat några jobb ännu. Tryck på Spara på en annons för att lägga till den här.",
+                13, MUTED, 76,
+            ))
+            return
+        for job in reversed(self.saved_jobs):
+            self.saved_box.add_widget(self._job_card(job, saved=True))
+
+    def open_job(self, url: str) -> None:
+        if not url:
+            self.search_status.text = "Den här annonsen saknar en länk."
+            return
+        try:
+            if platform == "android":
+                from jnius import autoclass
+
+                intent_class = autoclass("android.content.Intent")
+                uri_class = autoclass("android.net.Uri")
+                activity_class = autoclass("org.kivy.android.PythonActivity")
+                intent = intent_class(intent_class.ACTION_VIEW, uri_class.parse(url))
+                activity_class.mActivity.startActivity(intent)
+            else:
+                webbrowser.open(url)
+        except Exception:
+            self.search_status.text = "Kunde inte öppna annonslänken."
+
+    def on_stop(self) -> None:
+        save_saved_jobs(self.saved_path, self.saved_jobs)
+
+
+if __name__ == "__main__":
+    NornixApp().run()
