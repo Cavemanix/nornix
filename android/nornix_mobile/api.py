@@ -37,7 +37,7 @@ def display_title(value: Any) -> str:
 def _published_date(value: Any) -> str:
     raw = _text(value)
     if not raw:
-        return "Datum okänt"
+        return ""
     try:
         normalized = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
         parsed = datetime.fromisoformat(normalized)
@@ -46,7 +46,7 @@ def _published_date(value: Any) -> str:
         return raw[:10] if len(raw) >= 10 else raw
 
 
-def normalize_job(hit: Any) -> dict[str, str] | None:
+def normalize_job(hit: Any) -> dict[str, Any] | None:
     """Convert one JobTech search hit to the small mobile job model."""
     if not isinstance(hit, dict):
         return None
@@ -75,8 +75,8 @@ def normalize_job(hit: Any) -> dict[str, str] | None:
     return normalize_job_record({
         "id": identifier,
         "title": title,
-        "company": company or "Arbetsgivare ej angiven",
-        "place": place or "Plats ej angiven",
+        "company": company,
+        "place": place,
         "date": publication,
         "url": url,
         "snippet": snippet,
@@ -84,7 +84,7 @@ def normalize_job(hit: Any) -> dict[str, str] | None:
     })
 
 
-def search_jobs(query: str, days: int = 14, limit: int = 50) -> list[dict[str, str]]:
+def search_jobs(query: str, days: int = 14, limit: int = 50) -> list[dict[str, Any]]:
     """Search recent Swedish vacancies through the public JobTech JobSearch API.
 
     Search terms are sent directly to the public API. No Nornix server is involved.
@@ -116,7 +116,7 @@ def search_jobs(query: str, days: int = 14, limit: int = 50) -> list[dict[str, s
     if not isinstance(hits, list):
         raise RuntimeError("Jobbsökningen saknar annonslistan i svaret.")
 
-    jobs: list[dict[str, str]] = []
+    jobs: list[dict[str, Any]] = []
     seen: set[str] = set()
     for hit in hits:
         job = normalize_job(hit)
