@@ -8,6 +8,8 @@ from urllib.parse import urlparse
 
 import requests
 
+from .models import normalize_job_record
+
 
 API_URL = "https://jobsearch.api.jobtechdev.se/search"
 SOURCE_NAME = "Arbetsförmedlingen"
@@ -70,16 +72,16 @@ def normalize_job(hit: Any) -> dict[str, str] | None:
     snippet = _text(description.get("text"))[:240]
     identifier = _text(hit.get("id")) or url or "|".join((title, company, place))
 
-    return {
+    return normalize_job_record({
         "id": identifier,
         "title": title,
         "company": company or "Arbetsgivare ej angiven",
         "place": place or "Plats ej angiven",
-        "published": publication,
+        "date": publication,
         "url": url,
         "snippet": snippet,
         "source": SOURCE_NAME,
-    }
+    })
 
 
 def search_jobs(query: str, days: int = 14, limit: int = 50) -> list[dict[str, str]]:
@@ -125,5 +127,6 @@ def search_jobs(query: str, days: int = 14, limit: int = 50) -> list[dict[str, s
             continue
         if key:
             seen.add(key)
+        job["query"] = query
         jobs.append(job)
     return jobs
