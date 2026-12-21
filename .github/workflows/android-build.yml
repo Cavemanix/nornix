@@ -1,0 +1,76 @@
+name: Android prototype
+
+on:
+  push:
+    branches:
+      - android/prototype
+    paths:
+      - "android/**"
+      - ".github/workflows/android-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Install Android build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            git zip unzip openjdk-17-jdk python3-pip python3-virtualenv \
+            autoconf libtool pkg-config zlib1g-dev libncurses5-dev \
+            libncursesw5-dev libtinfo6 cmake libffi-dev libssl-dev \
+            automake autopoint gettext
+
+      - name: Cache Android toolchain
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.buildozer
+            ~/.gradle
+          key: android-prototype-linux
+          restore-keys: |
+            android-prototype-
+
+      - name: Install Python build tools
+        run: |
+          python -m pip install --upgrade pip setuptools wheel
+          python -m pip install buildozer requests
+
+      - name: Run unit tests
+        working-directory: android
+        run: python -m unittest discover -s tests -v
+
+      - name: Check Python syntax
+        working-directory: android
+        run: python -m py_compile main.py nornix_mobile/__init__.py nornix_mobile/api.py nornix_mobile/storage.py
+
+      - name: Build debug APK
+        working-directory: android
+        run: buildozer -v android debug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Nornix-Android-debug
+          path: android/bin/*.apk
+          if-no-files-found: error
+          retention-days: 14
