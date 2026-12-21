@@ -379,7 +379,7 @@ class NornixApp(App):
         body.add_widget(_left_label(str(job.get("title") or "Jobbannons"), 18, TEXT, 52))
         body.add_widget(_left_label(" · ".join(str(job.get(k) or "") for k in ("company", "place", "source") if job.get(k)), 12, MUTED, 40))
         scroll = ScrollView(do_scroll_x=False)
-        description = Label(text=str(job.get("snippet") or "Öppna annonsen för mer information."), color=TEXT,
+        description = Label(text=str((job.get("det") or {}).get("description") or job.get("snippet") or "Öppna annonsen för mer information."), color=TEXT,
                             font_size=sp(14), size_hint_y=None, halign="left", valign="top")
         description.bind(width=lambda w, v: setattr(w, "text_size", (v, None)))
         description.bind(texture_size=lambda w, v: setattr(w, "height", v[1] + dp(12)))
