@@ -491,7 +491,7 @@ def _remote_jobs(query):
             canonical = guid if str(guid).startswith(("http://", "https://")) else urljoin("https://himalayas.app/", str(guid).lstrip("/"))
             if query:
                 haystack = (str(hit.get("title") or "") + " " + description).casefold()
-                words = [word for word in re.split(r"\\s+", query.casefold()) if len(word) > 3]
+                words = [word for word in re.split(r"\s+", query.casefold()) if len(word) > 3]
                 if words and not any(word in haystack for word in words):
                     continue
             tags = _text(hit.get("categories")) + " " + _text(hit.get("employmentType"))
