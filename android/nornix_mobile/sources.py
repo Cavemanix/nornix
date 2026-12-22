@@ -489,8 +489,6 @@ def _remote_jobs(query):
             description = BeautifulSoup(_text(hit.get("description") or hit.get("excerpt")), "html.parser").get_text(" ", strip=True)
             guid = hit.get("guid") or apply_url
             canonical = guid if str(guid).startswith(("http://", "https://")) else urljoin("https://himalayas.app/", str(guid).lstrip("/"))
-            if query and not any(word in norm for word in []):
-                pass
             if query:
                 haystack = (str(hit.get("title") or "") + " " + description).casefold()
                 words = [word for word in re.split(r"\\s+", query.casefold()) if len(word) > 3]
