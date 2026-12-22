@@ -33,7 +33,7 @@ from nornix_mobile.models import (
     normalize_job_record, create_tracker_entry, normalize_tracker_entry, TRACKING_STAGES,
 )
 from nornix_mobile.settings import SOURCE_NAMES, load_settings, save_settings
-from nornix_mobile.sources import search_source, SOURCE_NOTICES
+from nornix_mobile.source_metadata import SOURCE_NOTICES
 from nornix_mobile.storage import (
     job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document,
 )
@@ -588,6 +588,16 @@ class NornixApp(App):
         threading.Thread(target=self._search_worker, args=(queries, sources, snapshot), daemon=True).start()
 
     def _search_worker(self, queries, sources, settings):
+        try:
+            # Load the HTML/API adapters only when the user actually searches.
+            # This keeps third-party parsers off the critical startup path.
+            from nornix_mobile.sources import search_source
+        except Exception as exc:
+            detail = traceback.format_exc()
+            self._record_startup_error(detail)
+            message = f"Källmodulen kunde inte laddas: {exc.__class__.__name__}: {exc}"
+            Clock.schedule_once(lambda _dt, msg=message: self._finish_search([], [msg], 0, 0), 0)
+            return
         jobs, errors = [], []
         tasks = [(source, query) for source in sources for query in queries]
         total = len(tasks)
