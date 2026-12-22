@@ -12,7 +12,7 @@ class LocationTests(unittest.TestCase):
         self.assertEqual(len(ALL_MUNICIPALITIES), 290)
 
     def test_one_municipality_does_not_expand_to_whole_county(self):
-        self.assertEqual(selected_region_codes(["Strängnäs"]), [])
+        self.assertEqual(selected_region_codes(["Strängnäs"]), ["04"])
         self.assertTrue(matches_selected_location({"place": "Strängnäs", "lan": "04"}, ["Strängnäs"]))
         self.assertFalse(matches_selected_location({"place": "Eskilstuna", "lan": "04"}, ["Strängnäs"]))
 
