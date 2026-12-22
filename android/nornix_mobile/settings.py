@@ -122,7 +122,7 @@ def normalize_settings(value: Any) -> dict[str, Any]:
     result["hours"] = hours if hours in {"24", "48", "72", "168"} else "48"
 
     raw_filters = raw.get("filters", {})
-    result["filters"] = normalize_filter_settings(raw_filters)
+    result["filters"] = normalize_filter_settings(raw_filters, SOURCE_NAMES)
     result["sort"] = normalize_sort(result.get("sort", SORT_DEFAULT))
 
     match = default_settings()["match"]
