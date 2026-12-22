@@ -118,7 +118,7 @@ class ResultFilteringTests(unittest.TestCase):
                 duration="Visstidsanställning", scope=[50, 75], match=65,
                 deadline="2026-12-30"),
             job(url="https://example.se/4", title="Analytiker", new=False,
-                public=False, date_value="2026-12-20", deadline=""),
+                public=False, date_value="2026-12-20", deadline="", match=20),
         ]
 
     def run_filter(self, **kwargs):
