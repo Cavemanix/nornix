@@ -1,6 +1,6 @@
 # Nornix for Android
 
-**Status: active development — Android 0.4.0.** This is a separate, mobile-first Kivy application targeting functional parity with Nornix Desktop 1.5. It does not import the desktop Tkinter UI.
+**Status: active development — Android 0.4.3.** This is a separate, mobile-first Kivy application targeting functional parity with Nornix Desktop 1.5. It does not import the desktop Tkinter UI.
 
 The Android project is isolated under `android/` and the Android build workflow. It does not change the desktop application or the published website. There is no Nornix-hosted backend, account, or server.
 
@@ -30,6 +30,17 @@ The "Egna sidor" adapter supports several common public applicant-tracking feeds
 Jooble requires the user's own API key. Jobbsafari, LinkedIn and Indeed are not automatically scraped by the Android app: their terms or anti-bot restrictions make unattended retrieval unsuitable. Their source groups may still appear in the source list with a status notice.
 
 Remote-job feeds are filtered for broadly Sweden/Europe/worldwide eligibility, but location wording varies by provider. Always check the original posting before applying. Source metadata and application links are retained where supplied; remote-feed providers may have additional attribution requirements.
+
+## Crash reports
+
+Unhandled Python exceptions are exported as a timestamped text file to
+`Downloads/Nornix/` on Android 10 and later. The report includes the app
+version, Android device/version details, startup stages and traceback, but
+does not include saved jobs, CV text or search data. The app also keeps a
+private fatal-signal trace and startup breadcrumbs; when the next launch
+reaches the Python entry point, it attempts to export evidence from an
+unclean previous session. A native crash before Python starts cannot be
+captured by this in-app reporter.
 
 ## Build and test
 
