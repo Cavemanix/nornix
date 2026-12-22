@@ -5,6 +5,7 @@ APP_VERSION = "0.4.3"
 
 from nornix_mobile.diagnostics import (
     initialize_diagnostics, set_startup_stage, configure_app_data_dir, write_crash_report,
+    mark_clean_shutdown,
 )
 initialize_diagnostics(APP_VERSION)
 set_startup_stage("Importerar Kivy-moduler")
@@ -1205,6 +1206,7 @@ class NornixApp(App):
         save_saved_jobs(self.saved_path, self.saved_jobs)
         self._save_tracker()
         self._save_state()
+        mark_clean_shutdown()
 
 
 if __name__ == "__main__":
