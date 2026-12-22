@@ -532,6 +532,14 @@ def _xml_jobs(text, name, base):
     return output
 
 
+def _xml_first(node, *names):
+    wanted = {name.casefold() for name in names}
+    for child in node.iter():
+        if child.tag.split("}")[-1].casefold() in wanted and child.text and child.text.strip():
+            return child.text.strip()
+    return ""
+
+
 def _custom_ats(name, url):
     parsed = urlparse(url)
     host = parsed.netloc.lower().split(":")[0]
@@ -647,6 +655,120 @@ def _custom_ats(name, url):
         origin = f"{parsed.scheme}://{parsed.netloc}"
         response = _get(origin + "/what:rssfeed/", source=name)
         return _xml_jobs(response.text, name, response.url)
+
+    if host == "recruit.visma.com" and "assignmentlist.ashx" in parsed.path.lower():
+        response = _get(url, source=name)
+        root = ET.fromstring(response.content)
+        output = []
+        for assignment in root.iter():
+            if assignment.tag.split("}")[-1] != "Assignment":
+                continue
+            title = _xml_first(assignment, "AssignmentTitle", "Title", "JobTitle")
+            if not title:
+                continue
+            company = _xml_first(assignment, "AccountName", "CompanyName", "EmployerName") or name
+            place = _xml_first(assignment, "Municipality", "City", "Location", "Workplace", "Region")
+            guid = _xml_first(assignment, "Guid")
+            ad_url = _xml_first(assignment, "ReadMoreUrl", "WebPageUrl", "ExternalUrl", "Url")
+            if not ad_url and guid:
+                ad_url = f"https://recruit.visma.com/spa/public/apply?guidAssignment={quote(guid)}&description=true"
+            description = " ".join(_xml_first(assignment, field) for field in
+                                   ("AdDescription", "WorkDescr", "DepartmentDescr", "Qualifications", "AdditionalInfo"))
+            item = _job(title, company, place, _xml_first(assignment, "PublishStartDate", "Created", "Modified"),
+                        ad_url or url, "Egna sidor", description, date_only=True,
+                        det={"description": description[:8000],
+                             "deadline": _date(_xml_first(assignment, "ApplicationEndDate", "PublishEndDate")),
+                             "emp": _xml_first(assignment, "EmploymentType", "EmploymentTypeName")})
+            if item: output.append(item)
+        return output
+
+    if "jobylon" in host and "/feeds/" in parsed.path.lower():
+        response = _get(url, source=name)
+        content_type = response.headers.get("content-type", "").lower()
+        if "json" in content_type or response.text.lstrip().startswith(("{", "[")):
+            data = response.json()
+            rows = data.get("results") or data.get("jobs") or data.get("data") or [] if isinstance(data, dict) else data
+            output = []
+            for hit in rows if isinstance(rows, list) else []:
+                if not isinstance(hit, dict) or not hit.get("title"):
+                    continue
+                urls = hit.get("urls") or {}
+                ad_url = urls.get("ad") or urls.get("apply") if isinstance(urls, dict) else ""
+                if not ad_url:
+                    continue
+                company = hit.get("company") or {}
+                company = company.get("name") if isinstance(company, dict) else company
+                description = _text(hit.get("descr") or hit.get("summary"))
+                item = _job(hit["title"], company or name, _text(hit.get("locations") or hit.get("location")),
+                            hit.get("dt_created") or hit.get("from_date"), urljoin(response.url, ad_url),
+                            "Egna sidor", description, date_only=True,
+                            tags=_text(hit.get("employment_type") or hit.get("workspace_type")),
+                            det={"description": description[:8000], "deadline": _date(hit.get("to_date")),
+                                 "apply_url": urljoin(response.url, urls.get("apply")) if urls.get("apply") else ""})
+                if item: output.append(item)
+            return output
+        root = ET.fromstring(response.text)
+        output = []
+        nodes = [root] if root.tag.split("}")[-1] == "job" else [x for x in root.iter() if x.tag.split("}")[-1] == "job"]
+        for node in nodes:
+            title = _xml_first(node, "title")
+            urls = next((x for x in node if x.tag.split("}")[-1] == "urls"), None)
+            ad_url = _xml_first(urls, "ad", "apply") if urls is not None else ""
+            if not title or not ad_url:
+                continue
+            company = next((x for x in node if x.tag.split("}")[-1] == "company"), None)
+            description = _xml_first(node, "descr", "skills")
+            item = _job(title, _xml_first(company, "name") if company is not None else name,
+                        _xml_first(node, "city", "municipality", "location"),
+                        _xml_first(node, "dt_created", "from_date"), urljoin(response.url, ad_url),
+                        "Egna sidor", description, date_only=True,
+                        det={"description": description[:8000], "deadline": _date(_xml_first(node, "to_date"))})
+            if item: output.append(item)
+        return output
+
+    if host.endswith(".pinpointhq.com"):
+        locale = next((part for part in parts if re.fullmatch(r"[a-z]{2}(?:-[A-Z]{2})?", part)), "")
+        feed_url = f"https://{host}/{locale + '/' if locale else ''}postings.json"
+        data = _get(feed_url, {"utm_medium": "job_board", "utm_source": "Nornix"}, source=name).json()
+        rows = data.get("data", []) if isinstance(data, dict) else data
+        output = []
+        for hit in rows if isinstance(rows, list) else []:
+            if not isinstance(hit, dict) or not hit.get("title"):
+                continue
+            job_data = hit.get("job") if isinstance(hit.get("job"), dict) else {}
+            raw_url = hit.get("url") or hit.get("path")
+            if not raw_url:
+                continue
+            description = _text(hit.get("description") or job_data.get("description"))
+            location = hit.get("location") or {}
+            location = location.get("name", "") if isinstance(location, dict) else str(location)
+            item = _job(hit.get("title"), name, location,
+                        hit.get("published_at") or hit.get("created_at"),
+                        urljoin(f"https://{host}/", raw_url), "Egna sidor", description,
+                        date_only=True, tags=_text(hit.get("employment_type_text") or hit.get("workplace_type_text")),
+                        det={"description": description[:8000], "deadline": _date(hit.get("deadline_at")),
+                             "apply_url": hit.get("apply_url") or raw_url})
+            if item: output.append(item)
+        return output
+
+    if host in {"recright.com", "www.recright.com"} and "/api/v1/careers/" in parsed.path and "/feed" in parsed.path:
+        data = _get(url, source=name).json()
+        rows = data.get("jobs", data.get("data", [])) if isinstance(data, dict) else data
+        output = []
+        for hit in rows if isinstance(rows, list) else []:
+            if not isinstance(hit, dict) or not hit.get("title"):
+                continue
+            ad_url = hit.get("adUrl") or hit.get("url") or hit.get("applyUrl")
+            if not ad_url:
+                continue
+            description = _text(hit.get("description"))
+            item = _job(hit["title"], hit.get("company") or name, hit.get("location"),
+                        hit.get("publishTime"), urljoin(url, ad_url), "Egna sidor", description,
+                        date_only=True, det={"description": description[:8000],
+                                             "deadline": _date(hit.get("endTime")),
+                                             "apply_url": urljoin(url, hit.get("applyUrl") or ad_url)})
+            if item: output.append(item)
+        return output
 
     return None
 
