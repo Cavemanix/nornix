@@ -2,7 +2,7 @@ import unittest
 from unittest.mock import patch
 
 from nornix_mobile.sources import (
-    _job, _date, _parse_listing_date, _jsonld_jobs,
+    _job, _date, _parse_listing_date, _jsonld_jobs, _jobtech, _jobad_links, _CACHE,
     SOURCE_NOTICES, search_source,
 )
 
