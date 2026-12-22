@@ -60,7 +60,11 @@ class SourceTests(unittest.TestCase):
                      "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/a"},
                     {"id": "b", "headline": "HR-koordinator", "employer": {"name": "Kommun", "organization_number": "212000"},
                      "workplace_address": {"municipality": "Strängnäs", "region_code": "04"},
-                     "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/b"},
+                     "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/b",
+                     "employment_type": {"label": "Vanlig anställning"},
+                     "working_hours_type": {"label": "Heltid"},
+                     "duration": {"label": "Tillsvidare"},
+                     "scope_of_work": {"min": 100, "max": 100}},
                 ]
             elif offset == 100:
                 hits = [
@@ -78,6 +82,10 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(len(all_jobs), 3)
         self.assertEqual(len(public_jobs), 2)
         self.assertTrue(all(job["source"] == "Offentliga jobb" for job in public_jobs))
+        kommun = next(job for job in all_jobs if job["id"] == "b")
+        self.assertEqual(kommun["det"]["duration"], "Tillsvidare")
+        self.assertEqual(kommun["det"]["scope"], (100, 100))
+        self.assertEqual(kommun["det"]["hours"], "Heltid")
         self.assertEqual([x.get("offset", 0) for x in calls], [0, 100, 200])
 
     def test_jobad_links_uses_source_links_fallback(self):
