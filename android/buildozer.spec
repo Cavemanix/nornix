@@ -5,7 +5,7 @@ package.name = nornix
 package.domain = se.cavemanix
 source.dir = .
 source.include_exts = py,kv,png,jpg,jpeg,json
-version = 0.4.3
+version = 0.5.0
 requirements = python3,kivy==2.3.2,requests,beautifulsoup4,pyjnius
 orientation = portrait
 fullscreen = 0
