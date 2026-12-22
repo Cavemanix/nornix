@@ -167,11 +167,17 @@ def _jobtech(query, settings, public_only=False):
                 is_public = _text(employer.get("organization_number")).startswith("2")
                 description = (hit.get("description") or {}).get("text", "")
                 application = hit.get("application_details") or {}
+                scope = hit.get("scope_of_work") or {}
                 details = {
                     "description": _text(description)[:8000],
                     "deadline": _date(hit.get("application_deadline")),
                     "emp": _text((hit.get("employment_type") or {}).get("label")),
                     "hours": _text((hit.get("working_hours_type") or {}).get("label")),
+                    "duration": _text((hit.get("duration") or {}).get("label")),
+                    "scope": (
+                        scope.get("min") if isinstance(scope, dict) else None,
+                        scope.get("max") if isinstance(scope, dict) else None,
+                    ),
                     "apply_url": _text(application.get("url")),
                     "salary": _text(hit.get("salary_description")),
                 }
