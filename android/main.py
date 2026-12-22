@@ -596,6 +596,9 @@ class NornixApp(App):
         if not hasattr(self, "results_box"):
             return
         self.results_box.clear_widgets()
+        query = norm(self.result_filter.text) if hasattr(self, "result_filter") else ""
+        source = self.source_filter.text if hasattr(self, "source_filter") else "Alla källor"
+        mode = self.mode_filter.text if hasattr(self, "mode_filter") else "Alla arbetsplatser"
         visible = []
         for job in self.jobs:
             if job.get("url") in self.hidden:
@@ -619,7 +622,7 @@ class NornixApp(App):
         elif sort == "Titel":
             visible.sort(key=lambda j: norm(j.get("title")))
         elif sort == "Favoriter först":
-            visible.sort(key=lambda j: (not j.get("fav"), -(parse_when(j.get("date")) or datetime.min).timestamp()))
+            visible.sort(key=lambda j: (not j.get("fav"), -(parse_when(j.get("date")) or datetime(1970, 1, 1)).timestamp()))
         elif sort == "Sista ansökningsdag":
             visible.sort(key=lambda j: (not bool((j.get("det") or {}).get("deadline")),
                                         str((j.get("det") or {}).get("deadline") or "9999")))
