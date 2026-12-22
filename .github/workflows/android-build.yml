@@ -90,6 +90,14 @@ jobs:
       - name: Check Python syntax
         working-directory: android
         run: python -m py_compile main.py nornix_mobile/__init__.py nornix_mobile/api.py nornix_mobile/models.py nornix_mobile/settings.py nornix_mobile/storage.py nornix_mobile/locations.py nornix_mobile/source_metadata.py nornix_mobile/sources.py
+          python - <<'PY'
+          from pathlib import Path
+
+          source = Path("main.py").read_text(encoding="utf-8")
+          if 'if __name__ == "__main__":' not in source or "    NornixApp().run()" not in source:
+              raise SystemExit("Android launcher is missing the NornixApp().run() entry point.")
+          print("Verified Android app startup entry point.")
+          PY
 
       - name: Prepare and verify python-for-android
         working-directory: android
