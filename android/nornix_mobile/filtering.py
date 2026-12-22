@@ -86,7 +86,7 @@ def normalize_filter_settings(value: Any, source_names: tuple[str, ...] | list[s
     source = result.get("source")
     if source_names is not None:
         valid_sources = set(SOURCE_OPTIONS) | set(source_names)
-        if source not in valid_sources:
+        if not isinstance(source, str) or source not in valid_sources:
             result["source"] = SOURCE_OPTIONS[0]
     elif not isinstance(source, str) or not source.strip():
         result["source"] = SOURCE_OPTIONS[0]
