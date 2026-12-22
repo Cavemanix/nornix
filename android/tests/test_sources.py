@@ -45,6 +45,62 @@ class SourceTests(unittest.TestCase):
         self.assertEqual(jobs[0]["company"], "Exempel kommun")
         self.assertIn("Administrativa arbetsuppgifter", jobs[0]["det"]["description"])
 
+
+    def test_jobtech_paginates_and_reuses_results_for_public_filter(self):
+        _CACHE.clear()
+        calls = []
+        def fake_get(url, params=None, source=""):
+            calls.append(dict(params or {}))
+            offset = int((params or {}).get("offset", 0))
+            hits = []
+            if offset == 0:
+                hits = [
+                    {"id": "a", "headline": "Administratör", "employer": {"name": "Privat AB", "organization_number": "556000"},
+                     "workplace_address": {"municipality": "Strängnäs", "region_code": "04"},
+                     "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/a"},
+                    {"id": "b", "headline": "HR-koordinator", "employer": {"name": "Kommun", "organization_number": "212000"},
+                     "workplace_address": {"municipality": "Strängnäs", "region_code": "04"},
+                     "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/b"},
+                ]
+            elif offset == 100:
+                hits = [
+                    {"id": "c", "headline": "Handläggare", "employer": {"name": "Region", "organization_number": "232000"},
+                     "workplace_address": {"municipality": "Eskilstuna", "region_code": "04"},
+                     "publication_date": "2026-12-20T10:00:00Z", "webpage_url": "https://example.se/c"}
+                ]
+            class Response:
+                def json(self):
+                    return {"total": {"value": 250}, "hits": hits}
+            return Response()
+        with patch("nornix_mobile.sources._get", side_effect=fake_get):
+            all_jobs = _jobtech("admin", {})
+            public_jobs = _jobtech("admin", {}, public_only=True)
+        self.assertEqual(len(all_jobs), 3)
+        self.assertEqual(len(public_jobs), 2)
+        self.assertTrue(all(job["source"] == "Offentliga jobb" for job in public_jobs))
+        self.assertEqual([x.get("offset", 0) for x in calls], [0, 100, 200])
+
+    def test_jobad_links_uses_source_links_fallback(self):
+        _CACHE.clear()
+        payload = {
+            "total": {"value": 1},
+            "hits": [{
+                "headline": "Administratör",
+                "employer": {"name": "Exempel AB"},
+                "workplace_address": {"municipality": "Strängnäs"},
+                "source_links": [{"label": "Employer", "url": "https://example.se/careers/1"}],
+                "publication_date": "2026-12-20",
+            }]
+        }
+        class Response:
+            def json(self):
+                return payload
+        with patch("nornix_mobile.sources._get", return_value=Response()):
+            jobs = _jobad_links("Administratör", {})
+        self.assertEqual(len(jobs), 1)
+        self.assertEqual(jobs[0]["url"], "https://example.se/careers/1")
+        self.assertEqual(jobs[0]["source"], "JobAd Links")
+
     def test_restricted_sources_are_explicitly_disabled(self):
         self.assertIn("skriftligt godkännande", SOURCE_NOTICES["Jobbsafari"])
         self.assertIn("villkor", SOURCE_NOTICES["LinkedIn"])
