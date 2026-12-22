@@ -127,83 +127,162 @@ def _cached(key, loader, ttl=TTL):
 def _jobtech(query, settings, public_only=False):
     hours = int(settings.get("hours", 48))
     cutoff = datetime.now().astimezone() - timedelta(hours=hours)
-    params = {"published-after": cutoff.strftime("%Y-%m-%dT%H:%M:%S"), "limit": 100, "sort": "pubdate-desc"}
-    if query:
-        params["q"] = query
     regions = selected_region_codes(settings.get("kommuner", []))
-    if regions and not settings.get("remote_any"):
-        params["region"] = regions
-    data = _get("https://jobsearch.api.jobtechdev.se/search", params, source="Arbetsförmedlingen").json()
-    result = []
-    for hit in data.get("hits", []) if isinstance(data, dict) else []:
-        employer = hit.get("employer") or {}
-        address = hit.get("workplace_address") or {}
-        company = _text(employer.get("name"))
-        is_public = _text(employer.get("organization_number")).startswith("2")
-        if public_only and not is_public:
-            continue
-        description = (hit.get("description") or {}).get("text", "")
-        application = hit.get("application_details") or {}
-        details = {
-            "description": _text(description)[:8000],
-            "deadline": _date(hit.get("application_deadline")),
-            "emp": _text((hit.get("employment_type") or {}).get("label")),
-            "hours": _text((hit.get("working_hours_type") or {}).get("label")),
-            "apply_url": _text(application.get("url")),
-            "salary": _text(hit.get("salary_description")),
-        }
-        item = _job(
-            hit.get("headline"), company,
-            address.get("municipality") or address.get("region"),
-            hit.get("publication_date"), hit.get("webpage_url") or application.get("url"),
-            "Offentliga jobb" if public_only else "Arbetsförmedlingen",
-            description, id=hit.get("id"), public=is_public, lan=address.get("region_code"),
-            det=details,
-        )
-        if item:
-            result.append(item)
-    return result
+    cache_key = ("jobtech-api", query.casefold(), hours, tuple(regions), bool(settings.get("remote_any")))
 
+    def fetch_all():
+        params = {
+            "published-after": cutoff.strftime("%Y-%m-%dT%H:%M:%S"),
+            "limit": 100,
+            "sort": "pubdate-desc",
+            "offset": 0,
+        }
+        if query:
+            params["q"] = query
+        if regions and not settings.get("remote_any"):
+            params["region"] = regions
+        try:
+            first = _get("https://jobsearch.api.jobtechdev.se/search", params, source="Arbetsförmedlingen").json()
+        except requests.HTTPError as exc:
+            # JobTech may reject a region filter; retry once and apply the exact
+            # municipality filter locally in the search worker.
+            if params.get("region") and getattr(exc.response, "status_code", None) == 400:
+                params.pop("region", None)
+                first = _get("https://jobsearch.api.jobtechdev.se/search", params, source="Arbetsförmedlingen").json()
+            else:
+                raise
+        pages = [first]
+        total = first.get("total", {}) if isinstance(first, dict) else {}
+        total = total.get("value", 0) if isinstance(total, dict) else total
+        # Mobile keeps a bounded recent window (up to 500 newest matches) rather
+        # than stopping at the first page as the original prototype did.
+        for offset in range(100, min(int(total or 0), 500), 100):
+            page_params = dict(params, offset=offset)
+            page = _get("https://jobsearch.api.jobtechdev.se/search", page_params,
+                        source="Arbetsförmedlingen").json()
+            pages.append(page)
+            if not page.get("hits"):
+                break
+
+        result = []
+        seen = set()
+        for data in pages:
+            for hit in data.get("hits", []) if isinstance(data, dict) else []:
+                employer = hit.get("employer") or {}
+                address = hit.get("workplace_address") or {}
+                company = _text(employer.get("name"))
+                is_public = _text(employer.get("organization_number")).startswith("2")
+                description = (hit.get("description") or {}).get("text", "")
+                application = hit.get("application_details") or {}
+                details = {
+                    "description": _text(description)[:8000],
+                    "deadline": _date(hit.get("application_deadline")),
+                    "emp": _text((hit.get("employment_type") or {}).get("label")),
+                    "hours": _text((hit.get("working_hours_type") or {}).get("label")),
+                    "apply_url": _text(application.get("url")),
+                    "salary": _text(hit.get("salary_description")),
+                }
+                item = _job(
+                    hit.get("headline"), company,
+                    address.get("municipality") or address.get("region"),
+                    hit.get("publication_date"), hit.get("webpage_url") or application.get("url"),
+                    "Arbetsförmedlingen", description, id=hit.get("id"), public=is_public,
+                    lan=address.get("region_code"), det=details,
+                )
+                if item:
+                    key = item.get("id") or item.get("url")
+                    if key and key in seen:
+                        continue
+                    if key:
+                        seen.add(key)
+                    result.append(item)
+        return result
+
+    all_jobs = _cached(cache_key, fetch_all, ttl=600)
+    if not public_only:
+        return all_jobs
+    public_jobs = []
+    for job in all_jobs:
+        if job.get("public"):
+            item = dict(job)
+            item["source"] = "Offentliga jobb"
+            public_jobs.append(item)
+    return public_jobs
 
 def _jobad_links(query, settings):
     hours = int(settings.get("hours", 48))
     cutoff = datetime.now().astimezone() - timedelta(hours=hours)
     locations = settings.get("kommuner", [])
-    queries = [f"{query} {name}".strip() for name in locations[:3]] if len(locations) in (1, 2, 3) else [query]
+    queries = [f"{query} {name}".strip() for name in locations[:12]] if 0 < len(locations) <= 12 else [query]
     output, seen = [], set()
     for q in dict.fromkeys(queries):
-        for offset in (0, 100):
-            params = {"offset": offset, "limit": 100, "sort": "pubdate-desc",
-                      "published-after": cutoff.strftime("%Y-%m-%dT%H:%M:%S")}
+        for offset in (0, 100, 200):
+            params = {
+                "offset": offset,
+                "limit": 100,
+                "sort": "pubdate-desc",
+                "published-after": cutoff.strftime("%Y-%m-%dT%H:%M:%S"),
+            }
             if q:
                 params["q"] = q
-            payload = _get("https://links.api.jobtechdev.se/joblinks", params, source="JobAd Links").json()
+            payload = _get("https://links.api.jobtechdev.se/joblinks", params,
+                           source="JobAd Links").json()
             hits = payload.get("hits") or payload.get("results") or payload.get("joblinks") or []
             if isinstance(hits, dict):
                 hits = hits.get("hits") or hits.get("items") or []
-            for item in hits if isinstance(hits, list) else []:
+            if not isinstance(hits, list):
+                raise RuntimeError("JobAd Links: oväntat svarsformat")
+            for item in hits:
                 data = item.get("_source", item) if isinstance(item, dict) else {}
                 data = data.get("ad", data.get("job_ad", data)) if isinstance(data, dict) else {}
-                url = _text(data.get("webpage_url") or data.get("original_url") or data.get("source_url") or data.get("url") or data.get("link"))
-                parsed = urlparse(url)
-                if parsed.scheme not in {"http", "https"} or not parsed.netloc or url in seen:
+                if not isinstance(data, dict):
                     continue
-                title = _text(data.get("headline") or data.get("title") or data.get("job_title"))
-                address = data.get("workplace_address") or data.get("location") or {}
-                place = address.get("municipality") or address.get("city") or address.get("region") if isinstance(address, dict) else _text(address)
-                employer = data.get("employer") or data.get("company") or data.get("employer_name") or ""
-                description = _text(data.get("description") or data.get("summary") or data.get("snippet"))
-                published = data.get("publication_date") or data.get("published_at") or data.get("date_posted")
-                job = _job(title, employer, place, published, url, "JobAd Links", description, date_only=True)
-                if job:
-                    seen.add(url)
-                    output.append(job)
+                raw_url = (data.get("webpage_url") or data.get("original_url") or data.get("source_url")
+                           or data.get("ad_url") or data.get("url") or data.get("link") or "")
+                if isinstance(raw_url, dict):
+                    raw_url = raw_url.get("url") or raw_url.get("href") or raw_url.get("link") or ""
+                parsed = urlparse(str(raw_url).strip())
+                if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                    links = data.get("source_links") or data.get("links") or data.get("sources") or []
+                    if isinstance(links, dict):
+                        links = [links] if any(k in links for k in ("url", "href", "link", "webpage_url")) else list(links.values())
+                    if not isinstance(links, (list, tuple)):
+                        links = [links]
+                    raw_url = ""
+                    for link in links:
+                        candidate = (link.get("url") or link.get("href") or link.get("link") or link.get("webpage_url")
+                                     if isinstance(link, dict) else link)
+                        if isinstance(candidate, str):
+                            candidate = candidate.strip()
+                            p = urlparse(candidate)
+                            if p.scheme in {"http", "https"} and p.netloc:
+                                raw_url = candidate
+                                break
+                parsed = urlparse(str(raw_url).strip())
+                if parsed.scheme not in {"http", "https"} or not parsed.netloc or raw_url in seen:
+                    continue
+                address = data.get("workplace_address") or data.get("location") or data.get("address") or {}
+                place = address
+                if isinstance(address, dict):
+                    place = address.get("municipality") or address.get("city") or address.get("region") or address.get("country") or address
+                description = data.get("description") or data.get("summary") or data.get("snippet") or ""
+                if isinstance(description, dict):
+                    description = description.get("text") or description.get("value") or ""
+                item_job = _job(
+                    data.get("headline") or data.get("title") or data.get("job_title"),
+                    data.get("employer") or data.get("company") or data.get("employer_name") or "",
+                    place, data.get("publication_date") or data.get("published_at") or data.get("published") or data.get("date_posted"),
+                    raw_url, "JobAd Links", description,
+                    date_only=True, det={"description": _text(description)[:8000]},
+                )
+                if item_job:
+                    seen.add(raw_url)
+                    output.append(item_job)
             total = payload.get("total", {})
             total = total.get("value") if isinstance(total, dict) else total
-            if len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
+            if not hits or len(hits) < 100 or (isinstance(total, int) and offset + 100 >= total):
                 break
     return output
-
 
 def _parse_listing_date(text):
     text = _text(text)
