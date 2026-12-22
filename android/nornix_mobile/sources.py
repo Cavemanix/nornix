@@ -86,11 +86,13 @@ def _job(title, company="", place="", published="", url="", source="", descripti
     details = dict(extra.pop("det", {}) or {})
     if description and not details.get("description"):
         details["description"] = _text(description)[:8000]
+    published_text = _date(published)
+    date_only = bool(extra.pop("date_only", len(published_text) == 10))
     record = {
         "title": _text(title), "company": _text(company), "place": _text(place),
-        "date": _date(published), "published": _date(published), "url": url,
+        "date": published_text, "published": published_text, "url": url,
         "source": source, "snippet": _text(description)[:240], "det": details,
-        "date_only": bool(extra.pop("date_only", False)),
+        "date_only": date_only,
         "public": bool(extra.pop("public", False)),
         "tags": _text(extra.pop("tags", "")), "lan": _text(extra.pop("lan", "")),
     }
