@@ -1,6 +1,6 @@
 # Nornix for Android
 
-**Status: active development — Android 0.4.3.** This is a separate, mobile-first Kivy application targeting functional parity with Nornix Desktop 1.5. It does not import the desktop Tkinter UI.
+**Status: active development — Android 0.5.0.** This is a separate, mobile-first Kivy application targeting functional parity with Nornix Desktop 1.5. It does not import the desktop Tkinter UI.
 
 The Android project is isolated under `android/` and the Android build workflow. It does not change the desktop application or the published website. There is no Nornix-hosted backend, account, or server.
 
@@ -12,6 +12,7 @@ The Android project is isolated under `android/` and the Android build workflow.
 - County and municipality selection using the same 21 counties and 290 municipalities as desktop Nornix.
 - Strict title matching, undated-ad option, and optional remote-job inclusion.
 - Results filtering and sorting by date, match score, employer, title, followed employers, and application deadline.
+- Desktop-style advanced result filters: new ads, public employers, application deadlines, employment type, full-time/part-time, match thresholds, remote/hybrid, source and text filtering; filter choices are saved in search profiles.
 - Vacancy details, descriptions, deadlines, employment details, source attribution, and application links when supplied by the source.
 - Save and hide vacancies, restore hidden ads, follow employers, and mark new ads.
 - Local application tracker with status history and notes.
