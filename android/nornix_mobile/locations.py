@@ -39,7 +39,8 @@ def selected_region_codes(selected_municipalities):
         county for county, (_, names) in COUNTIES.items()
         if set(names.split(",")) <= selected
     }
-    return sorted(REGION_CODES[county] for county in full_counties)
+    return sorted({REGION_CODES[MUNICIPALITY_TO_COUNTY[name]]
+                   for name in selected if name in MUNICIPALITY_TO_COUNTY})
 
 
 def matches_selected_location(job, selected_municipalities):
