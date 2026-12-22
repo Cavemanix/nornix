@@ -1,6 +1,14 @@
 """Nornix for Android — mobile-first companion to desktop Nornix 1.5."""
 from __future__ import annotations
 
+APP_VERSION = "0.4.3"
+
+from nornix_mobile.diagnostics import (
+    initialize_diagnostics, set_startup_stage, configure_app_data_dir, write_crash_report,
+)
+initialize_diagnostics(APP_VERSION)
+set_startup_stage("Importerar Kivy-moduler")
+
 import os
 import re
 import threading
@@ -27,6 +35,8 @@ from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
+set_startup_stage("Kivy-modulerna har importerats.")
+
 from nornix_mobile.api import parse_search_queries
 from nornix_mobile.locations import COUNTY_NAMES, COUNTIES, ALL_MUNICIPALITIES, matches_selected_location
 from nornix_mobile.models import (
@@ -38,8 +48,7 @@ from nornix_mobile.storage import (
     job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document,
 )
 
-
-APP_VERSION = "0.4.2"
+set_startup_stage("Nornix-modulerna har importerats.")
 BG = (0.055, 0.067, 0.09, 1)
 SURFACE = (0.085, 0.105, 0.15, 1)
 CARD = (0.105, 0.13, 0.18, 1)
@@ -140,36 +149,48 @@ class NornixApp(App):
     title = "Nornix"
 
     def build(self):
+        set_startup_stage("NornixApp.build() startar.")
         try:
             return self._build_app()
         except Exception as exc:
             detail = traceback.format_exc()
             Logger.error("Nornix startup failed: " + detail)
             try:
+                configure_app_data_dir(self.user_data_dir)
                 os.makedirs(self.user_data_dir, exist_ok=True)
                 with open(os.path.join(self.user_data_dir, "startup_error.txt"), "w", encoding="utf-8") as handle:
                     handle.write(detail)
             except Exception:
                 pass
+            report_path = write_crash_report(detail, APP_VERSION)
+            report_message = (
+                "Felrapport sparad i " + report_path
+                if report_path else "Felrapport kunde inte exporteras. Se appens privata data om den är åtkomlig."
+            )
             fallback = BoxLayout(orientation="vertical", padding=dp(18), spacing=dp(12))
             fallback.add_widget(Label(
-                text="Nornix kunde inte starta.\n\n"
+                text="Nornix kunde inte starta.\\n\\n"
                      + exc.__class__.__name__ + ": " + str(exc)[:500]
-                     + "\n\nEn fellogg har sparats i appens data.",
+                     + "\\n\\n" + report_message,
                 color=TEXT, font_size=sp(14), halign="left", valign="middle"
             ))
             return fallback
 
     def _record_startup_error(self, detail: str):
+        set_startup_stage("Fel när en vy skulle byggas.")
         Logger.error("Nornix page error: " + detail)
         try:
+            configure_app_data_dir(self.user_data_dir)
             os.makedirs(self.user_data_dir, exist_ok=True)
             with open(os.path.join(self.user_data_dir, "startup_error.txt"), "a", encoding="utf-8") as handle:
-                handle.write("\n\n" + detail)
+                handle.write("\\n\\n" + detail)
         except Exception:
             pass
+        write_crash_report(detail, APP_VERSION)
 
     def _build_app(self):
+        configure_app_data_dir(self.user_data_dir)
+        set_startup_stage("Läser inställningar och lokala jobbdata.")
         self.saved_path = os.path.join(self.user_data_dir, "saved_jobs.json")
         self.settings_path = os.path.join(self.user_data_dir, "settings.json")
         self.tracker_path = os.path.join(self.user_data_dir, "tracker.json")
@@ -225,9 +246,14 @@ class NornixApp(App):
         self.pages = {}
         # Build only the first screen at startup. Other views are created when
         # opened, reducing startup memory and isolating optional widgets.
+        set_startup_stage("Bygger appens första söksida.")
         self._build_search_page()
         self.show_page("search")
+        set_startup_stage("Nornix-gränssnittet är färdigbyggt.")
         return root
+
+    def on_start(self):
+        set_startup_stage("Kivy har startat Nornix-gränssnittet.")
 
     def _page(self, heading: str, intro: str = ""):
         page = BoxLayout(orientation="vertical", spacing=dp(8))
@@ -532,6 +558,7 @@ class NornixApp(App):
             self._notice_popup(source, SOURCE_NOTICES[source])
 
     def show_page(self, page: str):
+        set_startup_stage("Öppnar vyn: " + str(page))
         if page not in self.pages:
             builder = self.page_builders.get(page)
             if builder is None:
