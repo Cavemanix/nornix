@@ -75,7 +75,7 @@ class FilterSettingsTests(unittest.TestCase):
             "source": "Nope",
             "new": "false",
             "future_filter": "keep",
-        })
+        }, source_names=())
         self.assertEqual(filters["dead"], FILTER_DEFAULTS["dead"])
         self.assertEqual(filters["emp"], FILTER_DEFAULTS["emp"])
         self.assertEqual(filters["source"], "Alla källor")
