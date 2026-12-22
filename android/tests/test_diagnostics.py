@@ -42,6 +42,27 @@ class DiagnosticsTests(unittest.TestCase):
         self.assertIn("ValueError: trasig uppstart", report)
         self.assertIn("Appversion: 0.4.3", report)
 
+    def test_previous_unclean_session_is_exported_with_last_stage(self):
+        old_diag_dir = diagnostics._DIAGNOSTICS_DIR
+        try:
+            diagnostics._DIAGNOSTICS_DIR = self.temp_dir.name
+            with open(os.path.join(self.temp_dir.name, "Nornix_session_state.txt"), "w", encoding="utf-8") as handle:
+                handle.write("RUNNING")
+            with open(os.path.join(self.temp_dir.name, "Nornix_startup_trace.txt"), "w", encoding="utf-8") as handle:
+                handle.write("NornixApp.build() startar\\nBygger söksidan")
+            with open(os.path.join(self.temp_dir.name, "Nornix_fatal_trace.txt"), "w", encoding="utf-8") as handle:
+                handle.write("Fatal Python error: segmentation fault")
+            published = []
+            with patch.object(diagnostics, "_publish_to_downloads",
+                              side_effect=lambda report: published.append(report) or "Downloads/Nornix/report.txt"):
+                diagnostics._export_previous_unclean_session()
+            self.assertEqual(len(published), 1)
+            self.assertIn("avslutades utan", published[0])
+            self.assertIn("NornixApp.build() startar", published[0])
+            self.assertIn("segmentation fault", published[0])
+        finally:
+            diagnostics._DIAGNOSTICS_DIR = old_diag_dir
+
     def test_failed_public_export_does_not_raise(self):
         with patch.object(diagnostics, "_publish_to_downloads",
                           side_effect=OSError("storage unavailable")):
