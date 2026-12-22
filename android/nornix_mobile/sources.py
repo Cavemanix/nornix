@@ -68,6 +68,8 @@ def _date(value):
         except (ValueError, OverflowError, OSError):
             return ""
     raw = _text(value)
+    if re.fullmatch(r"\\d{4}-\\d{2}-\\d{2}", raw):
+        return raw
     try:
         normalized = raw[:-1] + "+00:00" if raw.endswith(("Z", "z")) else raw
         parsed = datetime.fromisoformat(normalized)
