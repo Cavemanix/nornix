@@ -1,40 +1,50 @@
 # Nornix for Android
 
-**Status: in development.** The Android app is being expanded toward feature parity with Nornix Desktop 1.5, using a separate mobile-first interface.
+**Status: active development — Android 0.4.0.** This is a separate, mobile-first Kivy application targeting functional parity with Nornix Desktop 1.5. It does not import the desktop Tkinter UI.
 
-The Windows desktop app uses Tkinter/CustomTkinter and cannot be packaged directly for Android. The Android app is a separate Kivy application. Development is isolated under this directory and the Android build workflow; the desktop app and published website are not part of the Android build.
+The Android project is isolated under `android/` and the Android build workflow. It does not change the desktop application or the published website. There is no Nornix-hosted backend, account, or server.
 
-## Current working features
+## Current Android workspace
 
-- Search recent Swedish vacancies through Arbetsförmedlingen's public JobTech JobSearch API.
-- Display the title, employer, municipality, publication date and a short description.
-- Open the original vacancy in the device browser.
-- Save and remove vacancies locally on the Android device.
-- Store data in the app's private local data directory.
-- No Nornix backend, login or account is used.
+- Multi-title job searches with a configurable publication window.
+- Search profiles for saving and restoring a complete search setup.
+- Source selection, concurrent retrieval, progress, cancellation, caching, source warnings, and cross-source de-duplication.
+- County and municipality selection using the same 21 counties and 290 municipalities as desktop Nornix.
+- Strict title matching, undated-ad option, and optional remote-job inclusion.
+- Results filtering and sorting by date, match score, employer, title, followed employers, and application deadline.
+- Vacancy details, descriptions, deadlines, employment details, source attribution, and application links when supplied by the source.
+- Save and hide vacancies, restore hidden ads, follow employers, and mark new ads.
+- Local application tracker with status history and notes.
+- Personal keyword matching, exclusion terms, and followed-employer list.
+- Market Radar summary of the latest search.
+- Local CV keyword comparison: the user pastes text into the app; the analysis is performed locally and the pasted text is not saved.
+- Employer career pages and ATS feeds, where a public supported feed is available.
+- Private on-device storage for settings, profiles, saved ads, tracker entries, and seen/hidden state.
 
-## Feature parity
+## Job sources and limitations
 
-See [PARITY_ROADMAP.md](PARITY_ROADMAP.md) for the full implementation plan and current status. The roadmap covers the desktop search workspace, all source groups, search profiles, filtering and sorting, matching, tracking, Market Radar, CV tools, settings and data portability.
+The app keeps the same 16 source groups as desktop Nornix. Current adapters include JobTech JobSearch, JobAd Links, Offentligajobb.se, Ledigajobb, public career-page listings for Randstad, Academic Work, StudentConsulting, Lernia and Manpower, and public remote-job feeds.
 
-The Android app will use mobile navigation and native Android interactions rather than copying the desktop window layout or keyboard shortcuts.
+The "Egna sidor" adapter supports several common public applicant-tracking feeds, including Lever, Greenhouse, Ashby, Workable, SmartRecruiters, Recruitee, Personio, Teamtailor, Varbi, Visma Recruit, Jobylon, Pinpoint and Recright. Support depends on the employer's public feed and URL format. Ordinary HTML career pages only work when job data is present in public HTML, JSON-LD, RSS or a supported feed; JavaScript-only pages and protected content may not be readable.
 
-## Build locally
+Jooble requires the user's own API key. Jobbsafari, LinkedIn and Indeed are not automatically scraped by the Android app: their terms or anti-bot restrictions make unattended retrieval unsuitable. Their source groups may still appear in the source list with a status notice.
 
-Buildozer's Android toolchain runs on Linux or macOS. On Windows, use WSL with a supported Linux distribution.
+Remote-job feeds are filtered for broadly Sweden/Europe/worldwide eligibility, but location wording varies by provider. Always check the original posting before applying. Source metadata and application links are retained where supplied; remote-feed providers may have additional attribution requirements.
 
-From this directory:
+## Build and test
 
-1. Install the system packages required by Buildozer and the Android SDK/NDK.
-2. Install Buildozer in a Python virtual environment.
-3. Run `buildozer android debug`.
+The Android GitHub Actions workflow runs the unit tests, checks Python syntax, verifies the pinned python-for-android toolchain and builds a debug APK. The APK is uploaded as a workflow artifact; it is not published to Google Play.
 
-The debug APK is written to `bin/`. See the [Kivy Android packaging guide](https://kivy.org/doc/stable/guide/packaging-android.html) and [Buildozer documentation](https://buildozer.readthedocs.io/en/stable/) for toolchain setup.
+For local builds, use Linux or macOS (or WSL on Windows) with the Buildozer and Android SDK/NDK prerequisites. From this directory run:
 
-## GitHub Actions
+```bash
+buildozer android debug
+```
 
-The Android workflow runs unit tests and attempts to build a debug APK. When successful, the APK is uploaded as a workflow artifact for device testing. It does not create a release or publish anything to Google Play.
+The debug APK is written to `bin/`.
 
-## Data compatibility
+## Data compatibility and remaining work
 
-Mobile job and application records are being aligned with the desktop JSON format. This is groundwork for a future import/export feature; direct transfer between desktop and Android is not yet available.
+The mobile job, profile, settings and application-tracker records preserve desktop-style field names where practical. The current Android app still stores its data in its own private application directory; a tested desktop-to-Android backup/restore flow is not yet included.
+
+See [PARITY_ROADMAP.md](PARITY_ROADMAP.md) for what remains, including backup/restore, CSV/calendar export, CV file import, commute estimates, full bilingual/localized UI and further source verification.
