@@ -1,7 +1,7 @@
 """Nornix for Android — mobile-first companion to desktop Nornix 1.5."""
 from __future__ import annotations
 
-APP_VERSION = "0.4.3"
+APP_VERSION = "0.5.0"
 
 from nornix_mobile.diagnostics import (
     initialize_diagnostics, set_startup_stage, configure_app_data_dir, write_crash_report,
@@ -29,6 +29,7 @@ from kivy.logger import Logger
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
+from kivy.uix.gridlayout import GridLayout
 from kivy.uix.label import Label
 from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
@@ -44,6 +45,11 @@ from nornix_mobile.models import (
     normalize_job_record, create_tracker_entry, normalize_tracker_entry, TRACKING_STAGES,
 )
 from nornix_mobile.settings import SOURCE_NAMES, load_settings, save_settings
+from nornix_mobile.filtering import (
+    DEADLINE_OPTIONS, EMPLOYMENT_OPTIONS, FILTER_DEFAULTS, HOURS_OPTIONS, MATCH_OPTIONS,
+    SORT_DEFAULT, SORT_OPTIONS, SOURCE_OPTIONS, WORKPLACE_OPTIONS,
+    filter_and_sort_jobs, normalize_filter_settings, normalize_sort,
+)
 from nornix_mobile.source_metadata import SOURCE_NOTICES
 from nornix_mobile.storage import (
     job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document,
@@ -328,36 +334,93 @@ class NornixApp(App):
         self.search_status = label("Redo när du är det. Dina sökningar och inställningar sparas på mobilen.", 11, MUTED, 44)
         body.add_widget(self.search_status)
 
-        filter_label = label("RESULTAT", 11, (0.58, 0.67, 0.84, 1), 26, True)
-        body.add_widget(filter_label)
+        body.add_widget(label("RESULTAT", 11, (0.58, 0.67, 0.84, 1), 26, True))
+        filter_settings = normalize_filter_settings(self.settings.get("filters", {}))
+        self.settings["filters"] = filter_settings
+
         filter_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(5))
         self.result_filter = TextInput(hint_text="Filtrera titel, företag, ort…", multiline=False,
                                        font_size=sp(12), foreground_color=TEXT, hint_text_color=MUTED,
                                        background_normal="", background_active="", background_color=SURFACE,
                                        padding=(dp(8), dp(9)))
         self.result_filter.bind(text=lambda *_: self.refresh_results())
-        self.sort_spinner = Spinner(text="Nyast först",
-                                     values=["Nyast först", "Bäst match", "Arbetsgivare", "Titel", "Favoriter först", "Sista ansökningsdag"],
-                                     background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
-        self.sort_spinner.bind(text=lambda *_: self.refresh_results())
+        self.sort_spinner = Spinner(
+            text=normalize_sort(self.settings.get("sort", SORT_DEFAULT)),
+            values=list(SORT_OPTIONS), size_hint_x=0.40,
+            background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(9),
+        )
+        self.sort_spinner.bind(text=lambda _w, value: self._set_sort_choice(value))
         filter_row.add_widget(self.result_filter)
         filter_row.add_widget(self.sort_spinner)
         body.add_widget(filter_row)
 
-        filter_row2 = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
-        self.source_filter = Spinner(text="Alla källor", values=["Alla källor"] + list(SOURCE_NAMES),
-                                     background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
-        self.source_filter.bind(text=lambda *_: self.refresh_results())
-        self.fav_only = CheckBox(active=False, size_hint_x=None, width=dp(35))
-        self.fav_only.bind(active=lambda *_: self.refresh_results())
-        filter_row2.add_widget(self.source_filter)
-        filter_row2.add_widget(label("Följda", 10, MUTED, 34))
-        filter_row2.add_widget(self.fav_only)
-        self.mode_filter = Spinner(text="Alla arbetsplatser", values=["Alla arbetsplatser", "Distans", "Hybrid"],
-                                   background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
-        self.mode_filter.bind(text=lambda *_: self.refresh_results())
-        filter_row2.add_widget(self.mode_filter)
-        body.add_widget(filter_row2)
+        source_filter_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(5))
+        self.source_filter = Spinner(
+            text=filter_settings.get("source", "Alla källor"),
+            values=list(SOURCE_OPTIONS) + list(SOURCE_NAMES),
+            background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10),
+        )
+        self.source_filter.bind(text=lambda _w, value: self._set_result_filter("source", value))
+        source_filter_row.add_widget(self.source_filter)
+        body.add_widget(source_filter_row)
+
+        quick_filters = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(8))
+        fav_group = BoxLayout(size_hint_x=0.5, spacing=dp(3))
+        self.fav_only = CheckBox(active=bool(filter_settings.get("favorites")), size_hint_x=None, width=dp(30))
+        self.fav_only.bind(active=lambda _w, value: self._set_result_filter("favorites", bool(value)))
+        fav_group.add_widget(self.fav_only)
+        fav_group.add_widget(label("Följda arbetsgivare", 10, MUTED, 32))
+        new_group = BoxLayout(size_hint_x=0.5, spacing=dp(3))
+        self.new_only = CheckBox(active=bool(filter_settings.get("new")), size_hint_x=None, width=dp(30))
+        self.new_only.bind(active=lambda _w, value: self._set_result_filter("new", bool(value)))
+        new_group.add_widget(self.new_only)
+        new_group.add_widget(label("Bara nya", 10, MUTED, 32))
+        quick_filters.add_widget(fav_group)
+        quick_filters.add_widget(new_group)
+        body.add_widget(quick_filters)
+
+        self.filter_toggle_button = button("Fler filter ▾", SURFACE, 10)
+        self.filter_toggle_button.size_hint_y = None
+        self.filter_toggle_button.height = dp(36)
+        self.filter_toggle_button.bind(on_release=lambda *_: self._toggle_filter_panel())
+        body.add_widget(self.filter_toggle_button)
+
+        self.advanced_filter_panel = BoxLayout(
+            orientation="vertical", size_hint_y=None, height=0, opacity=0, disabled=True,
+        )
+        self.advanced_filter_grid = GridLayout(
+            cols=2, spacing=dp(5), padding=(dp(2), dp(3)), size_hint_y=None,
+        )
+        self.advanced_filter_grid.bind(
+            minimum_height=self.advanced_filter_grid.setter("height")
+        )
+        self.filter_spinners = {}
+        for key, options_list in (
+            ("dead", DEADLINE_OPTIONS),
+            ("emp", EMPLOYMENT_OPTIONS),
+            ("hrs", HOURS_OPTIONS),
+            ("mt", MATCH_OPTIONS),
+            ("wm", WORKPLACE_OPTIONS),
+        ):
+            spinner = Spinner(
+                text=filter_settings.get(key, FILTER_DEFAULTS[key]),
+                values=list(options_list), size_hint_y=None, height=dp(40),
+                background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(9),
+            )
+            spinner.bind(text=lambda _w, value, k=key: self._set_result_filter(k, value))
+            self.filter_spinners[key] = spinner
+            self.advanced_filter_grid.add_widget(spinner)
+        reset_filters = button("Återställ filter", SURFACE, 10)
+        reset_filters.size_hint_y = None
+        reset_filters.height = dp(40)
+        reset_filters.bind(on_release=lambda *_: self._reset_result_filters())
+        self.advanced_filter_grid.add_widget(reset_filters)
+        self.advanced_filter_panel.add_widget(self.advanced_filter_grid)
+        body.add_widget(self.advanced_filter_panel)
+
+        self.filter_panel_open = bool(self.settings.get("more_filters", False))
+        self._set_filter_panel_open(self.filter_panel_open, persist=False)
+        self._update_filter_toggle_label()
 
         self.results_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
         self.results_box.bind(minimum_height=self.results_box.setter("height"))
@@ -365,6 +428,81 @@ class NornixApp(App):
         self.results_box.add_widget(label("Dina sökresultat visas här.", 12, MUTED, 58))
         self.search_scroll = self.search_page.children[0]
         self.pages = {"search": self.search_page}
+
+    def _set_result_filter(self, key: str, value: Any):
+        if getattr(self, "_loading_filter_controls", False):
+            return
+        current = normalize_filter_settings(self.settings.get("filters", {}))
+        current[key] = value
+        self.settings["filters"] = normalize_filter_settings(current)
+        self._save_settings()
+        self._update_filter_toggle_label()
+        self.refresh_results()
+
+    def _set_sort_choice(self, value: str):
+        if getattr(self, "_loading_filter_controls", False):
+            return
+        self.settings["sort"] = normalize_sort(value)
+        self._save_settings()
+        self.refresh_results()
+
+    def _advanced_filter_count(self) -> int:
+        filters = normalize_filter_settings(self.settings.get("filters", {}))
+        return sum(
+            filters[key] != FILTER_DEFAULTS[key]
+            for key in ("dead", "emp", "hrs", "mt", "wm")
+        )
+
+    def _update_filter_toggle_label(self):
+        if not hasattr(self, "filter_toggle_button"):
+            return
+        count = self._advanced_filter_count()
+        suffix = f" ({count})" if count else ""
+        self.filter_toggle_button.text = (
+            f"Färre filter{suffix} ▴" if self.filter_panel_open
+            else f"Fler filter{suffix} ▾"
+        )
+
+    def _set_filter_panel_open(self, opened: bool, persist: bool = True):
+        self.filter_panel_open = bool(opened)
+        if hasattr(self, "advanced_filter_panel"):
+            self.advanced_filter_panel.disabled = not self.filter_panel_open
+            self.advanced_filter_panel.opacity = 1 if self.filter_panel_open else 0
+            self.advanced_filter_panel.height = (
+                self.advanced_filter_grid.height if self.filter_panel_open else 0
+            )
+        if persist:
+            self.settings["more_filters"] = self.filter_panel_open
+            self._save_settings()
+        self._update_filter_toggle_label()
+
+    def _toggle_filter_panel(self):
+        self._set_filter_panel_open(not self.filter_panel_open)
+
+    def _sync_result_filter_controls(self):
+        if not hasattr(self, "source_filter"):
+            return
+        self._loading_filter_controls = True
+        try:
+            filters = normalize_filter_settings(self.settings.get("filters", {}))
+            self.settings["filters"] = filters
+            self.source_filter.text = filters["source"]
+            self.fav_only.active = bool(filters["favorites"])
+            self.new_only.active = bool(filters["new"])
+            self.sort_spinner.text = normalize_sort(self.settings.get("sort", SORT_DEFAULT))
+            for key, spinner in self.filter_spinners.items():
+                spinner.text = filters[key]
+        finally:
+            self._loading_filter_controls = False
+        self._update_filter_toggle_label()
+        self._set_filter_panel_open(bool(self.settings.get("more_filters", False)), persist=False)
+
+    def _reset_result_filters(self):
+        self.settings["filters"] = normalize_filter_settings({})
+        self.settings["sort"] = SORT_DEFAULT
+        self._sync_result_filter_controls()
+        self._save_settings()
+        self.refresh_results()
 
     def _check_row(self, text: str, key: str, parent: BoxLayout):
         row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(3))
@@ -729,42 +867,24 @@ class NornixApp(App):
         if not hasattr(self, "results_box"):
             return
         self.results_box.clear_widgets()
-        query = norm(self.result_filter.text) if hasattr(self, "result_filter") else ""
-        source = self.source_filter.text if hasattr(self, "source_filter") else "Alla källor"
-        mode = self.mode_filter.text if hasattr(self, "mode_filter") else "Alla arbetsplatser"
-        visible = []
-        for job in self.jobs:
-            if job.get("url") in self.hidden:
-                continue
-            if query and query not in norm(" ".join(str(job.get(k) or "") for k in ("title", "company", "place", "snippet"))):
-                continue
-            if source != "Alla källor" and job.get("source") != source:
-                continue
-            if self.fav_only.active and not job.get("fav"):
-                continue
-            if mode != "Alla arbetsplatser" and job.get("wm") != mode:
-                continue
-            if self.settings.get("match", {}).get("hide_excl", True) and (job.get("match") or {}).get("excl"):
-                continue
-            visible.append(job)
-        sort = self.sort_spinner.text
-        if sort == "Bäst match":
-            visible.sort(key=lambda j: (j.get("match") or {}).get("pct") if (j.get("match") or {}).get("pct") is not None else -1, reverse=True)
-        elif sort == "Arbetsgivare":
-            visible.sort(key=lambda j: norm(j.get("company")))
-        elif sort == "Titel":
-            visible.sort(key=lambda j: norm(j.get("title")))
-        elif sort == "Favoriter först":
-            visible.sort(key=lambda j: (not j.get("fav"), -(parse_when(j.get("date")) or datetime(1970, 1, 1)).timestamp()))
-        elif sort == "Sista ansökningsdag":
-            visible.sort(key=lambda j: (not bool((j.get("det") or {}).get("deadline")),
-                                        str((j.get("det") or {}).get("deadline") or "9999")))
-        else:
-            visible.sort(key=lambda j: parse_when(j.get("date")) or datetime.min, reverse=True)
+        visible, info = filter_and_sort_jobs(
+            self.jobs,
+            self.settings.get("filters", {}),
+            query=self.result_filter.text if hasattr(self, "result_filter") else "",
+            hidden_urls=self.hidden,
+            hide_excluded=bool(self.settings.get("match", {}).get("hide_excl", True)),
+            sort_by=self.sort_spinner.text if hasattr(self, "sort_spinner") else SORT_DEFAULT,
+        )
         self.filtered_jobs = visible
-        self.results_box.add_widget(label(f"{len(visible)} av {len(self.jobs)} annonser visas", 10, MUTED, 24))
+        summary = f"{len(visible)} av {len(self.jobs)} annonser visas"
+        if info.get("missing_details"):
+            summary += f" · {info['missing_details']} kunde inte bedömas på grund av saknade uppgifter"
+        self.results_box.add_widget(label(summary, 10, MUTED, 32))
         if not visible:
-            self.results_box.add_widget(label("Inga annonser matchar filtren. Prova fler sökord, en större plats eller återställ filtren.", 12, MUTED, 70))
+            self.results_box.add_widget(label(
+                "Inga annonser matchar filtren. Prova att lätta på något filter eller välj Återställ filter.",
+                12, MUTED, 70
+            ))
         for job in visible:
             self.results_box.add_widget(self._job_card(job, "search"))
 
@@ -1087,7 +1207,10 @@ class NornixApp(App):
         settings["strict"] = bool(self.strict_check.active) if hasattr(self, "strict_check") else settings.get("strict", True)
         settings["undated"] = bool(self.undated_check.active) if hasattr(self, "undated_check") else settings.get("undated", True)
         settings["remote_any"] = bool(self.remote_check.active) if hasattr(self, "remote_check") else settings.get("remote_any", False)
-        keys = ("titles", "sources2", "hours", "general", "strict", "undated", "remote_any", "kommuner", "match", "follow")
+        settings["filters"] = normalize_filter_settings(settings.get("filters", {}))
+        settings["sort"] = normalize_sort(settings.get("sort", SORT_DEFAULT))
+        keys = ("titles", "sources2", "hours", "general", "strict", "undated", "remote_any",
+                "kommuner", "match", "follow", "filters", "sort", "more_filters")
         return {key: settings.get(key) for key in keys}
 
     def apply_profile(self, name):
@@ -1098,7 +1221,10 @@ class NornixApp(App):
             return
         self.settings.update(profile)
         self.settings["profile"] = name
+        self.settings["filters"] = normalize_filter_settings(self.settings.get("filters", {}))
+        self.settings["sort"] = normalize_sort(self.settings.get("sort", SORT_DEFAULT))
         self._save_settings()
+        self._sync_result_filter_controls()
         self.query_input.text = "\n".join(k for k, v in self.settings.get("titles", {}).items() if v)
         self.hours_spinner.text = str(self.settings.get("hours", "48")) + " timmar"
         self.general_check.active = bool(self.settings.get("general"))
@@ -1110,6 +1236,7 @@ class NornixApp(App):
         self.source_summary.text = f'{len(self._enabled_sources())} källor valda'
         self.location_button.text = "📍 " + self._location_label()
         self.match_status.text = f"Profilen {name} är inläst."
+        self.refresh_results()
 
     def add_custom_page(self):
         name = TextInput(hint_text="Arbetsgivare / namn", multiline=False, size_hint_y=None, height=dp(42))
