@@ -5,12 +5,12 @@ package.name = nornix
 package.domain = se.cavemanix
 source.dir = .
 source.include_exts = py,kv,png,jpg,jpeg,json
-version = 0.4.2
+version = 0.4.3
 requirements = python3,kivy==2.3.2,requests,beautifulsoup4,pyjnius
 orientation = portrait
 fullscreen = 0
 
-android.permissions = INTERNET
+android.permissions = INTERNET, WRITE_EXTERNAL_STORAGE
 android.api = 36
 android.minapi = 24
 android.ndk = 28c
