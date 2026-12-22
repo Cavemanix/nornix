@@ -115,7 +115,7 @@ class ResultFilteringTests(unittest.TestCase):
                 emp="Vikariat", hours="Deltid", mode="Hybrid", match=45,
                 deadline="2026-12-27"),
             job(url="https://example.se/3", title="Rekryterare", new=True,
-                duration="Visstidsanställning", scope=[50, 75], match=65,
+                duration="Visstidsanställning", match=65,
                 deadline="2026-12-30"),
             job(url="https://example.se/4", title="Analytiker", new=False,
                 public=False, date_value="2026-12-20", deadline="", match=20),
