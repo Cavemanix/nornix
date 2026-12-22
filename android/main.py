@@ -1,14 +1,14 @@
-"""Nornix Android proof of concept.
-
-This is a separate Kivy UI. It deliberately does not import the desktop Tkinter UI.
-"""
-
+"""Nornix for Android — mobile-first companion to desktop Nornix 1.5."""
 from __future__ import annotations
 
 import os
+import re
 import threading
 import webbrowser
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import date, datetime, timedelta
 from typing import Any
+from urllib.parse import urlparse, urlunparse, parse_qsl, urlencode
 
 from kivy.app import App
 from kivy.clock import Clock
@@ -16,474 +16,977 @@ from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp, sp
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
+from kivy.uix.checkbox import CheckBox
 from kivy.uix.label import Label
+from kivy.uix.popup import Popup
 from kivy.uix.scrollview import ScrollView
+from kivy.uix.spinner import Spinner
 from kivy.uix.textinput import TextInput
 from kivy.utils import platform
 
-from nornix_mobile.api import parse_search_queries, search_jobs
-from nornix_mobile.models import normalize_job_record, create_tracker_entry, normalize_tracker_entry, TRACKING_STAGES
-from nornix_mobile.settings import load_settings, save_settings
-from nornix_mobile.storage import job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document
-from kivy.uix.popup import Popup
-from kivy.uix.spinner import Spinner
+from nornix_mobile.api import parse_search_queries
+from nornix_mobile.locations import COUNTY_NAMES, COUNTIES, ALL_MUNICIPALITIES, matches_selected_location
+from nornix_mobile.models import (
+    normalize_job_record, create_tracker_entry, normalize_tracker_entry, TRACKING_STAGES,
+)
+from nornix_mobile.settings import SOURCE_NAMES, load_settings, save_settings
+from nornix_mobile.sources import search_source, SOURCE_NOTICES
+from nornix_mobile.storage import (
+    job_key, load_saved_jobs, save_saved_jobs, load_json_document, save_json_document,
+)
 
 
-APP_VERSION = "0.3.0"
+APP_VERSION = "0.4.0"
 BG = (0.055, 0.067, 0.09, 1)
 SURFACE = (0.085, 0.105, 0.15, 1)
 CARD = (0.105, 0.13, 0.18, 1)
 ACCENT = (0.16, 0.38, 0.88, 1)
 TEXT = (0.94, 0.96, 1, 1)
 MUTED = (0.66, 0.71, 0.80, 1)
+GREEN = (0.12, 0.48, 0.34, 1)
+WARN = (0.58, 0.34, 0.10, 1)
 
 
-def _left_label(text: str, font_size: float = 14, color: tuple = TEXT, height: float = 34) -> Label:
-    label = Label(
-        text=text,
-        color=color,
-        font_size=sp(font_size),
-        halign="left",
-        valign="middle",
-        size_hint_y=None,
-        height=dp(height),
-    )
-    label.bind(size=lambda instance, size: setattr(instance, "text_size", (instance.width, None)))
-    return label
+def label(text: str, size: float = 13, color: tuple = TEXT, height: float = 34, bold: bool = False) -> Label:
+    widget = Label(text=str(text), color=color, font_size=sp(size), bold=bold,
+                   halign="left", valign="middle", size_hint_y=None, height=dp(height))
+    widget.bind(size=lambda obj, value: setattr(obj, "text_size", (obj.width, None)))
+    return widget
 
 
-def _button(text: str, background: tuple, font_size: int = 14) -> Button:
-    return Button(
-        text=text,
-        font_size=sp(font_size),
-        color=TEXT,
-        background_normal="",
-        background_down="",
-        background_color=background,
-        border=(0, 0, 0, 0),
-    )
+def button(text: str, background: tuple = SURFACE, size: int = 12) -> Button:
+    return Button(text=text, font_size=sp(size), color=TEXT, background_normal="",
+                  background_down="", background_color=background, border=(0, 0, 0, 0))
+
+
+def card_box(height: float = 120) -> BoxLayout:
+    box = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(height),
+                    padding=(dp(12), dp(9), dp(12), dp(9)), spacing=dp(4))
+    with box.canvas.before:
+        Color(*CARD)
+        box._bg = RoundedRectangle(pos=box.pos, size=box.size, radius=[dp(12)])
+    box.bind(pos=lambda obj, v: setattr(obj._bg, "pos", v),
+             size=lambda obj, v: setattr(obj._bg, "size", v))
+    return box
+
+
+def make_scroll() -> tuple[BoxLayout, ScrollView]:
+    content = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(9), padding=(0, dp(4), 0, dp(12)))
+    content.bind(minimum_height=content.setter("height"))
+    scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
+    scroll.add_widget(content)
+    return content, scroll
+
+
+def norm(value: Any) -> str:
+    return re.sub(r"\s+", " ", str(value or "").casefold().replace("-", " ").replace("/", " ")).strip()
+
+
+def parse_when(value: Any) -> datetime | None:
+    try:
+        raw = str(value or "").strip()
+        if not raw:
+            return None
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+        return parsed.astimezone().replace(tzinfo=None) if parsed.tzinfo else parsed
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def dedupe_key(job: dict[str, Any]) -> str:
+    url = str(job.get("url") or "").strip()
+    if url:
+        try:
+            parsed = urlparse(url)
+            blocked = {"fbclid", "gclid", "dclid", "msclkid", "trk", "trackingid"}
+            params = [(k, v) for k, v in parse_qsl(parsed.query, keep_blank_values=True)
+                      if not k.lower().startswith("utm_") and k.lower() not in blocked]
+            url = urlunparse((parsed.scheme.lower(), parsed.netloc.lower(), parsed.path.rstrip("/") or "/",
+                              "", urlencode(sorted(params)), ""))
+        except Exception:
+            url = url.split("#", 1)[0].rstrip("/")
+        return "url:" + url
+    return "job:" + "|".join(norm(job.get(k)) for k in ("title", "company", "place"))
+
+
+def work_mode(job: dict[str, Any]) -> str:
+    text = " ".join((str(job.get(k) or "") for k in ("title", "snippet", "tags"))) + " " + str((job.get("det") or {}).get("description") or "")
+    if re.search(r"helt på distans|100\s*%\s*remote|fully remote|remote work|distansjobb|arbeta helt hemifrån", text, re.I):
+        return "Distans"
+    if re.search(r"hybrid|delvis distans|distansarbete|på distans|hemifrån", text, re.I):
+        return "Hybrid"
+    return ""
+
+
+def match_score(job: dict[str, Any], config: dict[str, Any]) -> tuple[int | None, list[str]]:
+    text = norm(" ".join(str(job.get(k) or "") for k in ("title", "company", "place", "snippet", "tags"))
+                + " " + str((job.get("det") or {}).get("description") or ""))
+    wanted = [norm(x) for x in config.get("want", []) if norm(x)]
+    important = [norm(x) for x in config.get("key", []) if norm(x)]
+    excluded = [norm(x) for x in config.get("excl", []) if norm(x)]
+    if not (wanted or important or excluded):
+        return None, []
+    hits = sum(1 for word in wanted if word in text)
+    key_hits = sum(1 for word in important if word in text)
+    total = len(wanted) + len(important) * 2
+    score = round((hits + key_hits * 2) / total * 100) if total else None
+    return score, [word for word in excluded if word in text]
 
 
 class NornixApp(App):
     title = "Nornix"
 
-    def build(self) -> BoxLayout:
+    def build(self):
         self.saved_path = os.path.join(self.user_data_dir, "saved_jobs.json")
         self.settings_path = os.path.join(self.user_data_dir, "settings.json")
-        self.settings = load_settings(self.settings_path)
-        self.search_hours = str(self.settings.get("hours", "48"))
-        self.saved_jobs = [
-            normalized for item in load_saved_jobs(self.saved_path)
-            if (normalized := normalize_job_record(item)) is not None
-        ]
         self.tracker_path = os.path.join(self.user_data_dir, "tracker.json")
+        self.state_path = os.path.join(self.user_data_dir, "state.json")
+        self.settings = load_settings(self.settings_path)
+        self.jobs: list[dict[str, Any]] = []
+        self.saved_jobs = [j for x in load_saved_jobs(self.saved_path) if (j := normalize_job_record(x))]
         raw_tracker = load_json_document(self.tracker_path, [])
-        self.tracker = [
-            entry for item in (raw_tracker if isinstance(raw_tracker, list) else [])
-            if (entry := normalize_tracker_entry(item)) is not None
-        ]
+        self.tracker = [j for x in raw_tracker if (j := normalize_tracker_entry(x))] if isinstance(raw_tracker, list) else []
+        self.state = load_json_document(self.state_path, {})
+        if not isinstance(self.state, dict):
+            self.state = {}
+        self.hidden = set(self.state.get("hidden", []))
+        self.seen = dict(self.state.get("seen", {}))
+        self.searching = False
+        self.cancel_event = threading.Event()
         self.active_page = "search"
+        self.filtered_jobs: list[dict[str, Any]] = []
 
-        root = BoxLayout(
-            orientation="vertical",
-            padding=(dp(16), dp(14), dp(16), dp(12)),
-            spacing=dp(10),
-        )
+        root = BoxLayout(orientation="vertical", padding=(dp(12), dp(10), dp(12), dp(8)), spacing=dp(8))
         with root.canvas.before:
             Color(*BG)
-            self._root_background = RoundedRectangle(pos=root.pos, size=root.size, radius=[0])
-        root.bind(
-            pos=lambda widget, value: setattr(self._root_background, "pos", value),
-            size=lambda widget, value: setattr(self._root_background, "size", value),
-        )
+            self.root_bg = RoundedRectangle(pos=root.pos, size=root.size, radius=[0])
+        root.bind(pos=lambda obj, v: setattr(self.root_bg, "pos", v),
+                  size=lambda obj, v: setattr(self.root_bg, "size", v))
 
-        header = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        header.add_widget(Label(
-            text="NORNIX",
-            color=TEXT,
-            font_size=sp(23),
-            bold=True,
-            halign="left",
-            valign="middle",
-        ))
-        header.add_widget(Label(
-            text="v" + APP_VERSION,
-            color=MUTED,
-            font_size=sp(10),
-            size_hint_x=None,
-            width=dp(116),
-            halign="right",
-            valign="middle",
-        ))
-        root.add_widget(header)
+        top = BoxLayout(size_hint_y=None, height=dp(48), spacing=dp(8))
+        top.add_widget(label("NORNIX", 23, (0.64, 0.76, 1, 1), 42, True))
+        top.add_widget(label("Jobbsökning • v" + APP_VERSION, 10, MUTED, 42))
+        root.add_widget(top)
 
-        nav = BoxLayout(size_hint_y=None, height=dp(44), spacing=dp(8))
-        self.search_nav = _button("Sök jobb", ACCENT)
-        self.saved_nav = _button("Sparade", SURFACE)
-        self.tracker_nav = _button("Ansökningar", SURFACE)
-        self.tracker_nav.bind(on_release=lambda *_: self.show_page("tracker"))
-        self.search_nav.bind(on_release=lambda *_: self.show_page("search"))
-        self.saved_nav.bind(on_release=lambda *_: self.show_page("saved"))
-        nav.add_widget(self.search_nav)
-        nav.add_widget(self.saved_nav)
-        nav.add_widget(self.tracker_nav)
+        nav = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(5))
+        self.nav_buttons = {}
+        for page, title in (("search", "Sök"), ("saved", "Sparade"), ("tracker", "Ansök"), ("match", "Match"), ("settings", "Mer")):
+            b = button(title, SURFACE, 11)
+            b.bind(on_release=lambda _b, p=page: self.show_page(p))
+            nav.add_widget(b)
+            self.nav_buttons[page] = b
         root.add_widget(nav)
 
         self.content = BoxLayout(orientation="vertical")
-        self.search_view = self._build_search_view()
-        self.saved_view = self._build_saved_view()
-        self.tracker_view = self._build_tracker_view()
         root.add_widget(self.content)
-
+        self._build_search_page()
+        self._build_saved_page()
+        self._build_tracker_page()
+        self._build_match_page()
+        self._build_settings_page()
         self.show_page("search")
         return root
 
-    def _build_search_view(self) -> BoxLayout:
-        view = BoxLayout(orientation="vertical", spacing=dp(8))
-        view.add_widget(_left_label("Hitta jobb", 21, TEXT, 34))
-        view.add_widget(_left_label(
-            "Sök bland aktuella annonser från Arbetsförmedlingens öppna JobTech-API.",
-            12, MUTED, 42,
-        ))
+    def _page(self, heading: str, intro: str = ""):
+        page = BoxLayout(orientation="vertical", spacing=dp(8))
+        content, scroll = make_scroll()
+        content.add_widget(label(heading, 21, TEXT, 38, True))
+        if intro:
+            content.add_widget(label(intro, 11, MUTED, 44))
+        page.add_widget(scroll)
+        return page, content
 
-        search_row = BoxLayout(size_hint_y=None, height=dp(76), spacing=dp(8))
-        saved_titles = self.settings.get("titles", {})
-        initial_query = "\n".join(title for title, enabled in saved_titles.items() if enabled)
+    def _build_search_page(self):
+        self.search_page, body = self._page("Hitta nästa jobb", "Flera källor. En sökning. Alla dina annonser samlade i Nornix.")
+        profile_row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+        self.profile_spinner = Spinner(text=self.settings.get("profile", "(ingen profil)"),
+                                       values=["(ingen profil)"] + sorted(self.settings.get("profiles", {}).keys()),
+                                       size_hint_x=0.68, background_normal="", background_color=SURFACE, color=TEXT)
+        self.profile_spinner.bind(text=lambda _w, value: self.apply_profile(value))
+        save_profile = button("Spara profil", SURFACE, 10)
+        save_profile.bind(on_release=lambda *_: self.save_profile_popup())
+        profile_row.add_widget(self.profile_spinner)
+        profile_row.add_widget(save_profile)
+        body.add_widget(profile_row)
+
         self.query_input = TextInput(
-            text=initial_query,
-            hint_text="En jobbtitel per rad, eller flera separerade med komma",
-            multiline=True,
-            font_size=sp(14),
-            foreground_color=TEXT,
-            hint_text_color=MUTED,
-            cursor_color=ACCENT,
-            background_normal="",
-            background_active="",
-            background_color=SURFACE,
-            padding=(dp(12), dp(12)),
+            text="\n".join(k for k, enabled in self.settings.get("titles", {}).items() if enabled),
+            hint_text="Jobbtitlar – en per rad eller separerade med komma",
+            multiline=True, size_hint_y=None, height=dp(92), font_size=sp(14),
+            foreground_color=TEXT, hint_text_color=MUTED, cursor_color=ACCENT,
+            background_normal="", background_active="", background_color=SURFACE,
+            padding=(dp(12), dp(10)),
         )
-        self.search_button = _button("Sök", ACCENT, 14)
-        self.search_button.size_hint_x = None
-        self.search_button.width = dp(82)
+        body.add_widget(self.query_input)
+
+        options = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+        self.hours_spinner = Spinner(text=str(self.settings.get("hours", "48")) + " timmar",
+                                     values=["24 timmar", "48 timmar", "72 timmar", "168 timmar"],
+                                     background_normal="", background_color=SURFACE, color=TEXT)
+        self.hours_spinner.bind(text=lambda _w, value: self._set("hours", value.split()[0]))
+        place = button("📍 " + self._location_label(), SURFACE, 10)
+        place.bind(on_release=lambda *_: self.open_locations())
+        options.add_widget(self.hours_spinner)
+        options.add_widget(place)
+        self.location_button = place
+        body.add_widget(options)
+
+        toggles = BoxLayout(size_hint_y=None, height=dp(82), spacing=dp(4))
+        left = BoxLayout(orientation="vertical", spacing=dp(2))
+        right = BoxLayout(orientation="vertical", spacing=dp(2))
+        self.general_check = self._check_row("Sök alla jobb", "general", left)
+        self.strict_check = self._check_row("Titeln måste matcha", "strict", right)
+        self.undated_check = self._check_row("Tillåt okänt datum", "undated", left)
+        self.remote_check = self._check_row("Ta med distansjobb", "remote_any", right)
+        toggles.add_widget(left)
+        toggles.add_widget(right)
+        body.add_widget(toggles)
+
+        source_row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
+        source_info = label(f'{len(self._enabled_sources())} källor valda', 11, MUTED, 34)
+        self.source_summary = source_info
+        source_button = button("Välj källor", SURFACE, 11)
+        source_button.bind(on_release=lambda *_: self.show_page("settings"))
+        source_row.add_widget(source_info)
+        source_row.add_widget(source_button)
+        body.add_widget(source_row)
+
+        self.search_button = button("SÖK JOBB", ACCENT, 15)
+        self.search_button.size_hint_y = None
+        self.search_button.height = dp(48)
         self.search_button.bind(on_release=lambda *_: self.start_search())
-        search_row.add_widget(self.query_input)
-        search_row.add_widget(self.search_button)
-        view.add_widget(search_row)
+        body.add_widget(self.search_button)
+        self.search_status = label("Redo när du är det. Dina sökningar och inställningar sparas på mobilen.", 11, MUTED, 44)
+        body.add_widget(self.search_status)
 
-        period_row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
-        period_row.add_widget(_left_label("Publicerad senaste:", 11, MUTED, 32))
-        self.period_buttons: dict[str, Button] = {}
-        for hours, label in (("24", "24 h"), ("48", "48 h"), ("72", "72 h"), ("168", "7 d")):
-            period_button = _button(label, ACCENT if hours == self.search_hours else SURFACE, 11)
-            period_button.bind(on_release=lambda _button, value=hours: self.set_search_hours(value))
-            self.period_buttons[hours] = period_button
-            period_row.add_widget(period_button)
-        view.add_widget(period_row)
+        filter_label = label("RESULTAT", 11, (0.58, 0.67, 0.84, 1), 26, True)
+        body.add_widget(filter_label)
+        filter_row = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(5))
+        self.result_filter = TextInput(hint_text="Filtrera titel, företag, ort…", multiline=False,
+                                       font_size=sp(12), foreground_color=TEXT, hint_text_color=MUTED,
+                                       background_normal="", background_active="", background_color=SURFACE,
+                                       padding=(dp(8), dp(9)))
+        self.result_filter.bind(text=lambda *_: self.refresh_results())
+        self.sort_spinner = Spinner(text="Nyast först",
+                                     values=["Nyast först", "Bäst match", "Arbetsgivare", "Titel", "Favoriter först", "Sista ansökningsdag"],
+                                     background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
+        self.sort_spinner.bind(text=lambda *_: self.refresh_results())
+        filter_row.add_widget(self.result_filter)
+        filter_row.add_widget(self.sort_spinner)
+        body.add_widget(filter_row)
 
-        self.search_status = _left_label(
-            "Skriv en jobbtitel eller lämna fältet tomt för en bred sökning.",
-            11, MUTED, 32,
-        )
-        view.add_widget(self.search_status)
+        filter_row2 = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(6))
+        self.source_filter = Spinner(text="Alla källor", values=["Alla källor"] + list(SOURCE_NAMES),
+                                     background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
+        self.source_filter.bind(text=lambda *_: self.refresh_results())
+        self.fav_only = CheckBox(active=False, size_hint_x=None, width=dp(35))
+        self.fav_only.bind(active=lambda *_: self.refresh_results())
+        filter_row2.add_widget(self.source_filter)
+        filter_row2.add_widget(label("Följda", 10, MUTED, 34))
+        filter_row2.add_widget(self.fav_only)
+        self.mode_filter = Spinner(text="Alla arbetsplatser", values=["Alla arbetsplatser", "Distans", "Hybrid"],
+                                   background_normal="", background_color=SURFACE, color=TEXT, font_size=sp(10))
+        self.mode_filter.bind(text=lambda *_: self.refresh_results())
+        filter_row2.add_widget(self.mode_filter)
+        body.add_widget(filter_row2)
 
-        self.results_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
+        self.results_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
         self.results_box.bind(minimum_height=self.results_box.setter("height"))
-        self.results_scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
-        self.results_scroll.add_widget(self.results_box)
-        view.add_widget(self.results_scroll)
-        self._show_search_message("Dina sökresultat visas här.")
-        return view
+        body.add_widget(self.results_box)
+        self.results_box.add_widget(label("Dina sökresultat visas här.", 12, MUTED, 58))
+        self.search_scroll = self.search_page.children[0]
+        self.pages = {"search": self.search_page}
 
-    def _build_saved_view(self) -> BoxLayout:
-        view = BoxLayout(orientation="vertical", spacing=dp(8))
-        view.add_widget(_left_label("Sparade jobb", 21, TEXT, 34))
-        view.add_widget(_left_label(
-            "Sparade annonser lagras lokalt på den här enheten.",
-            12, MUTED, 32,
-        ))
-        self.saved_status = _left_label("", 11, MUTED, 28)
-        view.add_widget(self.saved_status)
-        self.saved_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
+    def _check_row(self, text: str, key: str, parent: BoxLayout):
+        row = BoxLayout(size_hint_y=None, height=dp(38), spacing=dp(3))
+        check = CheckBox(active=bool(self.settings.get(key, False)), size_hint_x=None, width=dp(34))
+        check.bind(active=lambda _w, value, k=key: self._set(k, bool(value)))
+        row.add_widget(check)
+        row.add_widget(label(text, 10, MUTED, 32))
+        parent.add_widget(row)
+        return check
+
+    def _build_saved_page(self):
+        self.saved_page, body = self._page("Sparade jobb", "Annonser du vill kunna återvända till.")
+        self.saved_status = label("", 11, MUTED, 28)
+        body.add_widget(self.saved_status)
+        self.saved_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
         self.saved_box.bind(minimum_height=self.saved_box.setter("height"))
-        scroll = ScrollView(do_scroll_x=False, bar_width=dp(3))
-        scroll.add_widget(self.saved_box)
-        view.add_widget(scroll)
-        self.refresh_saved_view()
-        return view
+        body.add_widget(self.saved_box)
+        self.pages["saved"] = self.saved_page
 
-    def show_page(self, page: str) -> None:
+    def _build_tracker_page(self):
+        self.tracker_page, body = self._page("Mina ansökningar", "Håll koll på processen från intresse till erbjudande.")
+        self.tracker_status = label("", 11, MUTED, 28)
+        body.add_widget(self.tracker_status)
+        self.tracker_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
+        self.tracker_box.bind(minimum_height=self.tracker_box.setter("height"))
+        body.add_widget(self.tracker_box)
+        self.pages["tracker"] = self.tracker_page
+
+    def _build_match_page(self):
+        self.match_page, body = self._page("Matchning & arbetsgivare", "Låt Nornix jämföra annonser mot det du faktiskt söker.")
+        self.want_input = self._text_area("Önskade kompetenser / ord", self.settings.get("match", {}).get("want", []))
+        self.key_input = self._text_area("Extra viktiga ord", self.settings.get("match", {}).get("key", []))
+        self.exclude_input = self._text_area("Uteslutna ord", self.settings.get("match", {}).get("excl", []))
+        for title, field in (("Önskade ord", self.want_input), ("Viktiga ord (dubbel vikt)", self.key_input), ("Uteslutna ord", self.exclude_input)):
+            body.add_widget(label(title, 12, TEXT, 26, True))
+            body.add_widget(field)
+        body.add_widget(label("Följ arbetsgivare", 12, TEXT, 26, True))
+        self.follow_input = self._text_area("Ett arbetsgivarnamn per rad", self.settings.get("follow", []))
+        body.add_widget(self.follow_input)
+        save = button("Spara matchning", ACCENT, 13)
+        save.size_hint_y = None
+        save.height = dp(44)
+        save.bind(on_release=lambda *_: self.save_match_settings())
+        body.add_widget(save)
+        self.match_status = label("", 11, MUTED, 32)
+        body.add_widget(self.match_status)
+        self.pages["match"] = self.match_page
+
+    def _text_area(self, hint: str, values: Any):
+        text = "\n".join(str(x) for x in values) if isinstance(values, list) else str(values or "")
+        return TextInput(text=text, hint_text=hint, multiline=True, size_hint_y=None, height=dp(76),
+                         font_size=sp(12), foreground_color=TEXT, hint_text_color=MUTED,
+                         background_normal="", background_active="", background_color=SURFACE,
+                         padding=(dp(10), dp(8)))
+
+    def _build_settings_page(self):
+        self.settings_page, body = self._page("Inställningar", "Välj sökkällor och lägg till arbetsgivares egna karriärsidor.")
+        body.add_widget(label("SÖKKÄLLOR", 11, (0.58, 0.67, 0.84, 1), 28, True))
+        self.source_checks = {}
+        for source in SOURCE_NAMES:
+            row = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(55), spacing=dp(1))
+            top = BoxLayout(size_hint_y=None, height=dp(30))
+            check = CheckBox(active=bool(self.settings.get("sources2", {}).get(source, False)),
+                             size_hint_x=None, width=dp(38))
+            check.bind(active=lambda _w, value, s=source: self.set_source(s, value))
+            top.add_widget(check)
+            top.add_widget(label(source, 12, TEXT, 28, True))
+            row.add_widget(top)
+            notice = SOURCE_NOTICES.get(source, self._source_info(source))
+            row.add_widget(label(notice, 9, MUTED, 26))
+            body.add_widget(row)
+            self.source_checks[source] = check
+
+        body.add_widget(label("EGNA JOBBSIDOR", 11, (0.58, 0.67, 0.84, 1), 30, True))
+        self.custom_status = label(self._custom_label(), 10, MUTED, 38)
+        body.add_widget(self.custom_status)
+        custom_buttons = BoxLayout(size_hint_y=None, height=dp(40), spacing=dp(6))
+        add_custom = button("＋ Lägg till sida", ACCENT, 11)
+        add_custom.bind(on_release=lambda *_: self.add_custom_page())
+        custom_buttons.add_widget(add_custom)
+        body.add_widget(custom_buttons)
+
+        hide_btn = button("Visa / återställ dolda annonser", SURFACE, 11)
+        hide_btn.size_hint_y = None
+        hide_btn.height = dp(42)
+        hide_btn.bind(on_release=lambda *_: self.show_hidden())
+        body.add_widget(hide_btn)
+        source_notes = (
+            "Källor som använder öppna API:er prioriteras. Webblistor hämtas försiktigt och cachas. "
+            "Nornix loggar inte in på jobbsajter. Jobbsafari och LinkedIn hämtas inte automatiskt i mobilversionen."
+        )
+        body.add_widget(label(source_notes, 10, MUTED, 72))
+        self.pages["settings"] = self.settings_page
+
+    def _source_info(self, source: str) -> str:
+        if source in {"Arbetsförmedlingen", "JobAd Links"}:
+            return "Öppet API – ingen inloggning behövs."
+        if source == "Offentliga jobb":
+            return "Offentliga arbetsgivare via Arbetsförmedlingens öppna API."
+        if source == "Distansjobb":
+            return "Publika distansflöden från RemoteOK, Arbeitnow, Jobicy och We Work Remotely."
+        if source == "Egna sidor":
+            return "Egna publika karriärsidor, RSS och stödda rekryteringssystem."
+        if source == "Ledigajobb":
+            return "Publik jobblista. Måttlig hämtning och cache används."
+        if source in {"Randstad", "Academic Work", "StudentConsulting", "Lernia", "Manpower", "Offentligajobb.se"}:
+            return "Publik webblista. Resultat kan vara begränsade eller kräva JavaScript."
+        return "Extra källa. Kan vara begränsad eller kräva en nyckel."
+
+    def _custom_label(self):
+        pages = self.settings.get("custom", [])
+        return f"{len(pages)} egna sidor sparade. Stöd finns för publika ATS-flöden, RSS och JobPosting-data."
+
+    def _enabled_sources(self):
+        return [s for s in SOURCE_NAMES if self.settings.get("sources2", {}).get(s, False)]
+
+    def _location_label(self):
+        selected = self.settings.get("kommuner", [])
+        if not selected:
+            return "Hela Sverige"
+        if len(selected) == 1:
+            return selected[0]
+        return f"{len(selected)} kommuner"
+
+    def _set(self, key: str, value: Any):
+        self.settings[key] = value
+        self._save_settings()
+
+    def _save_settings(self):
+        self.settings = save_settings(self.settings_path, self.settings)
+        self.source_summary.text = f'{len(self._enabled_sources())} källor valda' if hasattr(self, "source_summary") else ""
+        if hasattr(self, "location_button"):
+            self.location_button.text = "📍 " + self._location_label()
+
+    def set_source(self, source: str, enabled: bool):
+        sources = dict(self.settings.get("sources2", {}))
+        sources[source] = bool(enabled)
+        self.settings["sources2"] = sources
+        self._save_settings()
+        if source == "Jobbsafari" and enabled:
+            self._notice_popup("Jobbsafari", SOURCE_NOTICES["Jobbsafari"])
+        elif source in {"LinkedIn", "Indeed", "Jooble"} and enabled:
+            self._notice_popup(source, SOURCE_NOTICES[source])
+
+    def show_page(self, page: str):
         self.active_page = page
         self.content.clear_widgets()
-        self.content.add_widget({"search": self.search_view, "saved": self.saved_view, "tracker": self.tracker_view}[page])
-        self.tracker_nav.background_color = ACCENT if page == "tracker" else SURFACE
-        if page == "tracker":
-            self.refresh_tracker()
-        self.search_nav.background_color = ACCENT if page == "search" else SURFACE
-        self.saved_nav.background_color = ACCENT if page == "saved" else SURFACE
-        self.saved_nav.text = "Sparade (" + str(len(self.saved_jobs)) + ")"
+        self.content.add_widget(self.pages[page])
+        for key, nav in self.nav_buttons.items():
+            nav.background_color = ACCENT if key == page else SURFACE
         if page == "saved":
-            self.refresh_saved_view()
+            self.refresh_saved()
+        elif page == "tracker":
+            self.refresh_tracker()
+        elif page == "settings":
+            self.custom_status.text = self._custom_label()
+        elif page == "match":
+            cfg = self.settings.get("match", {})
+            self.match_status.text = f'{len(cfg.get("want", []))} önskade · {len(cfg.get("key", []))} viktiga · {len(cfg.get("excl", []))} uteslutna ord'
+        elif page == "search":
+            self.refresh_results()
 
-    def _show_search_message(self, message: str) -> None:
-        self.results_box.clear_widgets()
-        self.results_box.add_widget(_left_label(message, 13, MUTED, 64))
-
-    def set_search_hours(self, hours: str) -> None:
-        if hours not in {"24", "48", "72", "168"}:
+    def start_search(self):
+        if self.searching:
+            self.cancel_event.set()
+            self.search_status.text = "Avbryter efter pågående källanrop…"
             return
-        self.search_hours = hours
-        self.settings["hours"] = hours
-        self.settings = save_settings(self.settings_path, self.settings)
-        for value, button in self.period_buttons.items():
-            button.background_color = ACCENT if value == hours else SURFACE
-
-    def start_search(self) -> None:
-        raw_query = self.query_input.text.strip()
-        queries = parse_search_queries(raw_query)
-        if raw_query and queries:
-            self.settings["titles"] = {title: True for title in queries}
-            self.settings = save_settings(self.settings_path, self.settings)
+        queries = parse_search_queries(self.query_input.text)
+        if self.settings.get("general"):
+            queries = [""]
         if not queries:
             queries = [""]
-        self.search_button.disabled = True
-        self.search_status.text = (
-            f"Söker efter {len(queries)} jobbtitlar…" if len(queries) > 1
-            else "Söker efter annonser…"
-        )
-        self._show_search_message("Hämtar annonser från JobTech…")
-        threading.Thread(
-            target=self._search_worker,
-            args=(queries, int(self.search_hours)),
-            daemon=True,
-        ).start()
-
-    def _search_worker(self, queries: list[str], hours: int) -> None:
-        jobs: list[dict[str, Any]] = []
-        seen: set[str] = set()
-        errors: list[str] = []
-        days = max(1, hours // 24)
-        for query in queries:
-            try:
-                for job in search_jobs(query, days=days):
-                    key = job_key(job)
-                    if key not in seen:
-                        seen.add(key)
-                        jobs.append(job)
-            except Exception as exc:
-                errors.append(str(exc) or exc.__class__.__name__)
-        if not jobs and errors:
-            message = "; ".join(errors[:2])
-            Clock.schedule_once(lambda _dt, error=message: self._show_search_error(error), 0)
+        sources = self._enabled_sources()
+        if not sources:
+            self.search_status.text = "Välj minst en sökkälla under Mer → Inställningar."
             return
-        Clock.schedule_once(
-            lambda _dt, data=jobs, failures=errors: self._show_search_results(data, failures),
-            0,
-        )
-
-    def _show_search_results(
-        self,
-        jobs: list[dict[str, Any]],
-        errors: list[str] | None = None,
-    ) -> None:
-        self.search_button.disabled = False
-        count = len(jobs)
-        self.search_status.text = (
-            str(count) + (" annonser hämtade." if count != 1 else " annons hämtad.")
-            if count else "Inga annonser hittades i tidsintervallet."
-        )
-        if errors:
-            self.search_status.text += f" ({len(errors)} sökning(ar) misslyckades.)"
+        self.settings["titles"] = {q: True for q in queries if q}
+        self._save_settings()
+        self.searching = True
+        self.cancel_event.clear()
+        self.search_button.text = "AVBRYT SÖKNING"
+        self.search_button.background_color = WARN
+        self.search_status.text = f"Söker {len(queries)} sökord på {len(sources)} källor…"
         self.results_box.clear_widgets()
-        if not jobs:
-            self.results_box.add_widget(_left_label(
-                "Prova en bredare sökning eller ett annat sökord.",
-                13, MUTED, 64,
-            ))
+        self.results_box.add_widget(label("Hämtar annonser. Källor med långsamma svar kan ta lite längre tid.", 12, MUTED, 54))
+        snapshot = dict(self.settings)
+        threading.Thread(target=self._search_worker, args=(queries, sources, snapshot), daemon=True).start()
+
+    def _search_worker(self, queries, sources, settings):
+        jobs, errors = [], []
+        tasks = [(source, query) for source in sources for query in queries]
+        total = len(tasks)
+        done = 0
+        # A small worker pool avoids hammering any one host with many parallel
+        # requests while still allowing several different sources to respond.
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            future_map = {
+                pool.submit(search_source, source, query, settings): (source, query)
+                for source, query in tasks if source not in {"Jobbsafari", "LinkedIn", "Indeed"}
+            }
+            skipped = [source for source, query in tasks if source in {"Jobbsafari", "LinkedIn", "Indeed"}]
+            for source in sorted(set(skipped)):
+                if source in settings.get("sources2", {}) and settings["sources2"].get(source):
+                    errors.append(f"{source}: {SOURCE_NOTICES[source]}")
+            for future in as_completed(future_map):
+                if self.cancel_event.is_set():
+                    break
+                source, query = future_map[future]
+                try:
+                    jobs.extend(future.result())
+                except Exception as exc:
+                    errors.append(f"{source}: {str(exc)[:180]}")
+                done += 1
+                Clock.schedule_once(lambda _dt, d=done, n=total, s=source:
+                                    self._set_search_progress(d, n, s), 0)
+        if self.cancel_event.is_set():
+            errors.append("Sökningen avbröts. Resultat som redan hämtats visas.")
+        unique, seen = [], set()
+        for item in jobs:
+            key = dedupe_key(item)
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(item)
+        cutoff = datetime.now().astimezone() - timedelta(hours=int(settings.get("hours", 48)))
+        filtered = []
+        for item in unique:
+            if settings.get("strict") and not settings.get("general"):
+                query = item.get("query") or ""
+                # Search API already narrows results. Keep non-API results when
+                # at least one query token appears in title/tags/snippet.
+                if query:
+                    words = [x for x in norm(query).split() if len(x) > 2]
+                    hay = norm(" ".join((str(item.get("title") or ""), str(item.get("tags") or ""), str(item.get("snippet") or ""))))
+                    if words and not any(word in hay for word in words):
+                        continue
+            if not matches_selected_location(item, settings.get("kommuner", [])):
+                if not (settings.get("remote_any") and work_mode(item) == "Distans"):
+                    continue
+            published = parse_when(item.get("date"))
+            if not published and not settings.get("undated"):
+                continue
+            if published and published < cutoff.replace(tzinfo=None):
+                # HTML lists often publish day-only dates; compare calendar day.
+                if not item.get("date_only") or published.date() < cutoff.date():
+                    continue
+            item["wm"] = work_mode(item)
+            score, excluded = match_score(item, settings.get("match", {}))
+            item["match"] = {"pct": score, "excl": excluded}
+            company = norm(item.get("company"))
+            item["fav"] = bool(company and any(norm(x) and norm(x) in company for x in settings.get("follow", [])))
+            url = item.get("url") or dedupe_key(item)
+            previously_seen = url in self.seen
+            item["new"] = bool(self.seen) and not previously_seen
+            self.seen[url] = datetime.now().astimezone().isoformat(timespec="seconds")
+            filtered.append(item)
+        filtered.sort(key=lambda j: parse_when(j.get("date")) or datetime.min, reverse=True)
+        self.jobs = filtered
+        self.state["seen"] = dict(list(self.seen.items())[-6000:])
+        self._save_state()
+        Clock.schedule_once(lambda _dt, data=filtered, errs=errors, done=done, total=total:
+                            self._finish_search(data, errs, done, total), 0)
+
+    def _set_search_progress(self, done, total, source):
+        if self.searching:
+            self.search_status.text = f"Hämtar annonser… {done}/{total} sökningar klara (senast: {source})."
+
+    def _finish_search(self, jobs, errors, done, total):
+        self.searching = False
+        self.search_button.text = "SÖK JOBB"
+        self.search_button.background_color = ACCENT
+        self.search_status.text = f"{len(jobs)} unika annonser hittades från {len({x.get('source') for x in jobs})} källor."
+        if errors:
+            self.search_status.text += f" {len(errors)} källvarningar. Se detaljer."
+            self._notice_popup("Källstatus", "\n\n".join(errors[:10]))
+        self.refresh_results()
+
+    def refresh_results(self):
+        if not hasattr(self, "results_box"):
             return
+        self.results_box.clear_widgets()
+        jobs = list(self.jobs)
+        query = norm(self.result_filter.text) if hasattr(self, "result_filter") else ""
+        source = self.source_filter.text if hasattr(self, "source_filter") else "Alla källor"
+        mode = self.mode_filter.text if hasattr(self, "mode_filter") else "Alla arbetsplatser"
         for job in jobs:
-            self.results_box.add_widget(self._job_card(job, saved=False))
+            if job.get("url") in self.hidden:
+                continue
+            if query and query not in norm(" ".join(str(job.get(k) or "") for k in ("title", "company", "place", "snippet"))):
+                continue
+            if source != "Alla källor" and job.get("source") != source:
+                continue
+            if self.fav_only.active and not job.get("fav"):
+                continue
+            if mode != "Alla arbetsplatser" and job.get("wm") != mode:
+                continue
+            jobs_match = job.get("match") or {}
+            if self.settings.get("match", {}).get("hide_excl", True) and jobs_match.get("excl"):
+                continue
+            jobs.append if False else None
+        # Rebuild from the complete list without mutating it.
+        visible = []
+        for job in self.jobs:
+            if job.get("url") in self.hidden:
+                continue
+            if query and query not in norm(" ".join(str(job.get(k) or "") for k in ("title", "company", "place", "snippet"))):
+                continue
+            if source != "Alla källor" and job.get("source") != source:
+                continue
+            if self.fav_only.active and not job.get("fav"):
+                continue
+            if mode != "Alla arbetsplatser" and job.get("wm") != mode:
+                continue
+            if self.settings.get("match", {}).get("hide_excl", True) and (job.get("match") or {}).get("excl"):
+                continue
+            visible.append(job)
+        sort = self.sort_spinner.text
+        if sort == "Bäst match":
+            visible.sort(key=lambda j: (j.get("match") or {}).get("pct") if (j.get("match") or {}).get("pct") is not None else -1, reverse=True)
+        elif sort == "Arbetsgivare":
+            visible.sort(key=lambda j: norm(j.get("company")))
+        elif sort == "Titel":
+            visible.sort(key=lambda j: norm(j.get("title")))
+        elif sort == "Favoriter först":
+            visible.sort(key=lambda j: (not j.get("fav"), -(parse_when(j.get("date")) or datetime.min).timestamp()))
+        elif sort == "Sista ansökningsdag":
+            visible.sort(key=lambda j: (not bool((j.get("det") or {}).get("deadline")),
+                                        str((j.get("det") or {}).get("deadline") or "9999")))
+        else:
+            visible.sort(key=lambda j: parse_when(j.get("date")) or datetime.min, reverse=True)
+        self.filtered_jobs = visible
+        self.results_box.add_widget(label(f"{len(visible)} av {len(self.jobs)} annonser visas", 10, MUTED, 24))
+        if not visible:
+            self.results_box.add_widget(label("Inga annonser matchar filtren. Prova fler sökord, en större plats eller återställ filtren.", 12, MUTED, 70))
+        for job in visible:
+            self.results_box.add_widget(self._job_card(job, "search"))
 
-    def _show_search_error(self, message: str) -> None:
-        self.search_button.disabled = False
-        self.search_status.text = "Det gick inte att hämta annonser."
-        self._show_search_message("Kontrollera internetanslutningen och försök igen. " + message[:180])
-
-    def _job_card(self, job: dict[str, Any], saved: bool) -> BoxLayout:
-        card = BoxLayout(
-            orientation="vertical",
-            size_hint_y=None,
-            height=dp(166),
-            padding=(dp(12), dp(9), dp(12), dp(9)),
-            spacing=dp(3),
-        )
-        with card.canvas.before:
-            Color(*CARD)
-            background = RoundedRectangle(pos=card.pos, size=card.size, radius=[dp(10)])
-        card.bind(
-            pos=lambda widget, value, rect=background: setattr(rect, "pos", value),
-            size=lambda widget, value, rect=background: setattr(rect, "size", value),
-        )
-
-        card.add_widget(_left_label(str(job.get("title") or "Jobbannons"), 15, TEXT, 36))
-        meta = "  ·  ".join(
-            value for value in (
-                str(job.get("company") or ""),
-                str(job.get("place") or ""),
-                str(job.get("date") or job.get("published") or "Datum okänt"),
-            ) if value
-        )
-        card.add_widget(_left_label(meta, 10, MUTED, 28))
-        snippet = str(job.get("snippet") or "").strip()
-        card.add_widget(_left_label(snippet or "Öppna annonsen för mer information.", 10, MUTED, 38))
-
-        actions = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(8))
-        save_button = _button("Ta bort" if saved else "Spara", SURFACE, 11)
-        save_button.bind(on_release=lambda *_: self.toggle_saved(job))
-        open_button = _button("Detaljer", ACCENT, 11)
-        open_button.bind(on_release=lambda *_: self.show_details(job))
-        actions.add_widget(save_button)
-        actions.add_widget(open_button)
+    def _job_card(self, job: dict[str, Any], context: str):
+        card = card_box(174)
+        card.add_widget(label(job.get("title") or "Jobbannons", 14, TEXT, 34, True))
+        meta = " · ".join(x for x in (job.get("company"), job.get("place"), job.get("date") or "Datum okänt") if x)
+        card.add_widget(label(meta, 9, MUTED, 26))
+        chips = [job.get("source") or "Okänd källa"]
+        if job.get("new"): chips.append("NY")
+        if job.get("public"): chips.append("Offentlig")
+        if job.get("wm"): chips.append(job["wm"])
+        if job.get("fav"): chips.append("★ Följer")
+        match = (job.get("match") or {}).get("pct")
+        if match is not None: chips.append(f"Match {match}%")
+        if (job.get("match") or {}).get("excl"): chips.append("Uteslutet ord")
+        card.add_widget(label("  ·  ".join(chips), 9, (0.63, 0.75, 0.95, 1), 23))
+        card.add_widget(label((job.get("snippet") or "Öppna annonsen för mer information.")[:180], 9, MUTED, 30))
+        actions = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(5))
+        save = button("Sparad" if any(dedupe_key(x) == dedupe_key(job) for x in self.saved_jobs) else "Spara", SURFACE, 9)
+        save.bind(on_release=lambda *_: self.toggle_saved(job))
+        details = button("Läs mer", ACCENT, 10)
+        details.bind(on_release=lambda *_: self.show_details(job))
+        follow = button("★" if job.get("fav") else "☆", SURFACE, 12)
+        follow.bind(on_release=lambda *_: self.toggle_follow(job.get("company") or ""))
+        hide = button("Dölj", SURFACE, 9)
+        hide.bind(on_release=lambda *_: self.hide_job(job))
+        actions.add_widget(save); actions.add_widget(details); actions.add_widget(follow); actions.add_widget(hide)
         card.add_widget(actions)
         return card
 
-    def _build_tracker_view(self) -> BoxLayout:
-        view = BoxLayout(orientation="vertical", spacing=dp(8))
-        view.add_widget(_left_label("Ansökningar", 21, TEXT, 34))
-        view.add_widget(_left_label("Följ dina jobbansökningar och deras status.", 12, MUTED, 38))
-        self.tracker_status = _left_label("", 12, MUTED, 28)
-        view.add_widget(self.tracker_status)
-        self.tracker_box = BoxLayout(orientation="vertical", spacing=dp(9), size_hint_y=None)
-        self.tracker_box.bind(minimum_height=self.tracker_box.setter("height"))
+    def show_details(self, job):
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(7))
+        body.add_widget(label(job.get("title") or "Jobbannons", 17, TEXT, 48, True))
+        body.add_widget(label(" · ".join(x for x in (job.get("company"), job.get("place"), job.get("source")) if x), 10, MUTED, 40))
+        details = job.get("det") or {}
+        facts = []
+        for title, key in (("Publicerad", "date"), ("Sista ansökningsdag", "deadline"), ("Anställning", "emp"),
+                           ("Omfattning", "hours"), ("Lön", "salary"), ("Yrke", "occupation")):
+            value = job.get(key) if key == "date" else details.get(key)
+            if value:
+                facts.append(f"{title}: {value}")
+        if facts:
+            body.add_widget(label("\n".join(facts), 10, MUTED, min(90, 22 * len(facts))))
+        full_text = details.get("description") or job.get("snippet") or "Originalannonsen innehåller mer information."
         scroll = ScrollView(do_scroll_x=False)
-        scroll.add_widget(self.tracker_box)
-        view.add_widget(scroll)
-        return view
+        text = label(full_text, 12, TEXT, 280)
+        text.valign = "top"
+        scroll.add_widget(text)
+        body.add_widget(scroll)
+        popup = Popup(title="Annonsdetaljer", content=body, size_hint=(0.94, 0.9))
+        buttons = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(5))
+        track = button("Följ ansökan", SURFACE, 10)
+        track.bind(on_release=lambda *_: self.add_tracker(job, popup))
+        save = button("Spara", SURFACE, 10)
+        save.bind(on_release=lambda *_: self.toggle_saved(job))
+        open_ad = button("Öppna annons", ACCENT, 10)
+        open_ad.bind(on_release=lambda *_: self.open_job(job.get("url") or ""))
+        buttons.add_widget(track); buttons.add_widget(save); buttons.add_widget(open_ad)
+        body.add_widget(buttons)
+        popup.open()
 
-    def refresh_tracker(self) -> None:
+    def toggle_saved(self, job):
+        key = dedupe_key(job)
+        existing = next((x for x in self.saved_jobs if dedupe_key(x) == key), None)
+        if existing:
+            self.saved_jobs = [x for x in self.saved_jobs if dedupe_key(x) != key]
+            message = "Annonsen togs bort från sparade."
+        else:
+            self.saved_jobs.append(dict(job))
+            message = "Annonsen sparades."
+        save_saved_jobs(self.saved_path, self.saved_jobs)
+        if hasattr(self, "search_status") and self.active_page == "search":
+            self.search_status.text = message
+        self.refresh_results()
+        if self.active_page == "saved":
+            self.refresh_saved()
+
+    def refresh_saved(self):
+        self.saved_box.clear_widgets()
+        self.saved_status.text = f"{len(self.saved_jobs)} sparade annonser."
+        if not self.saved_jobs:
+            self.saved_box.add_widget(label("Inga sparade annonser ännu. Tryck på Spara på en annons.", 12, MUTED, 60))
+        for job in reversed(self.saved_jobs):
+            self.saved_box.add_widget(self._job_card(job, "saved"))
+
+    def add_tracker(self, job, popup=None):
+        key = job.get("url") or job.get("id") or f"{job.get('title')}|{job.get('company')}"
+        if not any(x.get("id") == key for x in self.tracker):
+            entry = create_tracker_entry(job)
+            entry["id"] = key
+            self.tracker.append(entry)
+            self._save_tracker()
+        if popup:
+            popup.dismiss()
+        self.show_page("tracker")
+
+    def refresh_tracker(self):
         self.tracker_box.clear_widgets()
         self.tracker_status.text = f"{len(self.tracker)} registrerade ansökningar."
         if not self.tracker:
-            self.tracker_box.add_widget(_left_label(
-                "Öppna en annons och välj Lägg till i ansökningar.", 13, MUTED, 70))
+            self.tracker_box.add_widget(label("Lägg till en annons från dess detaljvy för att följa ansökan.", 12, MUTED, 60))
         for entry in reversed(self.tracker):
-            row = BoxLayout(orientation="vertical", size_hint_y=None, height=dp(120), spacing=dp(4))
-            row.add_widget(_left_label(entry["title"], 15, TEXT, 32))
-            row.add_widget(_left_label(f'{entry["company"]}  ·  {entry["status"]}', 12, MUTED, 28))
-            button = _button("Ändra status", ACCENT, 12)
-            button.bind(on_release=lambda _button, item=entry: self.edit_tracker(item))
-            row.add_widget(button)
-            self.tracker_box.add_widget(row)
+            card = card_box(114)
+            card.add_widget(label(entry.get("title"), 13, TEXT, 30, True))
+            card.add_widget(label(" · ".join(x for x in (entry.get("company"), entry.get("place"), entry.get("status")) if x), 10, MUTED, 24))
+            row = BoxLayout(size_hint_y=None, height=dp(34), spacing=dp(5))
+            change = button("Ändra status / anteckning", ACCENT, 10)
+            change.bind(on_release=lambda *_ , item=entry: self.edit_tracker(item))
+            row.add_widget(change)
+            if entry.get("url"):
+                open_b = button("Öppna", SURFACE, 10)
+                open_b.bind(on_release=lambda *_ , url=entry["url"]: self.open_job(url))
+                row.add_widget(open_b)
+            card.add_widget(row)
+            self.tracker_box.add_widget(card)
 
-    def show_details(self, job: dict[str, Any]) -> None:
+    def edit_tracker(self, entry):
         body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        body.add_widget(_left_label(str(job.get("title") or "Jobbannons"), 18, TEXT, 52))
-        body.add_widget(_left_label(" · ".join(str(job.get(k) or "") for k in ("company", "place", "source") if job.get(k)), 12, MUTED, 40))
-        scroll = ScrollView(do_scroll_x=False)
-        description = Label(text=str((job.get("det") or {}).get("description") or job.get("snippet") or "Öppna annonsen för mer information."), color=TEXT,
-                            font_size=sp(14), size_hint_y=None, halign="left", valign="top")
-        description.bind(width=lambda w, v: setattr(w, "text_size", (v, None)))
-        description.bind(texture_size=lambda w, v: setattr(w, "height", v[1] + dp(12)))
-        scroll.add_widget(description)
-        body.add_widget(scroll)
-        popup = Popup(title="Annonsdetaljer", content=body, size_hint=(0.94, 0.85))
-        track = _button("Lägg till i ansökningar", SURFACE, 13)
-        track.size_hint_y = None
-        track.height = dp(44)
-        def add(*_):
-            key = job_key(job)
-            if not any(item["id"] == key for item in self.tracker):
-                entry = create_tracker_entry(job)
-                entry["id"] = key
-                self.tracker.append(entry)
-                save_json_document(self.tracker_path, self.tracker)
-            popup.dismiss()
-            self.show_page("tracker")
-        track.bind(on_release=add)
-        body.add_widget(track)
-        open_button = _button("Öppna originalannons", ACCENT, 13)
-        open_button.size_hint_y = None
-        open_button.height = dp(44)
-        open_button.bind(on_release=lambda *_: self.open_job(str(job.get("url") or "")))
-        body.add_widget(open_button)
-        popup.open()
-
-    def edit_tracker(self, entry: dict[str, Any]) -> None:
-        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
-        body.add_widget(_left_label(entry["title"], 16, TEXT, 38))
-        status = Spinner(text=entry["status"], values=TRACKING_STAGES, size_hint_y=None, height=dp(44))
-        body.add_widget(status)
-        notes = TextInput(text=entry.get("notes", ""), hint_text="Anteckningar", multiline=True)
-        body.add_widget(notes)
-        popup = Popup(title="Redigera ansökan", content=body, size_hint=(0.92, 0.7))
-        save = _button("Spara ändringar", ACCENT, 13)
-        save.size_hint_y = None
-        save.height = dp(44)
+        status = Spinner(text=entry.get("status", "Intressant"), values=TRACKING_STAGES,
+                         size_hint_y=None, height=dp(44), background_normal="", background_color=SURFACE, color=TEXT)
+        notes = TextInput(text=entry.get("notes", ""), hint_text="Anteckningar", multiline=True,
+                          font_size=sp(13), foreground_color=TEXT, background_normal="",
+                          background_color=SURFACE, size_hint_y=None, height=dp(110))
+        body.add_widget(label(entry.get("title"), 14, TEXT, 44, True))
+        body.add_widget(status); body.add_widget(notes)
+        popup = Popup(title="Ansökan", content=body, size_hint=(0.92, 0.62))
+        save = button("Spara", ACCENT, 13)
+        save.size_hint_y = None; save.height = dp(42)
         def commit(*_):
-            from datetime import date
-            if entry["status"] != status.text:
+            if status.text != entry.get("status"):
                 entry["status"] = status.text
                 entry.setdefault("log", []).append([date.today().isoformat(), status.text])
                 if status.text == "Ansökt" and not entry.get("applied"):
                     entry["applied"] = date.today().isoformat()
             entry["notes"] = notes.text
-            save_json_document(self.tracker_path, self.tracker)
-            popup.dismiss()
-            self.refresh_tracker()
+            self._save_tracker(); popup.dismiss(); self.refresh_tracker()
         save.bind(on_release=commit)
         body.add_widget(save)
         popup.open()
 
-    def toggle_saved(self, job: dict[str, Any]) -> None:
-        key = job_key(job)
-        existing = next((item for item in self.saved_jobs if job_key(item) == key), None)
-        if existing:
-            self.saved_jobs = [item for item in self.saved_jobs if job_key(item) != key]
-            message = "Annonsen togs bort från sparade jobb."
+    def _save_tracker(self):
+        save_json_document(self.tracker_path, self.tracker)
+
+    def toggle_follow(self, company):
+        company = str(company or "").strip()
+        if not company:
+            return
+        follow = list(self.settings.get("follow", []))
+        current = next((x for x in follow if norm(x) == norm(company)), None)
+        if current:
+            follow.remove(current)
         else:
-            self.saved_jobs.append(dict(job))
-            message = "Annonsen sparades på enheten."
-        save_saved_jobs(self.saved_path, self.saved_jobs)
-        self.saved_nav.text = "Sparade (" + str(len(self.saved_jobs)) + ")"
-        self.refresh_saved_view()
-        if self.active_page == "search":
-            self.search_status.text = message
+            follow.append(company)
+        self.settings["follow"] = follow
+        self._save_settings()
+        for item in self.jobs:
+            item["fav"] = any(norm(x) in norm(item.get("company")) for x in follow if norm(x))
+        self.refresh_results()
 
-    def refresh_saved_view(self) -> None:
-        if not hasattr(self, "saved_box"):
-            return
-        self.saved_box.clear_widgets()
-        count = len(self.saved_jobs)
-        self.saved_status.text = str(count) + (" sparade annonser." if count != 1 else " sparad annons.")
-        if not count:
-            self.saved_box.add_widget(_left_label(
-                "Du har inte sparat några jobb ännu. Tryck på Spara på en annons för att lägga till den här.",
-                13, MUTED, 76,
-            ))
-            return
-        for job in reversed(self.saved_jobs):
-            self.saved_box.add_widget(self._job_card(job, saved=True))
+    def hide_job(self, job):
+        url = job.get("url")
+        if url:
+            self.hidden.add(url)
+            self.state["hidden"] = sorted(self.hidden)
+            self._save_state()
+            self.refresh_results()
+            self.search_status.text = "Annonsen döljs. Du kan återställa den under Mer."
 
-    def open_job(self, url: str) -> None:
-        if not url:
-            self.search_status.text = "Den här annonsen saknar en länk."
+    def show_hidden(self):
+        hidden = sorted(self.hidden)
+        body = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
+        body.add_widget(label(f"{len(hidden)} dolda annonser", 15, TEXT, 32, True))
+        content, scroll = make_scroll()
+        for url in hidden:
+            row = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+            row.add_widget(label(url[:48], 9, MUTED, 38))
+            restore = button("Återställ", ACCENT, 9)
+            restore.bind(on_release=lambda _b, link=url: self.restore_hidden(link))
+            row.add_widget(restore)
+            content.add_widget(row)
+        if not hidden:
+            content.add_widget(label("Inga dolda annonser.", 12, MUTED, 50))
+        body.add_widget(scroll)
+        popup = Popup(title="Dolda annonser", content=body, size_hint=(0.94, 0.85))
+        self.hidden_popup = popup
+        popup.open()
+
+    def restore_hidden(self, url):
+        self.hidden.discard(url)
+        self.state["hidden"] = sorted(self.hidden)
+        self._save_state()
+        self.show_hidden_refresh()
+
+    def show_hidden_refresh(self):
+        if hasattr(self, "hidden_popup"):
+            self.hidden_popup.dismiss()
+        self.show_hidden()
+
+    def save_match_settings(self):
+        match = {
+            "want": self._split_lines(self.want_input.text),
+            "key": self._split_lines(self.key_input.text),
+            "excl": self._split_lines(self.exclude_input.text),
+            "hide_excl": True,
+        }
+        self.settings["match"] = match
+        self.settings["follow"] = self._split_lines(self.follow_input.text)
+        self._save_settings()
+        for job in self.jobs:
+            score, excluded = match_score(job, match)
+            job["match"] = {"pct": score, "excl": excluded}
+            job["fav"] = any(norm(x) in norm(job.get("company")) for x in self.settings["follow"] if norm(x))
+        self.match_status.text = f'{len(match["want"])} önskade · {len(match["key"])} viktiga · {len(match["excl"])} uteslutna ord · {len(self.settings["follow"])} följda arbetsgivare'
+        self.refresh_results()
+
+    def _split_lines(self, value):
+        return list(dict.fromkeys(x.strip() for line in str(value or "").replace(";", "\n").replace(",", "\n").splitlines() for x in [line] if x.strip()))
+
+    def save_profile_popup(self):
+        field = TextInput(hint_text="Profilnamn", multiline=False, size_hint_y=None, height=dp(44))
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        body.add_widget(label("Spara aktuella sökval som en profil", 13, TEXT, 36))
+        body.add_widget(field)
+        popup = Popup(title="Ny sökprofil", content=body, size_hint=(0.88, 0.35))
+        save = button("Spara profil", ACCENT, 12); save.size_hint_y = None; save.height = dp(42)
+        def commit(*_):
+            name = field.text.strip()[:40]
+            if not name:
+                return
+            profiles = dict(self.settings.get("profiles", {}))
+            profiles[name] = self.profile_data()
+            self.settings["profiles"] = profiles
+            self.settings["profile"] = name
+            self._save_settings()
+            self.profile_spinner.values = ["(ingen profil)"] + sorted(profiles)
+            self.profile_spinner.text = name
+            popup.dismiss()
+        save.bind(on_release=commit); body.add_widget(save); popup.open()
+
+    def profile_data(self):
+        keys = ("titles", "sources2", "hours", "general", "strict", "undated", "remote_any", "kommuner", "match", "follow")
+        return {key: self.settings.get(key) for key in keys}
+
+    def apply_profile(self, name):
+        if name == "(ingen profil)" or not hasattr(self, "query_input"):
+            return
+        profile = self.settings.get("profiles", {}).get(name)
+        if not isinstance(profile, dict):
+            return
+        self.settings.update(profile)
+        self.settings["profile"] = name
+        self._save_settings()
+        self.query_input.text = "\n".join(k for k, v in self.settings.get("titles", {}).items() if v)
+        self.hours_spinner.text = str(self.settings.get("hours", "48")) + " timmar"
+        self.general_check.active = bool(self.settings.get("general"))
+        self.strict_check.active = bool(self.settings.get("strict", True))
+        self.undated_check.active = bool(self.settings.get("undated", True))
+        self.remote_check.active = bool(self.settings.get("remote_any"))
+        for source, check in self.source_checks.items():
+            check.active = bool(self.settings.get("sources2", {}).get(source, False))
+        self.source_summary.text = f'{len(self._enabled_sources())} källor valda'
+        self.location_button.text = "📍 " + self._location_label()
+        self.match_status.text = f"Profilen {name} är inläst."
+
+    def add_custom_page(self):
+        name = TextInput(hint_text="Arbetsgivare / namn", multiline=False, size_hint_y=None, height=dp(42))
+        url = TextInput(hint_text="https://karriar.example.se/jobs", multiline=False, size_hint_y=None, height=dp(42))
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        body.add_widget(label("Lägg till en publik karriärsida eller ett ATS-flöde", 12, TEXT, 38))
+        body.add_widget(name); body.add_widget(url)
+        popup = Popup(title="Egen jobbsida", content=body, size_hint=(0.92, 0.42))
+        save = button("Lägg till", ACCENT, 12); save.size_hint_y = None; save.height = dp(42)
+        def commit(*_):
+            title, link = name.text.strip(), url.text.strip()
+            parsed = urlparse(link)
+            if not title or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+                return
+            pages = list(self.settings.get("custom", []))
+            if not any(x.get("url") == link for x in pages if isinstance(x, dict)):
+                pages.append({"name": title, "url": link})
+            self.settings["custom"] = pages
+            self.settings.setdefault("sources2", {})["Egna sidor"] = True
+            self._save_settings()
+            self.custom_status.text = self._custom_label()
+            self.source_checks["Egna sidor"].active = True
+            popup.dismiss()
+        save.bind(on_release=commit); body.add_widget(save); popup.open()
+
+    def open_locations(self):
+        body = BoxLayout(orientation="vertical", padding=dp(10), spacing=dp(6))
+        body.add_widget(label("Välj län och kommuner", 16, TEXT, 36, True))
+        selected = set(self.settings.get("kommuner", []))
+        county_spinner = Spinner(text=COUNTY_NAMES[0], values=COUNTY_NAMES, size_hint_y=None, height=dp(42),
+                                 background_normal="", background_color=SURFACE, color=TEXT)
+        body.add_widget(county_spinner)
+        content, scroll = make_scroll()
+        def rebuild(*_):
+            content.clear_widgets()
+            cities = COUNTIES[county_spinner.text][1].split(",")
+            all_row = BoxLayout(size_hint_y=None, height=dp(38))
+            all_button = button("Välj hela länet", SURFACE, 10)
+            all_button.bind(on_release=lambda *_: (selected.update(cities), rebuild()))
+            all_row.add_widget(all_button)
+            content.add_widget(all_row)
+            for city in cities:
+                row = BoxLayout(size_hint_y=None, height=dp(36), spacing=dp(6))
+                cb = CheckBox(active=city in selected, size_hint_x=None, width=dp(36))
+                cb.bind(active=lambda _w, value, c=city: selected.add(c) if value else selected.discard(c))
+                row.add_widget(cb); row.add_widget(label(city, 11, TEXT, 34))
+                content.add_widget(row)
+        county_spinner.bind(text=rebuild)
+        rebuild()
+        body.add_widget(scroll)
+        buttons = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(6))
+        clear = button("Hela Sverige", SURFACE, 10)
+        clear.bind(on_release=lambda *_: (selected.clear(), rebuild()))
+        done = button("Klar", ACCENT, 11)
+        buttons.add_widget(clear); buttons.add_widget(done); body.add_widget(buttons)
+        popup = Popup(title="Geografiskt område", content=body, size_hint=(0.94, 0.9))
+        def commit(*_):
+            self.settings["kommuner"] = sorted(selected)
+            self._save_settings()
+            popup.dismiss()
+        done.bind(on_release=commit)
+        popup.open()
+
+    def _notice_popup(self, title, message):
+        body = BoxLayout(orientation="vertical", padding=dp(12), spacing=dp(8))
+        body.add_widget(label(message, 11, TEXT, 150))
+        close = button("Stäng", ACCENT, 12); close.size_hint_y = None; close.height = dp(42)
+        popup = Popup(title=title, content=body, size_hint=(0.9, 0.5))
+        close.bind(on_release=lambda *_: popup.dismiss())
+        body.add_widget(close); popup.open()
+
+    def _save_state(self):
+        self.state["hidden"] = sorted(self.hidden)
+        save_json_document(self.state_path, self.state)
+
+    def open_job(self, url):
+        parsed = urlparse(str(url or ""))
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
             return
         try:
             if platform == "android":
                 from jnius import autoclass
-
-                intent_class = autoclass("android.content.Intent")
-                uri_class = autoclass("android.net.Uri")
-                activity_class = autoclass("org.kivy.android.PythonActivity")
-                intent = intent_class(intent_class.ACTION_VIEW, uri_class.parse(url))
-                activity_class.mActivity.startActivity(intent)
+                Intent = autoclass("android.content.Intent")
+                Uri = autoclass("android.net.Uri")
+                Activity = autoclass("org.kivy.android.PythonActivity")
+                intent = Intent(Intent.ACTION_VIEW, Uri.parse(url))
+                Activity.mActivity.startActivity(intent)
             else:
                 webbrowser.open(url)
-        except Exception:
-            self.search_status.text = "Kunde inte öppna annonslänken."
+        except Exception as exc:
+            self._notice_popup("Kunde inte öppna länken", str(exc)[:160])
 
-    def on_stop(self) -> None:
+    def on_stop(self):
         save_saved_jobs(self.saved_path, self.saved_jobs)
-
-
-if __name__ == "__main__":
-    NornixApp().run()
+        self._save_tracker()
+        self._save_state()
