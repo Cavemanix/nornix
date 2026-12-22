@@ -922,15 +922,21 @@ class NornixApp(App):
         body.add_widget(label(" · ".join(x for x in (job.get("company"), job.get("place"), job.get("source")) if x), 10, MUTED, 40))
         details = job.get("det") or {}
         facts = []
-        for title, key in (("Publicerad", "date"), ("Sista ansökningsdag", "deadline"), ("Anställning", "emp"),
+        for title, key in (("Publicerad", "date"), ("Sista ansökningsdag", "deadline"),
+                           ("Anställningsform", "emp"), ("Anställningstid", "duration"),
                            ("Omfattning", "hours"), ("Lön", "salary"), ("Yrke", "occupation")):
             value = job.get(key) if key == "date" else details.get(key)
             if value:
                 facts.append(f"{title}: {value}")
+        scope = details.get("scope")
+        if isinstance(scope, (list, tuple)) and len(scope) >= 2 and any(value is not None for value in scope[:2]):
+            low = scope[0] if scope[0] is not None else "?"
+            high = scope[1] if scope[1] is not None else "?"
+            facts.append(f"Tjänstgöringsgrad: {low}–{high} %")
         if details.get("source_credit"):
             facts.append(f"Källhänvisning: {details['source_credit']}")
         if facts:
-            body.add_widget(label("\n".join(facts), 10, MUTED, min(110, 22 * len(facts))))
+            body.add_widget(label("\n".join(facts), 10, MUTED, min(150, 22 * len(facts))))
         full_text = details.get("description") or job.get("snippet") or "Originalannonsen innehåller mer information."
         scroll = ScrollView(do_scroll_x=False)
         text = Label(text=str(full_text), color=TEXT, font_size=sp(12), size_hint_y=None,
