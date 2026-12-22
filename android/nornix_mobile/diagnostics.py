@@ -75,7 +75,7 @@ def configure_app_data_dir(path: str) -> None:
 
 
 def _android_device_info() -> str:
-    if not (sys.platform == "android" or os.environ.get("ANDROID_ARGUMENT")):
+    if not (sys.platform == "android" or os.environ.get("ANDROID_ARGUMENT") or os.environ.get("ANDROID_PRIVATE")):
         return f"Enhet: {host_platform.platform()}"
     try:
         from jnius import autoclass
