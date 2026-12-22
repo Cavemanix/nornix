@@ -1,8 +1,8 @@
 """Crash diagnostics for Nornix Android.
 
-Python exceptions are copied to the public Downloads/Nornix folder on Android
-10+ through MediaStore. A private faulthandler trace is also kept so a fatal
-Python/native signal can be exported on the next launch.
+Python exceptions are exported to Downloads/Nornix through MediaStore.
+A private fatal-signal trace and startup breadcrumbs are recovered on the
+next launch if Android terminates the process before Python can report.
 """
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ APP_VERSION = "0.4.3"
 _STAGE = "Diagnostikmodulen laddad"
 _EVENTS: list[str] = []
 _APP_DATA_DIR: Optional[str] = None
+_DIAGNOSTICS_DIR: Optional[str] = None
 _FAULT_HANDLE = None
 _ORIGINAL_EXCEPTHOOK = sys.excepthook
 _ORIGINAL_THREADING_EXCEPTHOOK = getattr(threading, "excepthook", None)
@@ -29,27 +30,48 @@ def _timestamp() -> str:
     return datetime.now(timezone.utc).astimezone().isoformat(timespec="seconds")
 
 
+def _private_dir() -> str:
+    global _DIAGNOSTICS_DIR
+    if _DIAGNOSTICS_DIR:
+        return _DIAGNOSTICS_DIR
+    android_private = os.environ.get("ANDROID_PRIVATE")
+    if android_private and os.path.isdir(android_private):
+        _DIAGNOSTICS_DIR = android_private
+    else:
+        _DIAGNOSTICS_DIR = tempfile.gettempdir()
+    return _DIAGNOSTICS_DIR
+
+
+def _write_session_state(status: str) -> None:
+    try:
+        folder = _private_dir()
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "Nornix_session_state.txt"), "w", encoding="utf-8") as handle:
+            handle.write(status)
+    except Exception:
+        pass
+
+
 def set_startup_stage(stage: str) -> None:
-    """Record the last known startup stage without touching external storage."""
+    """Record and persist the last known startup stage."""
     global _STAGE
     _STAGE = str(stage or "Okänt uppstartssteg")
-    _EVENTS.append(f"{_timestamp()} | {_STAGE}")
+    event = f"{_timestamp()} | {_STAGE}"
+    _EVENTS.append(event)
     del _EVENTS[:-40]
+    try:
+        folder = _private_dir()
+        os.makedirs(folder, exist_ok=True)
+        with open(os.path.join(folder, "Nornix_startup_trace.txt"), "a", encoding="utf-8") as handle:
+            handle.write(event + "\n")
+    except Exception:
+        pass
 
 
 def configure_app_data_dir(path: str) -> None:
     global _APP_DATA_DIR
     if path:
         _APP_DATA_DIR = str(path)
-
-
-def _private_dir() -> str:
-    if _APP_DATA_DIR:
-        return _APP_DATA_DIR
-    android_private = os.environ.get("ANDROID_PRIVATE")
-    if android_private and os.path.isdir(android_private):
-        return android_private
-    return tempfile.gettempdir()
 
 
 def _android_device_info() -> str:
@@ -126,22 +148,15 @@ def _write_downloads_mediastore(report: str) -> str:
 
 
 def _write_legacy_downloads(report: str) -> str:
-    """Best-effort fallback for Android 7–9 where scoped MediaStore is absent."""
+    """Best-effort fallback for Android 7–9."""
     from jnius import autoclass
+    from android.permissions import Permission, check_permission, request_permissions
 
-    BuildVersion = autoclass("android.os.Build$VERSION")
-    if int(BuildVersion.SDK_INT) >= 29:
-        raise RuntimeError("Den äldre lagringsvägen används bara före Android 10.")
-
-    try:
-        from android.permissions import Permission, check_permission, request_permissions
-        permission = Permission.WRITE_EXTERNAL_STORAGE
-        if not check_permission(permission):
-            request_permissions([permission])
-        if not check_permission(permission):
-            raise PermissionError("Lagringsbehörighet saknas ännu.")
-    except ImportError as exc:
-        raise RuntimeError("Androids behörighetsmodul är inte tillgänglig.") from exc
+    permission = Permission.WRITE_EXTERNAL_STORAGE
+    if not check_permission(permission):
+        request_permissions([permission])
+    if not check_permission(permission):
+        raise PermissionError("Behörighet till delad lagring saknas ännu.")
 
     Environment = autoclass("android.os.Environment")
     downloads = str(Environment.getExternalStoragePublicDirectory(
@@ -160,14 +175,11 @@ def _write_legacy_downloads(report: str) -> str:
 def _publish_to_downloads(report: str) -> str:
     if not (sys.platform == "android" or os.environ.get("ANDROID_ARGUMENT")):
         raise RuntimeError("Offentlig Android-lagring finns bara på Android.")
-    try:
-        from jnius import autoclass
-        BuildVersion = autoclass("android.os.Build$VERSION")
-        if int(BuildVersion.SDK_INT) >= 29:
-            return _write_downloads_mediastore(report)
-        return _write_legacy_downloads(report)
-    except Exception:
-        raise
+    from jnius import autoclass
+    BuildVersion = autoclass("android.os.Build$VERSION")
+    if int(BuildVersion.SDK_INT) >= 29:
+        return _write_downloads_mediastore(report)
+    return _write_legacy_downloads(report)
 
 
 def _render_report(reason: str, app_version: str = APP_VERSION,
@@ -199,29 +211,83 @@ def _render_report(reason: str, app_version: str = APP_VERSION,
     return "\n".join(lines)
 
 
+def _export_previous_unclean_session() -> None:
+    folder = _private_dir()
+    state_path = os.path.join(folder, "Nornix_session_state.txt")
+    trace_path = os.path.join(folder, "Nornix_fatal_trace.txt")
+    startup_path = os.path.join(folder, "Nornix_startup_trace.txt")
+    try:
+        with open(state_path, encoding="utf-8") as handle:
+            previous_state = handle.read().strip()
+    except Exception:
+        previous_state = ""
+    try:
+        with open(trace_path, encoding="utf-8") as handle:
+            fatal_trace = handle.read()
+    except Exception:
+        fatal_trace = ""
+    try:
+        with open(startup_path, encoding="utf-8") as handle:
+            previous_startup = handle.read()
+    except Exception:
+        previous_startup = ""
+
+    if previous_state == "RUNNING" or fatal_trace.strip():
+        reason = (
+            "Föregående körning avslutades utan att appen hann markera normal stängning. "
+            "Det kan bero på en krasch, tvångsavslut eller att Android avslutade processen. "
+            "Rapporten visar den senast sparade uppstartsfasen."
+        )
+        report = _render_report(reason, fatal_trace=fatal_trace)
+        report += "\n\nUPPSTARTSHISTORIK FRÅN FÖREGÅENDE KÖRNING\n" + (
+            previous_startup or "Ingen sparad uppstartshistorik."
+        )
+        try:
+            os.makedirs(folder, exist_ok=True)
+            with open(os.path.join(folder, "Nornix_previous_crash_report.txt"), "w", encoding="utf-8") as handle:
+                handle.write(report)
+        except Exception:
+            pass
+        try:
+            _publish_to_downloads(report)
+        except Exception:
+            pass
+
+    for path in (trace_path, startup_path):
+        try:
+            with open(path, "w", encoding="utf-8"):
+                pass
+        except Exception:
+            pass
+
+
 def write_crash_report(reason: str, app_version: str = APP_VERSION,
                        fatal_trace: str = "") -> str:
     """Save an internal copy and try to export a readable copy to Downloads."""
     report = _render_report(reason, app_version, fatal_trace)
-    internal_path = ""
-    try:
-        folder = _private_dir()
-        os.makedirs(folder, exist_ok=True)
-        internal_path = os.path.join(folder, "Nornix_crash_report.txt")
-        with open(internal_path, "w", encoding="utf-8") as handle:
-            handle.write(report)
-    except Exception:
-        internal_path = ""
+    internal_paths = []
+    for folder in dict.fromkeys(filter(None, (_private_dir(), _APP_DATA_DIR))):
+        try:
+            os.makedirs(folder, exist_ok=True)
+            internal_path = os.path.join(folder, "Nornix_crash_report.txt")
+            with open(internal_path, "w", encoding="utf-8") as handle:
+                handle.write(report)
+            internal_paths.append(internal_path)
+        except Exception:
+            pass
 
     try:
-        return _publish_to_downloads(report)
+        export_path = _publish_to_downloads(report)
+        _write_session_state("CRASH_REPORTED")
+        return export_path
     except Exception as exc:
-        if internal_path:
+        for internal_path in internal_paths:
             try:
                 with open(internal_path, "a", encoding="utf-8") as handle:
                     handle.write(f"\n\nExport till Hämtade filer misslyckades: {exc}\n")
             except Exception:
                 pass
+        _write_session_state("CRASH_REPORTED")
         return ""
 
 
@@ -247,7 +313,7 @@ def _handle_thread_exception(args) -> None:
 
 
 def _install_faulthandler() -> None:
-    """Keep a private fatal-signal trace that can be exported next time."""
+    """Keep a private fatal-signal trace that can be exported on next launch."""
     global _FAULT_HANDLE
     try:
         folder = _private_dir()
@@ -255,22 +321,10 @@ def _install_faulthandler() -> None:
         path = os.path.join(folder, "Nornix_fatal_trace.txt")
         handle = open(path, "a+", encoding="utf-8")
         handle.seek(0)
-        previous_trace = handle.read()
-        if previous_trace.strip():
-            # Export evidence left by a fatal signal in the previous process.
-            report = _render_report(
-                "Föregående process avslutades med en fatal signal eller interpreter-krasch.",
-                fatal_trace=previous_trace,
-            )
-            try:
-                _publish_to_downloads(report)
-            except Exception:
-                pass
-        handle.seek(0)
         handle.truncate(0)
         handle.flush()
         faulthandler.enable(file=handle, all_threads=True)
-        _FAULT_HANDLE = handle  # Keep it open for the lifetime of the process.
+        _FAULT_HANDLE = handle
     except Exception:
         _FAULT_HANDLE = None
 
@@ -284,6 +338,13 @@ def install_exception_hooks(app_version: str = APP_VERSION) -> None:
     _install_faulthandler()
 
 
+def mark_clean_shutdown() -> None:
+    """Mark the previous process as having exited through Kivy's normal hook."""
+    _write_session_state("CLEAN")
+
+
 def initialize_diagnostics(app_version: str = APP_VERSION) -> None:
+    _export_previous_unclean_session()
+    _write_session_state("RUNNING")
     install_exception_hooks(app_version)
     set_startup_stage("Python-starten har nått Nornix huvudmodul.")
