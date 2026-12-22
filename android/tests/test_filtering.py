@@ -23,6 +23,7 @@ TODAY = date(2026, 12, 22)
 def job(
     title="Administratör",
     *,
+    place="Uppsala",
     url="https://example.se/job/1",
     source="Arbetsförmedlingen",
     public=False,
@@ -41,7 +42,7 @@ def job(
     return {
         "title": title,
         "company": "Exempel AB",
-        "place": "Uppsala",
+        "place": place,
         "snippet": "Administrativ tjänst",
         "url": url,
         "source": source,
