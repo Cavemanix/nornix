@@ -90,7 +90,7 @@ jobs:
       - name: Check Python syntax
         working-directory: android
         run: |
-          python -m py_compile main.py nornix_mobile/__init__.py nornix_mobile/api.py nornix_mobile/models.py nornix_mobile/settings.py nornix_mobile/storage.py nornix_mobile/locations.py nornix_mobile/source_metadata.py nornix_mobile/sources.py
+          python -m py_compile main.py nornix_mobile/__init__.py nornix_mobile/api.py nornix_mobile/models.py nornix_mobile/settings.py nornix_mobile/storage.py nornix_mobile/locations.py nornix_mobile/source_metadata.py nornix_mobile/sources.py nornix_mobile/diagnostics.py
           python - <<'PY'
           from pathlib import Path
 
