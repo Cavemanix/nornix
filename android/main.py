@@ -684,8 +684,10 @@ class NornixApp(App):
             value = job.get(key) if key == "date" else details.get(key)
             if value:
                 facts.append(f"{title}: {value}")
+        if details.get("source_credit"):
+            facts.append(f"Källhänvisning: {details['source_credit']}")
         if facts:
-            body.add_widget(label("\n".join(facts), 10, MUTED, min(90, 22 * len(facts))))
+            body.add_widget(label("\n".join(facts), 10, MUTED, min(110, 22 * len(facts))))
         full_text = details.get("description") or job.get("snippet") or "Originalannonsen innehåller mer information."
         scroll = ScrollView(do_scroll_x=False)
         text = Label(text=str(full_text), color=TEXT, font_size=sp(12), size_hint_y=None,
@@ -702,7 +704,13 @@ class NornixApp(App):
         save.bind(on_release=lambda *_: self.toggle_saved(job))
         open_ad = button("Öppna annons", ACCENT, 10)
         open_ad.bind(on_release=lambda *_: self.open_job(job.get("url") or ""))
-        buttons.add_widget(track); buttons.add_widget(save); buttons.add_widget(open_ad)
+        buttons.add_widget(track); buttons.add_widget(save)
+        apply_url = details.get("apply_url")
+        if apply_url:
+            apply_button = button("Ansök", GREEN, 10)
+            apply_button.bind(on_release=lambda *_: self.open_job(apply_url))
+            buttons.add_widget(apply_button)
+        buttons.add_widget(open_ad)
         body.add_widget(buttons)
         popup.open()
 
