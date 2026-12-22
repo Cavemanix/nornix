@@ -1178,3 +1178,7 @@ class NornixApp(App):
         save_saved_jobs(self.saved_path, self.saved_jobs)
         self._save_tracker()
         self._save_state()
+
+
+if __name__ == "__main__":
+    NornixApp().run()
