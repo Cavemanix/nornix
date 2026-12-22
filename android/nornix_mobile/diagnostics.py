@@ -16,7 +16,7 @@ import traceback
 from datetime import datetime, timezone
 from typing import Optional
 
-APP_VERSION = "0.4.3"
+APP_VERSION = "0.5.0"
 _STAGE = "Diagnostikmodulen laddad"
 _EVENTS: list[str] = []
 _APP_DATA_DIR: Optional[str] = None
