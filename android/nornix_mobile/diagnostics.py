@@ -232,7 +232,7 @@ def _export_previous_unclean_session() -> None:
     except Exception:
         previous_startup = ""
 
-    if previous_state == "RUNNING" or fatal_trace.strip():
+    if previous_state in {"RUNNING", "REPORT_PENDING"} or fatal_trace.strip():
         reason = (
             "Föregående körning avslutades utan att appen hann markera normal stängning. "
             "Det kan bero på en krasch, tvångsavslut eller att Android avslutade processen. "
@@ -287,7 +287,7 @@ def write_crash_report(reason: str, app_version: str = APP_VERSION,
                     handle.write(f"\n\nExport till Hämtade filer misslyckades: {exc}\n")
             except Exception:
                 pass
-        _write_session_state("CRASH_REPORTED")
+        _write_session_state("REPORT_PENDING")
         return ""
 
 
