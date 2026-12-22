@@ -169,9 +169,9 @@ class NornixApp(App):
             )
             fallback = BoxLayout(orientation="vertical", padding=dp(18), spacing=dp(12))
             fallback.add_widget(Label(
-                text="Nornix kunde inte starta.\\n\\n"
+                text="Nornix kunde inte starta.\n\n"
                      + exc.__class__.__name__ + ": " + str(exc)[:500]
-                     + "\\n\\n" + report_message,
+                     + "\n\n" + report_message,
                 color=TEXT, font_size=sp(14), halign="left", valign="middle"
             ))
             return fallback
@@ -183,7 +183,7 @@ class NornixApp(App):
             configure_app_data_dir(self.user_data_dir)
             os.makedirs(self.user_data_dir, exist_ok=True)
             with open(os.path.join(self.user_data_dir, "startup_error.txt"), "a", encoding="utf-8") as handle:
-                handle.write("\\n\\n" + detail)
+                handle.write("\n\n" + detail)
         except Exception:
             pass
         write_crash_report(detail, APP_VERSION)
