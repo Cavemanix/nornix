@@ -438,7 +438,8 @@ class NornixApp(App):
         if hasattr(self, "jooble_key_input"):
             self.settings["jooble_key"] = self.jooble_key_input.text.strip()
         self.settings = save_settings(self.settings_path, self.settings)
-        self.source_summary.text = f'{len(self._enabled_sources())} källor valda' if hasattr(self, "source_summary") else ""
+        if hasattr(self, "source_summary"):
+            self.source_summary.text = f'{len(self._enabled_sources())} källor valda'
         if hasattr(self, "location_button"):
             self.location_button.text = "📍 " + self._location_label()
 
@@ -532,6 +533,9 @@ class NornixApp(App):
                                     self._set_search_progress(d, n, s), 0)
         if self.cancel_event.is_set():
             errors.append("Sökningen avbröts. Resultat som redan hämtats visas.")
+        # Keep desktop Nornix source priority before removing duplicate ads.
+        priority = {name: index for index, name in enumerate(SOURCE_NAMES)}
+        jobs.sort(key=lambda item: priority.get(item.get("source"), len(priority)))
         unique, seen = [], set()
         for item in jobs:
             key = dedupe_key(item)
@@ -547,9 +551,15 @@ class NornixApp(App):
                 # Search API already narrows results. Keep non-API results when
                 # at least one query token appears in title/tags/snippet.
                 if query:
-                    words = [x for x in norm(query).split() if len(x) > 2]
-                    hay = norm(" ".join((str(item.get("title") or ""), str(item.get("tags") or ""), str(item.get("snippet") or ""))))
-                    if words and not any(word in hay for word in words):
+                    stems = {
+                        "rekryterare": "rekryter",
+                        "hr generalist": "hr generalist",
+                        "hr administratör": "hr administratör",
+                        "hr koordinator": "hr koordinator",
+                    }
+                    needle = stems.get(norm(query), norm(query))
+                    hay = norm(" ".join((str(item.get("title") or ""), str(item.get("tags") or ""))))
+                    if needle and needle not in hay:
                         continue
             if not matches_selected_location(item, settings.get("kommuner", [])):
                 if not (settings.get("remote_any") and work_mode(item) == "Distans"):
@@ -678,8 +688,10 @@ class NornixApp(App):
             body.add_widget(label("\n".join(facts), 10, MUTED, min(90, 22 * len(facts))))
         full_text = details.get("description") or job.get("snippet") or "Originalannonsen innehåller mer information."
         scroll = ScrollView(do_scroll_x=False)
-        text = label(full_text, 12, TEXT, 280)
-        text.valign = "top"
+        text = Label(text=str(full_text), color=TEXT, font_size=sp(12), size_hint_y=None,
+                     halign="left", valign="top")
+        text.bind(width=lambda widget, value: setattr(widget, "text_size", (value, None)))
+        text.bind(texture_size=lambda widget, value: setattr(widget, "height", value[1] + dp(18)))
         scroll.add_widget(text)
         body.add_widget(scroll)
         popup = Popup(title="Annonsdetaljer", content=body, size_hint=(0.94, 0.9))
@@ -873,8 +885,17 @@ class NornixApp(App):
         save.bind(on_release=commit); body.add_widget(save); popup.open()
 
     def profile_data(self):
+        queries = parse_search_queries(self.query_input.text) if hasattr(self, "query_input") else []
+        settings = dict(self.settings)
+        settings["titles"] = {title: True for title in queries}
+        settings["hours"] = self.hours_spinner.text.split()[0] if hasattr(self, "hours_spinner") else settings.get("hours", "48")
+        settings["sources2"] = {name: bool(check.active) for name, check in getattr(self, "source_checks", {}).items()} or settings.get("sources2", {})
+        settings["general"] = bool(self.general_check.active) if hasattr(self, "general_check") else settings.get("general", False)
+        settings["strict"] = bool(self.strict_check.active) if hasattr(self, "strict_check") else settings.get("strict", True)
+        settings["undated"] = bool(self.undated_check.active) if hasattr(self, "undated_check") else settings.get("undated", True)
+        settings["remote_any"] = bool(self.remote_check.active) if hasattr(self, "remote_check") else settings.get("remote_any", False)
         keys = ("titles", "sources2", "hours", "general", "strict", "undated", "remote_any", "kommuner", "match", "follow")
-        return {key: self.settings.get(key) for key in keys}
+        return {key: settings.get(key) for key in keys}
 
     def apply_profile(self, name):
         if name == "(ingen profil)" or not hasattr(self, "query_input"):
