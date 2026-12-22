@@ -650,7 +650,8 @@ def _custom_pages(settings):
 
 def search_source(source, query, settings):
     """Fetch one source group for one job-title query."""
-    key = (source, query.casefold(), tuple(sorted(settings.get("kommuner", []))), int(settings.get("hours",48)),\n           str(settings.get("jooble_key", "")), tuple((x.get("url", "") for x in settings.get("custom", []) if isinstance(x, dict))))
+    key = (source, query.casefold(), tuple(sorted(settings.get("kommuner", []))), int(settings.get("hours",48)),
+           str(settings.get("jooble_key", "")), tuple((x.get("url", "") for x in settings.get("custom", []) if isinstance(x, dict))))
     def load():
         if source == "Arbetsförmedlingen":
             return _jobtech(query, settings, False)
