@@ -78,6 +78,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "home": None,
     "custom": [],
     "contact": "",
+    "jooble_key": "",
     "auto": False,
     "transit": False,
     "remote_any": False,
@@ -152,6 +153,7 @@ def normalize_settings(value: Any) -> dict[str, Any]:
     result["appearance_mode"] = result.get("appearance_mode") if result.get("appearance_mode") in {"dark", "light"} else "dark"
     result["lang"] = result.get("lang") if result.get("lang") in {"sv", "en"} else "sv"
     result["contact"] = str(result.get("contact") or "")
+    result["jooble_key"] = str(result.get("jooble_key") or "")
     result["custom"] = result.get("custom") if isinstance(result.get("custom"), list) else []
     result["profiles"] = dict(result.get("profiles")) if isinstance(result.get("profiles"), Mapping) else {}
     result["profile"] = str(result.get("profile") or "(ingen profil)")
