@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+import traceback
 from collections import Counter
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -15,6 +16,7 @@ from kivy.app import App
 from kivy.clock import Clock
 from kivy.graphics import Color, RoundedRectangle
 from kivy.metrics import dp, sp
+from kivy.logger import Logger
 from kivy.uix.boxlayout import BoxLayout
 from kivy.uix.button import Button
 from kivy.uix.checkbox import CheckBox
@@ -138,6 +140,36 @@ class NornixApp(App):
     title = "Nornix"
 
     def build(self):
+        try:
+            return self._build_app()
+        except Exception as exc:
+            detail = traceback.format_exc()
+            Logger.error("Nornix startup failed: " + detail)
+            try:
+                os.makedirs(self.user_data_dir, exist_ok=True)
+                with open(os.path.join(self.user_data_dir, "startup_error.txt"), "w", encoding="utf-8") as handle:
+                    handle.write(detail)
+            except Exception:
+                pass
+            fallback = BoxLayout(orientation="vertical", padding=dp(18), spacing=dp(12))
+            fallback.add_widget(Label(
+                text="Nornix kunde inte starta.\n\n"
+                     + exc.__class__.__name__ + ": " + str(exc)[:500]
+                     + "\n\nEn fellogg har sparats i appens data.",
+                color=TEXT, font_size=sp(14), halign="left", valign="middle"
+            ))
+            return fallback
+
+    def _record_startup_error(self, detail: str):
+        Logger.error("Nornix page error: " + detail)
+        try:
+            os.makedirs(self.user_data_dir, exist_ok=True)
+            with open(os.path.join(self.user_data_dir, "startup_error.txt"), "a", encoding="utf-8") as handle:
+                handle.write("\n\n" + detail)
+        except Exception:
+            pass
+
+    def _build_app(self):
         self.saved_path = os.path.join(self.user_data_dir, "saved_jobs.json")
         self.settings_path = os.path.join(self.user_data_dir, "settings.json")
         self.tracker_path = os.path.join(self.user_data_dir, "tracker.json")
@@ -150,8 +182,10 @@ class NornixApp(App):
         self.state = load_json_document(self.state_path, {})
         if not isinstance(self.state, dict):
             self.state = {}
-        self.hidden = set(self.state.get("hidden", []))
-        self.seen = dict(self.state.get("seen", {}))
+        raw_hidden = self.state.get("hidden", [])
+        raw_seen = self.state.get("seen", {})
+        self.hidden = set(str(item) for item in raw_hidden if item) if isinstance(raw_hidden, (list, tuple, set)) else set()
+        self.seen = dict(raw_seen) if isinstance(raw_seen, dict) else {}
         self.searching = False
         self.cancel_event = threading.Event()
         self.active_page = "search"
@@ -180,12 +214,18 @@ class NornixApp(App):
 
         self.content = BoxLayout(orientation="vertical")
         root.add_widget(self.content)
+        self.page_builders = {
+            "search": self._build_search_page,
+            "saved": self._build_saved_page,
+            "tracker": self._build_tracker_page,
+            "match": self._build_match_page,
+            "radar": self._build_radar_page,
+            "settings": self._build_settings_page,
+        }
+        self.pages = {}
+        # Build only the first screen at startup. Other views are created when
+        # opened, reducing startup memory and isolating optional widgets.
         self._build_search_page()
-        self._build_saved_page()
-        self._build_tracker_page()
-        self._build_match_page()
-        self._build_radar_page()
-        self._build_settings_page()
         self.show_page("search")
         return root
 
@@ -492,6 +532,16 @@ class NornixApp(App):
             self._notice_popup(source, SOURCE_NOTICES[source])
 
     def show_page(self, page: str):
+        if page not in self.pages:
+            builder = self.page_builders.get(page)
+            if builder is None:
+                return
+            try:
+                builder()
+            except Exception:
+                self._record_startup_error(traceback.format_exc())
+                self._notice_popup("Kunde inte öppna sidan", "Sidan kunde inte laddas. En fellogg har sparats i appens data.")
+                return
         self.active_page = page
         self.content.clear_widgets()
         self.content.add_widget(self.pages[page])
@@ -1017,7 +1067,7 @@ class NornixApp(App):
         self.strict_check.active = bool(self.settings.get("strict", True))
         self.undated_check.active = bool(self.settings.get("undated", True))
         self.remote_check.active = bool(self.settings.get("remote_any"))
-        for source, check in self.source_checks.items():
+        for source, check in getattr(self, "source_checks", {}).items():
             check.active = bool(self.settings.get("sources2", {}).get(source, False))
         self.source_summary.text = f'{len(self._enabled_sources())} källor valda'
         self.location_button.text = "📍 " + self._location_label()
