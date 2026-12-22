@@ -112,7 +112,7 @@ def dedupe_key(job: dict[str, Any]) -> str:
 
 def work_mode(job: dict[str, Any]) -> str:
     text = " ".join((str(job.get(k) or "") for k in ("title", "snippet", "tags"))) + " " + str((job.get("det") or {}).get("description") or "")
-    if re.search(r"helt på distans|100\s*%\s*remote|fully remote|remote work|distansjobb|arbeta helt hemifrån", text, re.I):
+    if re.search(r"helt på distans|100\s*%\s*remote|fully remote|remote work|distansjobb|arbeta helt hemifrån|\bremote\b", text, re.I):
         return "Distans"
     if re.search(r"hybrid|delvis distans|distansarbete|på distans|hemifrån", text, re.I):
         return "Hybrid"
