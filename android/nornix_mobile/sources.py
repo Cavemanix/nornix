@@ -465,6 +465,48 @@ def _remote_jobs(query):
                     tags="remote", det={"description": desc_text[:8000], "source_credit": credit})
         if item:
             output.append(item)
+    # Himalayas API keeps a canonical listing URL and a separate applicationLink.
+    try:
+        payload = _get("https://himalayas.app/jobs/api/search",
+                       {"country": "SE", "sort": "recent", "ai_training": "hide"},
+                       source="Himalayas").json()
+        for hit in payload.get("jobs", []) if isinstance(payload, dict) else []:
+            apply_url = hit.get("applicationLink")
+            if not apply_url:
+                continue
+            place = _text(hit.get("locationRestrictions") or "Worldwide")
+            if place and not re.search(r"worldwide|anywhere|global|europe|emea|\\beu\\b|sweden|sverige|nordic|scandinavia|remote", place, re.I):
+                continue
+            expiry = _date(hit.get("expiryDate"))
+            if expiry:
+                try:
+                    parsed_expiry = datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+                    now = datetime.now(parsed_expiry.tzinfo) if parsed_expiry.tzinfo else datetime.now()
+                    if parsed_expiry <= now:
+                        continue
+                except ValueError:
+                    pass
+            description = BeautifulSoup(_text(hit.get("description") or hit.get("excerpt")), "html.parser").get_text(" ", strip=True)
+            guid = hit.get("guid") or apply_url
+            canonical = guid if str(guid).startswith(("http://", "https://")) else urljoin("https://himalayas.app/", str(guid).lstrip("/"))
+            if query and not any(word in norm for word in []):
+                pass
+            if query:
+                haystack = (str(hit.get("title") or "") + " " + description).casefold()
+                words = [word for word in re.split(r"\\s+", query.casefold()) if len(word) > 3]
+                if words and not any(word in haystack for word in words):
+                    continue
+            tags = _text(hit.get("categories")) + " " + _text(hit.get("employmentType"))
+            item = _job(hit.get("title"), hit.get("companyName"), place, hit.get("pubDate"),
+                        canonical, "Distansjobb", description, tags="remote " + tags,
+                        det={"description": description[:8000], "deadline": expiry,
+                             "source_credit": "Himalayas", "apply_url": apply_url,
+                             "source_guid": guid})
+            if item:
+                output.append(item)
+    except Exception:
+        # Keep the other independent remote feeds even when Himalayas is unavailable.
+        pass
     return output
 
 
