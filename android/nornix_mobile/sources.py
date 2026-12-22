@@ -461,60 +461,186 @@ def _remote_jobs(query):
     return output
 
 
+def _xml_jobs(text, name, base):
+    root = ET.fromstring(text)
+    output = []
+    for node in root.iter():
+        if node.tag.split("}")[-1].lower() not in {"item", "entry"}:
+            continue
+        fields = {}
+        for child in node:
+            key = child.tag.split("}")[-1].lower()
+            fields.setdefault(key, (child.text or "").strip())
+            if key == "link" and not fields[key]:
+                fields[key] = child.get("href", "")
+        link_node = next((child for child in node if child.tag.split("}")[-1].lower() == "link"), None)
+        link = fields.get("link") or (link_node.get("href", "") if link_node is not None else "")
+        description = BeautifulSoup(fields.get("description", "") or fields.get("summary", ""), "html.parser").get_text(" ", strip=True)
+        item = _job(fields.get("title"), name, fields.get("region") or fields.get("location") or "",
+                    fields.get("pubdate") or fields.get("published") or fields.get("updated"),
+                    urljoin(base, link), "Egna sidor", description,
+                    det={"description": description[:8000]})
+        if item:
+            output.append(item)
+    return output
+
+
+def _custom_ats(name, url):
+    parsed = urlparse(url)
+    host = parsed.netloc.lower().split(":")[0]
+    parts = [part for part in parsed.path.strip("/").split("/") if part]
+    if host in {"jobs.lever.co", "jobs.eu.lever.co"} and parts:
+        data = _get(f"https://api.lever.co/v0/postings/{parts[0]}", {"mode": "json"}, source=name).json()
+        output = []
+        for hit in data:
+            categories = hit.get("categories") or {}
+            description = hit.get("descriptionPlain") or ""
+            item = _job(hit.get("text"), name, categories.get("location") or _text(categories.get("allLocations")),
+                        hit.get("createdAt"), hit.get("hostedUrl") or hit.get("applyUrl"), "Egna sidor",
+                        description, det={"description": description[:8000]}, tags=categories.get("commitment", ""))
+            if item: output.append(item)
+        return output
+
+    if host in {"boards.greenhouse.io", "job-boards.greenhouse.io"} and parts:
+        data = _get(f"https://boards-api.greenhouse.io/v1/boards/{parts[0]}/jobs",
+                    {"content": "true"}, source=name).json()
+        output = []
+        for hit in data.get("jobs", []):
+            description = BeautifulSoup(hit.get("content") or "", "html.parser").get_text(" ", strip=True)
+            item = _job(hit.get("title"), name, (hit.get("location") or {}).get("name"),
+                        hit.get("updated_at"), hit.get("absolute_url"), "Egna sidor",
+                        description, det={"description": description[:8000]})
+            if item: output.append(item)
+        return output
+
+    if ("ashbyhq.com" in host or host == "jobs.ashbyhq.com") and parts:
+        slug = parts[0]
+        data = _get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", source=name).json()
+        output = []
+        for hit in data.get("jobs", []):
+            description = hit.get("descriptionPlain") or BeautifulSoup(hit.get("descriptionHtml") or "", "html.parser").get_text(" ", strip=True)
+            item = _job(hit.get("title"), name, hit.get("location"), hit.get("publishedAt"),
+                        hit.get("jobUrl"), "Egna sidor", description, det={"description": description[:8000]},
+                        tags=hit.get("employmentType") or ("remote" if hit.get("isRemote") else ""))
+            if item: output.append(item)
+        return output
+
+    if "apply.workable.com" in host and parts:
+        data = _get(f"https://apply.workable.com/api/v1/widget/accounts/{parts[0]}",
+                    {"details": "true"}, source=name).json()
+        output = []
+        for hit in data.get("jobs", []):
+            description = BeautifulSoup(_text(hit.get("description")), "html.parser").get_text(" ", strip=True)
+            item = _job(hit.get("title"), data.get("name") or name,
+                        ", ".join(x for x in (hit.get("city"), hit.get("country")) if x),
+                        hit.get("published_on") or hit.get("created_at"), hit.get("url") or hit.get("shortlink"),
+                        "Egna sidor", description, det={"description": description[:8000]},
+                        tags="remote" if hit.get("telecommuting") else "")
+            if item: output.append(item)
+        return output
+
+    if "smartrecruiters.com" in host and parts:
+        company = parts[0]
+        data = _get(f"https://api.smartrecruiters.com/v1/companies/{company}/postings",
+                    {"limit": 100}, source=name).json()
+        output = []
+        for hit in data.get("content", []):
+            loc = hit.get("location") or {}
+            item = _job(hit.get("name"), (hit.get("company") or {}).get("name") or name,
+                        ", ".join(x for x in (loc.get("city"), loc.get("country")) if x),
+                        hit.get("releasedDate"), f"https://jobs.smartrecruiters.com/{company}/{hit.get('id')}",
+                        "Egna sidor", "", tags="remote" if loc.get("remote") else "")
+            if item: output.append(item)
+        return output
+
+    if host.endswith(".recruitee.com") or host == "recruitee.com":
+        slug = host.split(".")[0] if host != "recruitee.com" else (parts[0] if parts else "")
+        if slug:
+            data = _get(f"https://{slug}.recruitee.com/api/offers/", source=name).json()
+            output = []
+            for hit in data.get("offers", []):
+                description = BeautifulSoup(_text(hit.get("description")), "html.parser").get_text(" ", strip=True)
+                item = _job(hit.get("title"), hit.get("company_name") or name,
+                            hit.get("location") or ", ".join(x for x in (hit.get("city"), hit.get("country")) if x),
+                            hit.get("published_at") or hit.get("created_at"), hit.get("careers_url"),
+                            "Egna sidor", description, det={"description": description[:8000]},
+                            tags="remote" if hit.get("remote") else "")
+                if item: output.append(item)
+            return output
+
+    if ".jobs.personio." in host:
+        slug = host.split(".jobs.personio.")[0]
+        errors = []
+        for tld in ("de", "com"):
+            try:
+                response = _get(f"https://{slug}.jobs.personio.{tld}/xml", source=name)
+                root = ET.fromstring(response.content)
+                output = []
+                for position in root.iter("position"):
+                    get = lambda tag: (position.findtext(tag) or "").strip()
+                    title = get("name")
+                    if not title: continue
+                    descriptions = " ".join((node.text or "").strip() for node in position.iter("value") if node.text)
+                    item = _job(title, name, get("office"), get("createdAt"),
+                                f"https://{slug}.jobs.personio.{tld}/job/{get('id')}",
+                                "Egna sidor", descriptions, det={"description": descriptions[:8000]},
+                                tags=get("employmentType"))
+                    if item: output.append(item)
+                return output
+            except Exception as exc:
+                errors.append(str(exc))
+        raise RuntimeError(f"{name}: Personio-flödet kunde inte hämtas.")
+
+    if "teamtailor.com" in host:
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        response = _get(origin + "/jobs.rss", source=name)
+        return _xml_jobs(response.text, name, response.url)
+
+    if "varbi.com" in host:
+        origin = f"{parsed.scheme}://{parsed.netloc}"
+        response = _get(origin + "/what:rssfeed/", source=name)
+        return _xml_jobs(response.text, name, response.url)
+
+    return None
+
+
 def _custom_pages(settings):
     output, errors = [], []
     for config in settings.get("custom", []):
         if not isinstance(config, dict):
             continue
         name, url = _text(config.get("name")), _text(config.get("url"))
-        if not name or urlparse(url).scheme not in {"http", "https"}:
+        parsed = urlparse(url)
+        if not name or parsed.scheme not in {"http", "https"} or not parsed.netloc:
             continue
         try:
-            parsed = urlparse(url)
-            if "jobs.lever.co" in parsed.netloc:
-                slug = parsed.path.strip("/").split("/")[0]
-                data = _get(f"https://api.lever.co/v0/postings/{slug}", {"mode":"json"}, source=name).json()
-                for hit in data:
-                    cats = hit.get("categories") or {}
-                    item = _job(hit.get("text"), name, cats.get("location") or _text(cats.get("allLocations")),
-                                hit.get("createdAt"), hit.get("hostedUrl") or hit.get("applyUrl"), "Egna sidor",
-                                hit.get("descriptionPlain"), det={"description": hit.get("descriptionPlain", "")})
-                    if item: output.append(item)
+            ats_result = _custom_ats(name, url)
+            if ats_result is not None:
+                output.extend(ats_result)
                 continue
-            if "boards.greenhouse.io" in parsed.netloc:
-                slug = parsed.path.strip("/").split("/")[0]
-                data = _get(f"https://boards-api.greenhouse.io/v1/boards/{slug}/jobs", {"content":"true"}, source=name).json()
-                for hit in data.get("jobs", []):
-                    item = _job(hit.get("title"), name, (hit.get("location") or {}).get("name"), hit.get("updated_at"),
-                                hit.get("absolute_url"), "Egna sidor", hit.get("content"))
-                    if item: output.append(item)
-                continue
-            if "api.ashbyhq.com" in parsed.netloc or "ashbyhq.com" in parsed.netloc:
-                slug = parsed.path.strip("/").split("/")[0]
-                data = _get(f"https://api.ashbyhq.com/posting-api/job-board/{slug}", source=name).json()
-                for hit in data.get("jobs", []):
-                    item = _job(hit.get("title"), name, hit.get("location"), hit.get("publishedAt"),
-                                hit.get("jobUrl"), "Egna sidor", hit.get("descriptionPlain") or hit.get("descriptionHtml"))
-                    if item: output.append(item)
-                continue
-            # RSS, JSON-LD and normal public HTML job pages.
             response = _get(url, source=name)
-            if "xml" in response.headers.get("content-type", "").lower() or response.text.lstrip().startswith(("<?xml", "<rss", "<feed")):
-                root = ET.fromstring(response.text)
-                for node in root.iter():
-                    if node.tag.split("}")[-1].lower() not in {"item", "entry"}:
-                        continue
-                    fields = {child.tag.split("}")[-1].lower(): (child.text or "").strip() for child in node}
-                    link = fields.get("link", "")
-                    if not link:
-                        link_node = next((child for child in node if child.tag.split("}")[-1].lower() == "link"), None)
-                        link = link_node.get("href", "") if link_node is not None else ""
-                    item = _job(fields.get("title"), name, "", fields.get("pubdate") or fields.get("published"),
-                                urljoin(url, link), "Egna sidor", BeautifulSoup(fields.get("description", ""), "html.parser").get_text(" ", strip=True))
+            content_type = response.headers.get("content-type", "").lower()
+            start = response.text.lstrip().lower()
+            if "xml" in content_type or start.startswith(("<?xml", "<rss", "<feed")):
+                output.extend(_xml_jobs(response.text, name, response.url))
+            elif "json" in content_type or start.startswith(("[", "{")):
+                data = response.json()
+                # Generic JSON feeds are only accepted when they expose a
+                # clearly job-shaped collection with title and application URL.
+                items = data if isinstance(data, list) else data.get("jobs", []) if isinstance(data, dict) else []
+                for hit in items:
+                    if not isinstance(hit, dict): continue
+                    item = _job(hit.get("title") or hit.get("name"),
+                                hit.get("company") or name, hit.get("location") or hit.get("place"),
+                                hit.get("publishedAt") or hit.get("published") or hit.get("date"),
+                                hit.get("url") or hit.get("applyUrl") or hit.get("applicationUrl"),
+                                "Egna sidor", hit.get("description") or hit.get("summary"))
                     if item: output.append(item)
             else:
                 soup = BeautifulSoup(response.text, "html.parser")
                 output.extend(_jsonld_jobs(soup, "Egna sidor", response.url))
+                if not any(j.get("source") == "Egna sidor" for j in output):
+                    output.extend(_generic_listing(url, "Egna sidor"))
         except Exception as exc:
             errors.append(f"{name}: {str(exc)[:120]}")
     if not output and errors:
@@ -524,7 +650,7 @@ def _custom_pages(settings):
 
 def search_source(source, query, settings):
     """Fetch one source group for one job-title query."""
-    key = (source, query.casefold(), tuple(sorted(settings.get("kommuner", []))), int(settings.get("hours",48)))
+    key = (source, query.casefold(), tuple(sorted(settings.get("kommuner", []))), int(settings.get("hours",48)),\n           str(settings.get("jooble_key", "")), tuple((x.get("url", "") for x in settings.get("custom", []) if isinstance(x, dict))))
     def load():
         if source == "Arbetsförmedlingen":
             return _jobtech(query, settings, False)
