@@ -1,60 +1,70 @@
 # Android feature-parity roadmap
 
-The Android app will aim for functional parity with the current desktop app (Nornix 1.5), while using a mobile-first layout. It will not try to reproduce desktop window geometry or keyboard shortcuts.
+Target: functional parity with Nornix Desktop 1.5, presented through a mobile-first Android interface. Desktop window geometry and keyboard shortcuts are intentionally not reproduced.
 
-## Baseline
+## Baseline and shared data
 
-- [x] A separate Kivy application and Android build workflow.
-- [x] A debug APK can be built and installed.
-- [x] JobTech search, vacancy previews, external ad links and local saved jobs.
-- [x] Keep Android work isolated from the desktop app and website.
+- [x] Separate Kivy application and Android build workflow.
+- [x] Debug APK builds and can be installed.
+- [x] Desktop-compatible job records and application-tracker records.
+- [x] Desktop-compatible settings schema and 16 source-group defaults.
+- [x] Atomic local JSON storage.
+- [x] Unit tests for settings, records, search query parsing, locations and source adapters.
+- [ ] Desktop-to-Android import/export compatibility tests against real representative data files.
 
-## Milestone 1 — shared data foundations
+## Search workspace
 
-- [x] Adopt desktop-compatible job record fields.
-- [x] Define desktop-compatible application-tracker records.
-- [x] Add a desktop-compatible settings schema and source defaults.
-- [x] Use atomic local JSON writes.
-- [ ] Add import/export compatibility tests against representative desktop data files.
+- [x] Multiple job-title searches.
+- [x] Save and restore search profiles.
+- [x] Source selection across all 16 desktop source groups.
+- [x] Source-specific notices and opt-in behavior for restricted or experimental sources.
+- [x] 21 counties and all 290 municipalities.
+- [x] Publication time window, strict title matching, general search and undated-ad options.
+- [x] Remote-job inclusion.
+- [x] Concurrent source retrieval, progress, cancellation, caching and cross-source de-duplication.
+- [ ] Live source-health diagnostics and per-provider cooldown controls.
+- [ ] Further real-device verification of all source adapters and provider pagination.
 
-## Milestone 2 — Search workspace
+## Results and application management
 
-- [ ] Search profiles and multiple job titles.
-- [ ] All 16 desktop source groups, with source warnings and source status.
-- [ ] Select all Swedish counties and municipalities.
-- [ ] Time window, strict title matching and undated-ad options.
-- [ ] Search progress, cancellation, caching, deduplication and cooldowns.
+- [x] Result filtering and sorting.
+- [x] Personal keyword match score and excluded terms.
+- [x] Followed employers.
+- [x] New-ad markers and hide/restore.
+- [x] Vacancy details, source attribution, deadlines and application links where supplied.
+- [x] Save vacancies locally.
+- [x] Application tracker with stages, notes and status history.
+- [ ] User-defined tracker reminders/notifications.
+- [ ] Desktop-equivalent contract, hours, distance and employment filters for every source.
 
-## Milestone 3 — Results and vacancy details
+## Tools
 
-- [ ] Desktop-equivalent filtering and sorting.
-- [ ] Match scores, exclusion terms, followed employers and new-ad markers.
-- [ ] Rich vacancy details, application links, source attribution and deadlines.
-- [ ] Hide/restore ads and maintain seen-ad history.
-- [ ] Application-tracker actions from result cards and vacancy details.
+- [x] Market Radar summary for the current search.
+- [x] Local CV keyword comparison using pasted text.
+- [ ] Native PDF/DOCX CV import and structured keyword extraction.
+- [ ] CSV export.
+- [ ] Calendar export and reminders.
+- [ ] Home location, distance calculations and optional public-transport estimates.
 
-## Milestone 4 — Tools
+## Sources and portability
 
-- [ ] Personal matching and followed employers.
-- [ ] Application tracker, reminders and notes.
-- [ ] CV import and keyword suggestions.
-- [ ] Market Radar.
-- [ ] CSV and calendar export.
-- [ ] Home location, distance and optional public-transport estimates.
-
-## Milestone 5 — Settings and portability
-
-- [ ] Swedish and English.
-- [ ] Dark and light appearance.
-- [ ] Employer career pages and ATS feed management.
-- [ ] Backup and restore of user data.
-- [ ] Help, source transparency and diagnostics.
-- [ ] Android-native file picking, sharing and update flow where desktop uses OS-specific features.
+- [x] Public JobTech JobSearch and JobAd Links API adapters.
+- [x] Offentligajobb.se and Ledigajobb public listing adapters.
+- [x] Public listing adapters for selected employer career pages.
+- [x] Public ATS feed adapters for common providers, subject to public access and feed format.
+- [x] Remote-job feed adapters with original application links and source metadata where supplied.
+- [x] Jooble official API integration when the user supplies their own key.
+- [ ] Broader live testing of feeds; adapt parsers when providers change their sites.
+- [ ] Safe backup and restore, including desktop/mobile migration.
+- [ ] Android-native file picking and share-sheet support.
+- [ ] Full Swedish/English UI and dark/light appearance settings.
+- [ ] Help, source transparency, diagnostics and update flow.
 
 ## Implementation rules
 
-- Keep the desktop app and published website unchanged unless a shared-code change is necessary and separately tested.
+- Keep `main` (desktop) and the published website unchanged unless a shared-code change is necessary and separately tested.
 - Prefer small, testable platform-neutral modules over importing the desktop Tkinter application.
-- Preserve the desktop JSON field names where practical so data migration and import/export remain possible.
+- Preserve desktop JSON field names where practical so migration remains possible.
 - Keep source-specific terms, attribution, rate limits and opt-in warnings intact.
-- Build and test a debug APK after each meaningful milestone; do not merge the draft PR automatically.
+- A green CI build is not a substitute for real-device and source-by-source testing.
+- Do not merge the draft Android pull request automatically.
