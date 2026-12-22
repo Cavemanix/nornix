@@ -277,15 +277,14 @@ def _jsonld_jobs(soup, source, base):
     return output
 
 
-def _generic_listing(url, source):
-    response = _get(url, source=source)
-    soup = BeautifulSoup(response.text, "html.parser")
-    jobs = _jsonld_jobs(soup, source, response.url)
+def _generic_listing_content(page_text, base_url, source):
+    soup = BeautifulSoup(page_text, "html.parser")
+    jobs = _jsonld_jobs(soup, source, base_url)
     if jobs:
         return jobs
     seen = set()
     for anchor in soup.find_all("a", href=True):
-        href = urljoin(response.url, anchor.get("href", "").strip())
+        href = urljoin(base_url, anchor.get("href", "").strip())
         parsed = urlparse(href)
         path = parsed.path.casefold()
         title = _text(anchor.get_text(" ", strip=True))
@@ -299,26 +298,32 @@ def _generic_listing(url, source):
             parent = context.parent
             if not parent or parent.name in {"body", "html"}:
                 break
-            links = [a for a in parent.find_all("a", href=True) if re.search(r"job|jobb|career|position|vacan|jobad", urlparse(urljoin(response.url, a["href"])).path, re.I)]
+            links = [a for a in parent.find_all("a", href=True)
+                     if re.search(r"job|jobb|career|position|vacan|jobad",
+                                  urlparse(urljoin(base_url, a["href"])).path, re.I)]
             context = parent
-            if len({urljoin(response.url, a["href"]) for a in links}) > 1:
+            if len({urljoin(base_url, a["href"]) for a in links}) > 1:
                 break
-        date = ""
+        published = ""
         for node in [context, *context.find_all(["time", "span", "div"], limit=30)]:
             if node.name == "time":
-                date = _parse_listing_date(node.get("datetime") or node.get_text(" ", strip=True))
-            if not date:
-                date = _parse_listing_date(node.get_text(" ", strip=True))
-            if date:
+                published = _parse_listing_date(node.get("datetime") or node.get_text(" ", strip=True))
+            if not published:
+                published = _parse_listing_date(node.get_text(" ", strip=True))
+            if published:
                 break
-        company = source
-        place = ""
         card_text = _text(context.get_text(" ", strip=True))
-        job = _job(title, company, place, date, href, source, card_text[:240], date_only=bool(date and len(date) == 10))
-        if job:
+        item = _job(title, source, "", published, href, source, card_text[:240],
+                    date_only=bool(published and len(published) == 10))
+        if item:
             seen.add(href)
-            jobs.append(job)
+            jobs.append(item)
     return jobs
+
+
+def _generic_listing(url, source):
+    response = _get(url, source=source)
+    return _generic_listing_content(response.text, response.url, source)
 
 
 def _ledigajobb(query):
@@ -639,10 +644,7 @@ def _custom_pages(settings):
                                 "Egna sidor", hit.get("description") or hit.get("summary"))
                     if item: output.append(item)
             else:
-                soup = BeautifulSoup(response.text, "html.parser")
-                output.extend(_jsonld_jobs(soup, "Egna sidor", response.url))
-                if not any(j.get("source") == "Egna sidor" for j in output):
-                    output.extend(_generic_listing(url, "Egna sidor"))
+                output.extend(_generic_listing_content(response.text, response.url, "Egna sidor"))
         except Exception as exc:
             errors.append(f"{name}: {str(exc)[:120]}")
     if not output and errors:
