@@ -314,12 +314,12 @@ def filter_and_sort_jobs(
             reverse=True,
         )
     elif selected_sort == "Favoriter först":
+        # Stable sorts preserve newest-first order inside each favourite group.
         visible.sort(
-            key=lambda job: (
-                not bool(job.get("fav")),
-                -(parse_job_datetime(job.get("date")) or datetime.min).timestamp(),
-            )
+            key=lambda job: parse_job_datetime(job.get("date")) or datetime.min,
+            reverse=True,
         )
+        visible.sort(key=lambda job: not bool(job.get("fav")))
     elif selected_sort == "Sista ansökningsdag":
         visible.sort(
             key=lambda job: (
