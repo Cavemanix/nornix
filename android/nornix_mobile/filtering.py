@@ -61,8 +61,13 @@ FILTER_DEFAULTS: dict[str, Any] = {
 SORT_DEFAULT = SORT_OPTIONS[0]
 
 
-def normalize_filter_settings(value: Any) -> dict[str, Any]:
-    """Merge filter settings with safe desktop-compatible defaults."""
+def normalize_filter_settings(value: Any, source_names: tuple[str, ...] | list[str] | None = None) -> dict[str, Any]:
+    """Merge filter settings with safe desktop-compatible defaults.
+
+    Callers that know the installed source list can pass it for strict source
+    validation. Other callers preserve non-empty source names for forward
+    compatibility with profiles created by a newer build.
+    """
     raw = dict(value) if isinstance(value, Mapping) else {}
     result = dict(FILTER_DEFAULTS)
     result.update(raw)
@@ -73,11 +78,18 @@ def normalize_filter_settings(value: Any) -> dict[str, Any]:
         "hrs": HOURS_OPTIONS,
         "mt": MATCH_OPTIONS,
         "wm": WORKPLACE_OPTIONS,
-        "source": SOURCE_OPTIONS,
     }
     for key, options in allowed.items():
         if result.get(key) not in options:
             result[key] = FILTER_DEFAULTS[key]
+
+    source = result.get("source")
+    if source_names is not None:
+        valid_sources = set(SOURCE_OPTIONS) | set(source_names)
+        if source not in valid_sources:
+            result["source"] = SOURCE_OPTIONS[0]
+    elif not isinstance(source, str) or not source.strip():
+        result["source"] = SOURCE_OPTIONS[0]
 
     result["new"] = bool(result.get("new", False))
     result["favorites"] = bool(result.get("favorites", False))
