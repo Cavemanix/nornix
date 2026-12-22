@@ -7,6 +7,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from .storage import load_json_document, save_json_document
+from .filtering import FILTER_DEFAULTS, SORT_DEFAULT, normalize_filter_settings, normalize_sort
 
 
 SOURCE_NAMES = (
@@ -48,14 +49,7 @@ DEFAULT_TITLES = (
     "Analytiker",
 )
 
-DEFAULT_FILTERS = {
-    "dead": "Alla ansökningsdagar",
-    "emp": "Alla anställningar",
-    "hrs": "Alla omfattningar",
-    "mt": "Alla matchningar",
-    "dist": "Alla avstånd",
-    "wm": "Alla arbetsplatser",
-}
+DEFAULT_FILTERS = dict(FILTER_DEFAULTS)
 
 DEFAULT_MATCH_SETTINGS = {
     "want": [],
@@ -90,6 +84,7 @@ DEFAULT_SETTINGS: dict[str, Any] = {
     "welcomed": False,
     "profiles": {},
     "profile": "(ingen profil)",
+    "sort": SORT_DEFAULT,
 }
 
 
@@ -126,11 +121,9 @@ def normalize_settings(value: Any) -> dict[str, Any]:
     hours = str(result.get("hours", "48"))
     result["hours"] = hours if hours in {"24", "48", "72", "168"} else "48"
 
-    filters = default_settings()["filters"]
     raw_filters = raw.get("filters", {})
-    if isinstance(raw_filters, Mapping):
-        filters.update({str(key): item for key, item in raw_filters.items()})
-    result["filters"] = filters
+    result["filters"] = normalize_filter_settings(raw_filters)
+    result["sort"] = normalize_sort(result.get("sort", SORT_DEFAULT))
 
     match = default_settings()["match"]
     raw_match = raw.get("match", {})
