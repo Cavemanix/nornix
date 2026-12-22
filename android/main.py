@@ -4,6 +4,7 @@ from __future__ import annotations
 import os
 import re
 import threading
+from collections import Counter
 import webbrowser
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import date, datetime, timedelta
@@ -170,7 +171,7 @@ class NornixApp(App):
 
         nav = BoxLayout(size_hint_y=None, height=dp(42), spacing=dp(5))
         self.nav_buttons = {}
-        for page, title in (("search", "Sök"), ("saved", "Sparade"), ("tracker", "Ansök"), ("match", "Match"), ("settings", "Mer")):
+        for page, title in (("search", "Sök"), ("saved", "Sparade"), ("tracker", "Ansök"), ("match", "Match"), ("radar", "Radar"), ("settings", "Mer")):
             b = button(title, SURFACE, 11)
             b.bind(on_release=lambda _b, p=page: self.show_page(p))
             nav.add_widget(b)
@@ -183,6 +184,7 @@ class NornixApp(App):
         self._build_saved_page()
         self._build_tracker_page()
         self._build_match_page()
+        self._build_radar_page()
         self._build_settings_page()
         self.show_page("search")
         return root
@@ -335,6 +337,23 @@ class NornixApp(App):
         body.add_widget(label("Följ arbetsgivare", 12, TEXT, 26, True))
         self.follow_input = self._text_area("Ett arbetsgivarnamn per rad", self.settings.get("follow", []))
         body.add_widget(self.follow_input)
+        body.add_widget(label("CV-nyckelordsanalys", 12, TEXT, 28, True))
+        body.add_widget(label("Klistra in CV-texten för att jämföra den med dina annonser. Texten sparas inte.", 10, MUTED, 42))
+        self.cv_input = self._text_area("Klistra in CV-text här…", "")
+        self.cv_input.height = dp(108)
+        body.add_widget(self.cv_input)
+        suggest = button("Föreslå nyckelord från annonserna", SURFACE, 11)
+        suggest.size_hint_y = None
+        suggest.height = dp(40)
+        suggest.bind(on_release=lambda *_: self.suggest_cv_terms())
+        body.add_widget(suggest)
+        self.cv_suggestions = label("Förslag visas här efter en sökning.", 10, MUTED, 64)
+        body.add_widget(self.cv_suggestions)
+        add_suggested = button("Lägg till förslag i önskade ord", SURFACE, 10)
+        add_suggested.size_hint_y = None
+        add_suggested.height = dp(38)
+        add_suggested.bind(on_release=lambda *_: self.add_cv_suggestions())
+        body.add_widget(add_suggested)
         save = button("Spara matchning", ACCENT, 13)
         save.size_hint_y = None
         save.height = dp(44)
@@ -343,6 +362,20 @@ class NornixApp(App):
         self.match_status = label("", 11, MUTED, 32)
         body.add_widget(self.match_status)
         self.pages["match"] = self.match_page
+
+    def _build_radar_page(self):
+        self.radar_page, body = self._page("Marknadsradar", "En överblick över annonserna från din senaste Nornix-sökning.")
+        self.radar_status = label("", 11, MUTED, 34)
+        body.add_widget(self.radar_status)
+        refresh = button("Uppdatera radar", ACCENT, 11)
+        refresh.size_hint_y = None
+        refresh.height = dp(40)
+        refresh.bind(on_release=lambda *_: self.refresh_radar())
+        body.add_widget(refresh)
+        self.radar_box = BoxLayout(orientation="vertical", size_hint_y=None, spacing=dp(8))
+        self.radar_box.bind(minimum_height=self.radar_box.setter("height"))
+        body.add_widget(self.radar_box)
+        self.pages["radar"] = self.radar_page
 
     def _text_area(self, hint: str, values: Any):
         text = "\n".join(str(x) for x in values) if isinstance(values, list) else str(values or "")
@@ -473,6 +506,8 @@ class NornixApp(App):
         elif page == "match":
             cfg = self.settings.get("match", {})
             self.match_status.text = f'{len(cfg.get("want", []))} önskade · {len(cfg.get("key", []))} viktiga · {len(cfg.get("excl", []))} uteslutna ord'
+        elif page == "radar":
+            self.refresh_radar()
         elif page == "search":
             self.refresh_results()
 
@@ -850,6 +885,68 @@ class NornixApp(App):
         if hasattr(self, "hidden_popup"):
             self.hidden_popup.dismiss()
         self.show_hidden()
+
+    def suggest_cv_terms(self):
+        if not self.jobs:
+            self.cv_suggestions.text = "Gör först en sökning så att Nornix har annonser att jämföra med."
+            return
+        cv = norm(self.cv_input.text)
+        stop = {
+            "och", "eller", "som", "med", "för", "att", "den", "det", "har", "kan", "till",
+            "the", "and", "for", "with", "you", "your", "from", "that", "this", "will",
+            "jobb", "jobba", "arbete", "arbetet", "erfarenhet", "erfarenheter", "ansökan",
+            "rollen", "roll", "tjänst", "företag", "arbetsgivare", "vi", "oss", "din", "dina",
+            "vara", "inom", "samt", "genom", "alla", "nya", "mer",
+        }
+        frequencies = Counter()
+        for job in self.jobs:
+            detail = (job.get("det") or {}).get("description") or ""
+            text = " ".join(str(job.get(key) or "") for key in ("title", "tags", "snippet")) + " " + str(detail)
+            words = {norm(word) for word in re.findall(r"[\wåäöÅÄÖ-]{3,}", text, re.I)}
+            for word in words:
+                if word not in stop and word not in cv and len(word) >= 3:
+                    frequencies[word] += 1
+        self.cv_suggested_terms = [word for word, count in frequencies.most_common(12) if count >= 2]
+        if self.cv_suggested_terms:
+            self.cv_suggestions.text = "Återkommande annonsord som inte hittades i CV-texten:\n" + " · ".join(self.cv_suggested_terms)
+        else:
+            self.cv_suggestions.text = "Inga tydliga återkommande nyckelord saknas i den inklistrade CV-texten."
+
+    def add_cv_suggestions(self):
+        suggestions = getattr(self, "cv_suggested_terms", [])
+        if not suggestions:
+            self.cv_suggestions.text = "Det finns inga förslag att lägga till ännu."
+            return
+        current = self._split_lines(self.want_input.text)
+        self.want_input.text = "\n".join(dict.fromkeys(current + suggestions))
+        self.cv_suggestions.text = "Förslagen har lagts till. Spara matchningen för att använda dem."
+
+    def refresh_radar(self):
+        self.radar_box.clear_widgets()
+        total = len(self.jobs)
+        sources = Counter(job.get("source") or "Okänd källa" for job in self.jobs)
+        employers = Counter(job.get("company") or "Okänd arbetsgivare" for job in self.jobs)
+        titles = Counter(job.get("title") or "Okänd titel" for job in self.jobs)
+        places = Counter(job.get("place") or "Ort ej angiven" for job in self.jobs)
+        remote = sum(1 for job in self.jobs if job.get("wm") == "Distans")
+        hybrid = sum(1 for job in self.jobs if job.get("wm") == "Hybrid")
+        public = sum(1 for job in self.jobs if job.get("public"))
+        self.radar_status.text = f"{total} annonser i senaste sökningen · {len(sources)} källor"
+        if not total:
+            self.radar_box.add_widget(label("Ingen sökdata ännu. Kör en sökning för att fylla Marknadsradarn.", 12, MUTED, 64))
+            return
+        summary = card_box(108)
+        summary.add_widget(label("ÖVERBLICK", 10, MUTED, 22, True))
+        summary.add_widget(label(f"{total} annonser  ·  {public} offentliga", 15, TEXT, 30, True))
+        summary.add_widget(label(f"{remote} distans  ·  {hybrid} hybrid  ·  {len(self.tracker)} följda ansökningar", 10, MUTED, 25))
+        self.radar_box.add_widget(summary)
+        for heading, counts in (("Vanligaste arbetsgivarna", employers), ("Vanligaste jobbtitlarna", titles),
+                                ("Vanligaste orterna", places), ("Källfördelning", sources)):
+            panel = card_box(38 + min(6, len(counts)) * 27)
+            panel.add_widget(label(heading, 12, TEXT, 28, True))
+            for name, count in counts.most_common(6):
+                panel.add_widget(label(f"{count:>3}  ·  {name}", 10, MUTED, 24))
+            self.radar_box.add_widget(panel)
 
     def save_match_settings(self):
         match = {
