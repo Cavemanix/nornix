@@ -46,6 +46,39 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(settings["filters"]["wm"], "Distans")
         self.assertEqual(settings["future_setting"], {"enabled": True})
 
+    def test_filter_and_sort_preferences_are_normalized_and_preserved(self):
+        settings = normalize_settings({
+            "filters": {
+                "dead": "Går ut inom 7 dagar",
+                "emp": "Bara tillsvidare",
+                "hrs": "Bara heltid",
+                "mt": "Match ≥ 50 %",
+                "wm": "Distans eller hybrid",
+                "source": "🏛 Offentliga",
+                "new": True,
+                "favorites": True,
+            },
+            "sort": "Plats",
+        })
+        self.assertEqual(settings["filters"]["dead"], "Går ut inom 7 dagar")
+        self.assertEqual(settings["filters"]["emp"], "Bara tillsvidare")
+        self.assertEqual(settings["filters"]["hrs"], "Bara heltid")
+        self.assertEqual(settings["filters"]["mt"], "Match ≥ 50 %")
+        self.assertEqual(settings["filters"]["wm"], "Distans eller hybrid")
+        self.assertEqual(settings["filters"]["source"], "🏛 Offentliga")
+        self.assertTrue(settings["filters"]["new"])
+        self.assertTrue(settings["filters"]["favorites"])
+        self.assertEqual(settings["sort"], "Plats")
+
+    def test_invalid_result_filter_and_sort_fall_back_to_defaults(self):
+        settings = normalize_settings({
+            "filters": {"dead": "Nästa månad", "wm": "Kontor"},
+            "sort": "Närmast",
+        })
+        self.assertEqual(settings["filters"]["dead"], "Alla ansökningsdagar")
+        self.assertEqual(settings["filters"]["wm"], "Alla arbetsplatser")
+        self.assertEqual(settings["sort"], "Nyast först")
+
     def test_accepts_profile_source_key_alias(self):
         settings = normalize_settings({"sources": {"JobAd Links": False}})
         self.assertFalse(settings["sources2"]["JobAd Links"])
