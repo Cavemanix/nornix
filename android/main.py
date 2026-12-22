@@ -369,6 +369,16 @@ class NornixApp(App):
             body.add_widget(row)
             self.source_checks[source] = check
 
+        body.add_widget(label("JOOBLE API-NYCKEL", 11, (0.58, 0.67, 0.84, 1), 30, True))
+        self.jooble_key_input = TextInput(text=self.settings.get("jooble_key", ""), hint_text="Valfri nyckel från Jooble", password=True,
+                                          multiline=False, size_hint_y=None, height=dp(42), font_size=sp(12),
+                                          foreground_color=TEXT, background_normal="", background_color=SURFACE)
+        body.add_widget(self.jooble_key_input)
+        key_save = button("Spara API-nyckel", SURFACE, 10)
+        key_save.size_hint_y = None; key_save.height = dp(38)
+        key_save.bind(on_release=lambda *_: self._save_jooble_key())
+        body.add_widget(key_save)
+
         body.add_widget(label("EGNA JOBBSIDOR", 11, (0.58, 0.67, 0.84, 1), 30, True))
         self.custom_status = label(self._custom_label(), 10, MUTED, 38)
         body.add_widget(self.custom_status)
@@ -425,10 +435,17 @@ class NornixApp(App):
         self._save_settings()
 
     def _save_settings(self):
+        if hasattr(self, "jooble_key_input"):
+            self.settings["jooble_key"] = self.jooble_key_input.text.strip()
         self.settings = save_settings(self.settings_path, self.settings)
         self.source_summary.text = f'{len(self._enabled_sources())} källor valda' if hasattr(self, "source_summary") else ""
         if hasattr(self, "location_button"):
             self.location_button.text = "📍 " + self._location_label()
+
+    def _save_jooble_key(self):
+        self.settings["jooble_key"] = self.jooble_key_input.text.strip()
+        self._save_settings()
+        self._notice_popup("Jooble", "Nyckeln sparas i appens privata lokala data på den här enheten.")
 
     def set_source(self, source: str, enabled: bool):
         sources = dict(self.settings.get("sources2", {}))
@@ -505,7 +522,9 @@ class NornixApp(App):
                     break
                 source, query = future_map[future]
                 try:
-                    jobs.extend(future.result())
+                    for item in future.result():
+                        item["query"] = query
+                        jobs.append(item)
                 except Exception as exc:
                     errors.append(f"{source}: {str(exc)[:180]}")
                 done += 1
@@ -577,26 +596,6 @@ class NornixApp(App):
         if not hasattr(self, "results_box"):
             return
         self.results_box.clear_widgets()
-        jobs = list(self.jobs)
-        query = norm(self.result_filter.text) if hasattr(self, "result_filter") else ""
-        source = self.source_filter.text if hasattr(self, "source_filter") else "Alla källor"
-        mode = self.mode_filter.text if hasattr(self, "mode_filter") else "Alla arbetsplatser"
-        for job in jobs:
-            if job.get("url") in self.hidden:
-                continue
-            if query and query not in norm(" ".join(str(job.get(k) or "") for k in ("title", "company", "place", "snippet"))):
-                continue
-            if source != "Alla källor" and job.get("source") != source:
-                continue
-            if self.fav_only.active and not job.get("fav"):
-                continue
-            if mode != "Alla arbetsplatser" and job.get("wm") != mode:
-                continue
-            jobs_match = job.get("match") or {}
-            if self.settings.get("match", {}).get("hide_excl", True) and jobs_match.get("excl"):
-                continue
-            jobs.append if False else None
-        # Rebuild from the complete list without mutating it.
         visible = []
         for job in self.jobs:
             if job.get("url") in self.hidden:
