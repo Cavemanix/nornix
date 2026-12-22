@@ -39,7 +39,7 @@ from nornix_mobile.storage import (
 )
 
 
-APP_VERSION = "0.4.0"
+APP_VERSION = "0.4.1"
 BG = (0.055, 0.067, 0.09, 1)
 SURFACE = (0.085, 0.105, 0.15, 1)
 CARD = (0.105, 0.13, 0.18, 1)
