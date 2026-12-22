@@ -233,6 +233,11 @@ def _export_previous_unclean_session() -> None:
         previous_startup = ""
 
     if previous_state in {"RUNNING", "REPORT_PENDING"} or fatal_trace.strip():
+        if previous_startup.strip():
+            last_event = previous_startup.strip().splitlines()[-1]
+            if " | " in last_event:
+                global _STAGE
+                _STAGE = last_event.split(" | ", 1)[1]
         reason = (
             "Föregående körning avslutades utan att appen hann markera normal stängning. "
             "Det kan bero på en krasch, tvångsavslut eller att Android avslutade processen. "
