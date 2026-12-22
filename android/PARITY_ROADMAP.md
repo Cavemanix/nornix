@@ -28,6 +28,10 @@ Target: functional parity with Nornix Desktop 1.5, presented through a mobile-fi
 ## Results and application management
 
 - [x] Result filtering and sorting.
+- [x] Desktop-style new-only and public-employer filters.
+- [x] Employment type, full-time/part-time, application-deadline and match-threshold filters.
+- [x] Remote/hybrid filter, public/source selection, result sorting and filter reset.
+- [x] Persist result filters and sorting in search profiles.
 - [x] Personal keyword match score and excluded terms.
 - [x] Followed employers.
 - [x] New-ad markers and hide/restore.
@@ -35,7 +39,7 @@ Target: functional parity with Nornix Desktop 1.5, presented through a mobile-fi
 - [x] Save vacancies locally.
 - [x] Application tracker with stages, notes and status history.
 - [ ] User-defined tracker reminders/notifications.
-- [ ] Desktop-equivalent contract, hours, distance and employment filters for every source.
+- [ ] Distance and commute filters (planned with home-location/commute phase); employment and hours metadata still varies by source.
 
 ## Tools
 
