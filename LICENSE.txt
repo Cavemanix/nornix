@@ -1,0 +1,26 @@
+NORNIX — PROPRIETARY SOFTWARE / ALL RIGHTS RESERVED
+
+Copyright © 2025–2026 Cavemanix (independent developer).
+All rights reserved.
+
+Except for third-party materials, the original Nornix source code,
+documentation and other original project materials are reserved by their
+respective rights holder(s). No general license to use the source code is
+granted by its publication or availability.
+
+Without prior written permission from the rights holder, you may not copy,
+modify, redistribute, sublicense, sell, or incorporate protected Nornix
+materials into another product or service, including for commercial use,
+except as permitted by applicable law or the hosting platform's terms.
+
+Public GitHub repositories may be viewed and forked as permitted by GitHub's
+Terms of Service. This notice does not restrict those platform permissions.
+
+The compiled application may be used under the terms accompanying its
+distribution. No rights to the source code are transferred by downloading
+or using the application. This notice does not override mandatory legal
+exceptions or the licenses of third-party components, which remain governed
+by their respective licenses. No ownership of third-party material is claimed.
+
+For permissions, contact the project maintainer through the official project
+website or repository.
