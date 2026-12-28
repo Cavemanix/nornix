@@ -55,6 +55,7 @@ APP_VERSION = "1.5"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
+KOFI_URL = "https://ko-fi.com/cavemanix"
 FIRST_RUN = not os.path.exists(SETTINGS_FILE)
 
 
@@ -87,6 +88,7 @@ LANG = _early_setting("lang") or ("sv" if (not FIRST_RUN or _system_lang().lower
 EN = {
     # --- flikar, sidomeny
     "Nya annonser från hela Sverige": "New job ads from all over Sweden",
+    "♡ Stöd Nornix": "♡ Support Nornix",
     "🔎 Sök": "🔎 Search", "🧰 Verktyg": "🧰 Tools", "⚙ Inställningar": "⚙ Settings",
     "Sökprofil": "Search profile", "💾 Spara som…": "💾 Save as…", "(ingen profil)": "(no profile)",
     "Sök generellt (alla jobb)": "Search broadly (all jobs)",
@@ -4066,7 +4068,16 @@ class App(ctk.CTk):
         left.grid_columnconfigure(0, weight=1)
         head = ctk.CTkFrame(left, fg_color="transparent")
         head.grid(row=0, column=0, sticky="ew", padx=16, pady=(14, 2))
-        ctk.CTkLabel(head, text="Nornix", font=ctk.CTkFont(size=28, weight="bold"), text_color="#8ab4ff").pack(anchor="w")
+        brand_row = ctk.CTkFrame(head, fg_color="transparent")
+        brand_row.pack(fill="x")
+        ctk.CTkLabel(brand_row, text="Nornix", font=ctk.CTkFont(size=28, weight="bold"), text_color="#8ab4ff").pack(side="left")
+        ctk.CTkButton(
+            brand_row, text="♡ Stöd Nornix", width=126, height=28,
+            font=ctk.CTkFont(size=11, weight="bold"),
+            fg_color="transparent", hover_color="#1f2430",
+            text_color="#8b93a7", corner_radius=8,
+            command=lambda: webbrowser.open(KOFI_URL),
+        ).pack(side="right", pady=(2, 0))
         ctk.CTkLabel(head, text="Nya annonser från hela Sverige", text_color="#8b93a7").pack(anchor="w")
         tabs = ctk.CTkTabview(left, width=310, fg_color="#14161c", segmented_button_selected_color="#2563eb")
         tabs.grid(row=1, column=0, sticky="nsew", padx=6, pady=(0, 4))
