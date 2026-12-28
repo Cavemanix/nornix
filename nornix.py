@@ -51,7 +51,7 @@ for _f in ("installningar.json", "tillstand.json", "ansokningar.json", "platser.
             os.replace(os.path.join(APP_DIR, _f), os.path.join(DATA_DIR, _f))
     except OSError:
         pass
-APP_VERSION = "1.5"  # höj vid varje ny version (bygget läser det härifrån)
+APP_VERSION = "1.5.1"  # höj vid varje ny version (bygget läser det härifrån)
 AUTHOR = "Cavemanix"
 GITHUB_REPO = "Cavemanix/nornix"
 SITE_URL = "https://cavemanix.github.io/nornix/"
