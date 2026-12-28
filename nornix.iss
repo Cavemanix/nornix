@@ -1,7 +1,7 @@
 ; Inno Setup-skript för Nornix – skapar ett vanligt installationsprogram (Nornix-Setup.exe)
 #define AppName "Nornix"
 #ifndef AppVersion
-  #define AppVersion "1.5"
+  #define AppVersion "1.5.1"
 #endif
 #define Publisher "Cavemanix"
 
